@@ -4,7 +4,7 @@
      child. Loads only when opened. -->
 <script setup>
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { saveSpellList, watchAttempts } from "@/services/phonics";
+import { saveSpellList, setBuddyEnabled, watchAttempts, watchBuddyEnabled } from "@/services/phonics";
 import { MIN_TRIES, WINDOW_DAYS, buildProfile } from "@/lib/phonicsProfile";
 import { practiceSet } from "@/lib/phonicsPractice";
 import { parentSummary } from "@/lib/phonicsSummary";
@@ -44,6 +44,34 @@ watch(
   { immediate: true },
 );
 onBeforeUnmount(unwatch);
+
+// The voice buddy in Sound Splash: off until a parent switches it on.
+const buddy = ref(false);
+const buddyError = ref("");
+let stopBuddy = null;
+watch(
+  () => [open.value, props.familyId, props.child.id],
+  ([isOpen, familyId, childId]) => {
+    stopBuddy?.();
+    stopBuddy = null;
+    buddy.value = false;
+    buddyError.value = "";
+    if (isOpen) stopBuddy = watchBuddyEnabled(familyId, childId, (on) => (buddy.value = on));
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => stopBuddy?.());
+async function toggleBuddy(event) {
+  const on = event.target.checked;
+  buddyError.value = "";
+  try {
+    await setBuddyEnabled(props.familyId, props.child.id, on);
+    buddy.value = on;
+  } catch {
+    event.target.checked = buddy.value;
+    buddyError.value = "Couldn't change that. Try again when online.";
+  }
+}
 
 const profile = computed(() => (records.value ? buildProfile(records.value, { now: now.value }) : null));
 const practice = computed(() => (profile.value ? practiceSet(profile.value, { now: now.value }) : null));
@@ -87,7 +115,16 @@ async function useAsList() {
       <p v-if="loadError" class="sp-error" role="alert">Couldn't load spelling progress. Check the connection and try again.</p>
       <p v-else-if="!profile" class="sp-muted">Loading…</p>
 
-      <template v-else>
+      <label v-if="canEdit" class="sp-buddy">
+        <input type="checkbox" :checked="buddy" @change="toggleBuddy" />
+        <span>
+          <strong>Voice buddy in Sound Splash</strong>
+          <small class="sp-muted">Asks what {{ child.name }} is making and gives clues. Uses the microphone and live voice minutes.</small>
+        </span>
+      </label>
+      <p v-if="buddyError" class="sp-error" role="alert">{{ buddyError }}</p>
+
+      <template v-if="!loadError && profile">
         <section v-if="!profile.enough" class="sp-empty">
           <strong>Not enough attempts yet</strong>
           <p class="sp-muted">
@@ -196,6 +233,9 @@ async function useAsList() {
 .sp-body p, .sp-body h4 { margin: 0; }
 .sp-body h4 { margin-bottom: 0.3rem; font-size: 0.9rem; color: #334155; }
 .sp-muted { color: #64748b; font-size: 0.82rem; }
+.sp-buddy { display: flex; flex-direction: row; align-items: flex-start; gap: 0.5rem; cursor: pointer; }
+.sp-buddy input { margin-top: 0.2rem; }
+.sp-buddy span { display: flex; flex-direction: column; }
 .sp-error { color: #b91c1c; }
 .sp-stage { background: #faf5ff; border: 1px solid #e9d5ff; border-radius: 12px; padding: 0.6rem 0.8rem; }
 .sp-stage strong { display: block; font-size: 1.15rem; color: #5a2e91; }

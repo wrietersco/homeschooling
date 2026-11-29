@@ -40,6 +40,18 @@ export function watchAttempts(familyId, childId, since, onChange, onError = () =
   );
 }
 
+// The parent's switch for the voice buddy in Sound Splash (read again by the
+// server before it starts a session: functions/agents/phonicsBuddy.js).
+const buddyDoc = (familyId, childId) => doc(db, "families", familyId, "meta", `phonicsBuddy_${childId}`);
+
+export function watchBuddyEnabled(familyId, childId, onChange) {
+  return onSnapshot(buddyDoc(familyId, childId), (snap) => onChange(snap.data()?.enabled === true), () => onChange(false));
+}
+
+export function setBuddyEnabled(familyId, childId, enabled) {
+  return setDoc(buddyDoc(familyId, childId), { enabled: Boolean(enabled), childId, updatedAt: serverTimestamp() });
+}
+
 export function writeAttempts(familyId, records) {
   const batch = writeBatch(db);
   const log = collection(db, "families", familyId, "phonicsAttempts");

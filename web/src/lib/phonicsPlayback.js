@@ -43,8 +43,10 @@ export function createStepPlayer({ playClip, sayWord, onHighlight = () => {} }) 
   let token = 0;
   let timer = 0;
   let cancelClip = null;
+  let playing = false;
 
   function stop() {
+    playing = false;
     token += 1;
     clearTimeout(timer);
     if (cancelClip) cancelClip();
@@ -56,6 +58,7 @@ export function createStepPlayer({ playClip, sayWord, onHighlight = () => {} }) 
   // from) is echoed to onHighlight.
   function play(steps, { slowGap = PACES.slow.gap } = {}) {
     stop();
+    playing = steps.length > 0;
     const mine = token;
     // Each continuation runs once, and only while this playback is current —
     // audio engines fire late (or double) end events after a cancel.
@@ -75,6 +78,7 @@ export function createStepPlayer({ playClip, sayWord, onHighlight = () => {} }) 
       const nextStep = () => {
         onHighlight(null);
         if (n + 1 < steps.length) later(STEP_PAUSE, () => runStep(n + 1));
+        else playing = false;
       };
       if (step.kind === "word") {
         onHighlight({ owner: step.owner, idxs: step.tileIdxs });
@@ -94,5 +98,5 @@ export function createStepPlayer({ playClip, sayWord, onHighlight = () => {} }) 
     runStep(0);
   }
 
-  return { play, stop };
+  return { play, stop, busy: () => playing };
 }

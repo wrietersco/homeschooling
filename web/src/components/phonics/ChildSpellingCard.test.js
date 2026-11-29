@@ -2,10 +2,12 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ChildSpellingCard from "./ChildSpellingCard.vue";
-import { saveSpellList, watchAttempts } from "@/services/phonics";
+import { saveSpellList, setBuddyEnabled, watchAttempts, watchBuddyEnabled } from "@/services/phonics";
 import { NOW, personaLog, record } from "@/lib/phonicsPersonaLogs.fixture";
 
-vi.mock("@/services/phonics", () => ({ saveSpellList: vi.fn(), watchAttempts: vi.fn() }));
+vi.mock("@/services/phonics", () => ({
+  saveSpellList: vi.fn(), watchAttempts: vi.fn(), setBuddyEnabled: vi.fn(), watchBuddyEnabled: vi.fn(),
+}));
 
 let stop;
 function give(records) {
@@ -20,6 +22,11 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   stop = vi.fn();
   saveSpellList.mockResolvedValue();
+  setBuddyEnabled.mockResolvedValue();
+  watchBuddyEnabled.mockImplementation((f, c, onChange) => {
+    onChange(false);
+    return stop;
+  });
 });
 
 async function open(props = {}) {
@@ -75,6 +82,27 @@ describe("ChildSpellingCard", () => {
     expect([familyId, childId]).toEqual(["f", "kid"]);
     expect(items.map((i) => i.word)).toEqual(words);
     expect(w.find(".sp-use").text()).toContain("Saved");
+  });
+
+  it("lets a parent switch the voice buddy on, and says so when it can't", async () => {
+    give([]);
+    const w = await open();
+    const box = w.find(".sp-buddy input");
+    expect(box.element.checked).toBe(false);
+    await box.setValue(true);
+    await flushPromises();
+    expect(setBuddyEnabled).toHaveBeenCalledWith("f", "kid", true);
+    expect(box.element.checked).toBe(true);
+    setBuddyEnabled.mockRejectedValue(new Error("offline"));
+    await box.setValue(false);
+    await flushPromises();
+    expect(box.element.checked).toBe(true);
+    expect(w.text()).toContain("Couldn't change that");
+  });
+
+  it("offers no buddy switch to a viewer", async () => {
+    give([]);
+    expect((await open({ canEdit: false })).find(".sp-buddy").exists()).toBe(false);
   });
 
   it("offers no save button to a viewer", async () => {

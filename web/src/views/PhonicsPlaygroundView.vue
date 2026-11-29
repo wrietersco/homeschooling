@@ -22,6 +22,9 @@
        usePhonicsCoach.js. Free play never judges a real word — help there is a
        "?" on rows that aren't words yet. Settled attempts are logged for the
        child (lib/phonicsLog.js).
+     • Voice buddy (components/phonics/PhonicsBuddy.vue): an optional live
+       companion, off until a parent switches it on for the child. It sets the
+       word the child says and gives clues through the same ladder.
      • Canvas: an ENDLESS plane of sky — drag any empty part of it (or scroll
        the mouse wheel) to pan around; the compass button re-centres the view
        on the blocks. Blocks snap to nearby blocks, and the joined row
@@ -44,7 +47,7 @@
      `touch-action` set per surface so scrolling and drag-to-canvas never
      fight. -->
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { onUtteranceDone, useSpeech } from "@/composables/useSpeech";
 import { getTtsVoiceCatalog } from "@/services/tts";
@@ -61,7 +64,7 @@ import {
 import { app, isEmulator } from "@/lib/firebase";
 import { usePhonicsCoach } from "@/composables/usePhonicsCoach";
 import { createAttemptLog } from "@/lib/phonicsLog";
-import { writeAttempts } from "@/services/phonics";
+import { watchBuddyEnabled, writeAttempts } from "@/services/phonics";
 import { useAuthStore } from "@/stores/auth";
 import { useProfilesStore } from "@/stores/profiles";
 import PhonicsHintCard from "@/components/phonics/PhonicsHintCard.vue";
@@ -78,6 +81,9 @@ import {
   colorFor,
   soundIdForLetter,
 } from "@/lib/phonicsData";
+
+// The voice buddy (and the Live SDK) load only when a parent has switched it on.
+const PhonicsBuddy = defineAsyncComponent(() => import("@/components/phonics/PhonicsBuddy.vue"));
 
 const router = useRouter();
 // lastError carries the most recent TTS failure (e.g. the daily AI-voice budget
@@ -679,6 +685,20 @@ function hearWord(text) {
   stopSound();
   sayWord(text, { id: "pp-hint" });
 }
+// The buddy is offered when the parent switched it on for whoever is playing.
+const buddyOn = ref(false);
+let stopBuddyWatch = null;
+watch(
+  () => [auth.familyId, childId.value],
+  ([familyId, id]) => {
+    stopBuddyWatch?.();
+    stopBuddyWatch = null;
+    buddyOn.value = false;
+    if (familyId && id) stopBuddyWatch = watchBuddyEnabled(familyId, id, (on) => (buddyOn.value = on));
+  },
+  { immediate: true },
+);
+const gameSounding = () => player.busy();
 // Leaving or backgrounding the page sends what is queued.
 const flushWhenHidden = () => document.visibilityState === "hidden" && attemptLog.flush();
 
@@ -814,6 +834,7 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", onSpaceKey);
   stopSound();
   celebrator.dispose();
+  stopBuddyWatch?.();
   coach.dispose();
   attemptLog.flush();
   document.removeEventListener("visibilitychange", flushWhenHidden);
@@ -1114,6 +1135,7 @@ onBeforeUnmount(() => {
           :position="lesson.index + 1"
           :total="lesson.targets.length"
           :solved="lesson.solved"
+          :single="lesson.voice"
           @hear="coach.sayTarget()"
           @next="nextWord"
           @stop="coach.stopLesson()"
@@ -1129,6 +1151,10 @@ onBeforeUnmount(() => {
           @hear="hearWord"
           @sound="playOne"
         />
+      </div>
+
+      <div v-if="buddyOn" class="pp-buddy-slot">
+        <PhonicsBuddy :key="childId" :child-id="childId" :coach="coach" :is-game-sounding="gameSounding" :on-start="stopSound" />
       </div>
 
       <!-- Celebration banner stays centred on screen -->
@@ -1734,6 +1760,7 @@ onBeforeUnmount(() => {
 .pp-hint-slot.with-target { max-height: calc(100% - 172px); }
 /* Under the speaker, not beside it: the row must not grow, or the next block
    dropped at its end would miss. */
+.pp-buddy-slot { position: absolute; right: 14px; bottom: 14px; z-index: 22; }
 .pp-help {
   position: absolute;
   right: calc(var(--pp-tile) * 0.03);

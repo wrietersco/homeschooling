@@ -35,6 +35,9 @@ export function usePhonicsCoach({ play, record, getChildId }) {
   const logged = new Map(); // row key → what was last recorded
   let recent = [];
   let attempt = null; // the lesson word's latest settled build
+  let touched = null; // the row the child changed last
+  const listeners = new Set(); // the voice buddy, when it is on
+  const emit = (event) => listeners.forEach((fn) => fn(event));
 
   const target = computed(() => lesson.value?.targets[lesson.value.index] ?? null);
   const rowFor = (key) => rows.value.find((r) => r.key === key);
@@ -158,12 +161,17 @@ export function usePhonicsCoach({ play, record, getChildId }) {
     const wanted = l ? target.value.word : remembered(key).chosen;
     logSettled(key);
     if (!wanted || joined !== wanted) return;
+    const already = l ? l.solved : remembered(key).solved;
     if (l) l.solved = true;
     else remember(key, { solved: true });
     card.value = null;
+    if (!already) emit({ type: "solved", key, word: wanted });
   }
 
+  // A row left alone for a while. The buddy offers help itself when it is on.
   function offerHelp(key) {
+    if (rowFor(key)) emit({ type: "pause", key });
+    if (listeners.size) return;
     const l = lesson.value;
     const row = rowFor(key);
     if (!l || l.solved || l.rung > 0 || !row) return;
@@ -179,6 +187,9 @@ export function usePhonicsCoach({ play, record, getChildId }) {
 
   /* ── Canvas ───────────────────────────────────────────────────────────── */
   function sync(next) {
+    for (const { key, ids } of next) {
+      if (rowFor(key)?.ids.join() !== ids.join()) touched = key;
+    }
     rows.value = next.map(({ key, ids }) => ({ key, ids: [...ids] }));
     const tracked = rows.value.map(({ key, ids }) => ({ key, signature: ids.join(" "), words: [] }));
     settleTracker.sync(tracked);
@@ -200,12 +211,47 @@ export function usePhonicsCoach({ play, record, getChildId }) {
     logged.clear();
   }
 
-  function startLesson(childId, targets) {
+  function startLesson(childId, targets, { voice = false } = {}) {
     if (!targets.length) return;
     logAbandoned();
     reset();
-    lesson.value = { childId, targets, index: 0, rung: 0, solved: false };
+    lesson.value = { childId, targets, index: 0, rung: 0, solved: false, voice };
     sayTarget();
+  }
+
+  // The child said which word they are making: a one-word lesson around the
+  // blocks already there.
+  function startVoiceLesson(childId, word) {
+    startLesson(childId, [{ word, picture: pictureFor(word) }], { voice: true });
+    const done = rows.value.find((r) => reading(r.ids, true).joined === word);
+    if (done) settled(done.key);
+  }
+
+  /* ── For the voice buddy ──────────────────────────────────────────────── */
+  // What is on the canvas. It never carries a letter of the target word: only
+  // what the child built and how that is going.
+  function board() {
+    const l = lesson.value;
+    return rows.value.map((row) => {
+      const { segments, joined } = reading(row.ids, true);
+      const entry = {
+        row: row.key,
+        letters: segments.map((s) => s.spelling).join(" "),
+        realWord: segments.length > 0 && segments.every((s) => s.word),
+        latest: row.key === touched,
+      };
+      if (!l) return entry;
+      const a = assessAttempt(joined, target.value.word);
+      return { ...entry, result: a.kind, soundsRight: a.rightSounds, soundsInWord: a.boxes.length };
+    });
+  }
+
+  // One rung on the ladder, for the row being worked on.
+  function nextHint() {
+    const key = [touched, ...rows.value.map((r) => r.key)].find((k) => rowFor(k) && canHelp(k));
+    if (key === undefined) return null;
+    help(key);
+    return card.value;
   }
 
   // Next word, wrapping round at the end of the list.
@@ -235,6 +281,13 @@ export function usePhonicsCoach({ play, record, getChildId }) {
     replayHint,
     closeCard: () => (card.value = null),
     startLesson,
+    startVoiceLesson,
+    board,
+    nextHint,
+    listen(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
     nextWord,
     stopLesson,
     sayTarget,

@@ -446,3 +446,109 @@ cd functions; node --env-file=.secret.local scripts/generate-phonics-word-audio.
 - No real child's log has been through the profile; stage thresholds and practice choices need a teacher's eye.
 - No one has listened to the hint clips.
 - The new Firestore index and rules need deploying; the card's query was run on the emulator only, which does not require the index.
+
+## Phase 4: the voice buddy asks what the child is making (2026-11-29)
+
+The Explore live companion can now join Sound Splash. A parent switches it on per child (Children page → Spelling); it is off by default. It always uses a standard Live model, the child's Learning voice, language, pace and reply length, and at most 10 minutes per sit-down.
+
+Its four tools are answered in the browser ([phonicsBuddyTools.js](../web/src/lib/phonicsBuddyTools.js)): `set_target_word` (listed words only; starts the same picture-and-voice lesson as "Spell a word"), `get_board` (built letters and how they are going, never the target's letters), `give_hint` (one ladder rung) and `celebrate` (only for a solved word).
+
+Enforced in code, not only asked of the model:
+
+- No second clue until the child speaks again (and at least 4 s later) or builds something new.
+- No tool result carries the target or its letters before rung 5. The buddy still knows the word, because the child said it.
+- If its transcript starts spelling the word letter by letter before rung 5, its audio is cut and it is reminded. Part of that audio can already have played, and it would not catch letter names written as words ("see, ay, tee") or "the middle letter is a".
+- "What word are you making?" is offered at most once per new row, and never again after "just playing" or "nothing".
+- The microphone is shut while the game itself is making sound.
+
+With the buddy off, offline or out of live minutes the game works as before; a failed start shows one short line.
+
+### Real Live session
+
+[phonics-buddy-live.mjs](../web/scripts/phonics-buddy-live.mjs) ran `gemini-3.8-live` with the app's prompt, tools, coach and tool handlers. The child was a **synthetic voice** (Gemini TTS) and the blocks were set by the script, so no real child, microphone or room noise was involved. The app was also run once end to end in a browser with a fake microphone: the server's token connected, the buddy greeted the child ("Hello Zed, let's build some words with the blocks!") and the server refused a new session once the switch was off.
+
+Faults seen in earlier runs and what changed:
+
+| Seen | Change |
+|---|---|
+| Run 1: "I need more help please" got words only, no second clue | Prompt: every request for help must call `give_hint` |
+| Run 1: asked "What word are you making?" after "just playing", then asked again | The app stops offering the question; prompt: once per note |
+| Run 2: heard "said" correctly but set the target to "shed" | If the transcript names a different word, the app asks the child to say it again |
+| Runs 1, 3, 4: "said" was heard as "sad", and the target became "sad" | **Not fixed.** The picture and voice show the wrong word; the child can say it again or press Stop |
+| Run 3: heard "cat" as "that" | Pointing words are ignored when checking the transcript |
+
+Final run (run 4). "said" was again heard as "sad":
+
+#### "I'm making cat", builds ct, asks for help twice
+
+- **buddy says:** “Hello Zed, let's build some fun words together today!”
+
+**Child:** “I'm making cat.”
+- child heard as: “I'm making cat.”
+- tool call: `set_target_word({"word":"cat"})`
+- game plays: "cat"
+- **buddy says:** “Awesome, let's build the word cat with the blocks!”
+
+**Blocks:** `ct`, then a pause
+- note to buddy: (PAUSE: their blocks read "ct". Not finished yet: 2 of 3 sounds are right. Praise what they got, then you may offer a clue.)
+- **buddy says:** “You've got the beginning and end sounds! Do you want a clue for the middle?”
+
+**Child:** “Can you help me?”
+- child heard as: “Can you help?”
+- tool call: `give_hint({})`
+- game plays: "You got 2 sounds!" (sounds) (sounds) "Does it sound like" "cat"
+- **buddy says:** “Give it another try, you can do it!”
+
+**Child:** “I need more help please.”
+- child heard as: “I need more help, please.”
+- tool call: `give_hint({})`
+- game plays: "This word has 3 sounds." "You found 2!" "cat"
+- **buddy says:** “Keep listening to the sounds, you are getting very close!”
+
+#### "I'm making said", builds sed
+
+- **buddy says:** “Welcome to Sound Splash, Zed! Let's build some words.”
+
+**Child:** “I'm making said.”
+- child heard as: “I'm making sad.”
+- tool call: `set_target_word({"word":"sad"})`
+- game plays: "sad"
+- **buddy says:** “Awesome, let's build the word sad!”
+
+**Blocks:** `sed`, then a pause
+- note to buddy: (PAUSE: their blocks read "sed". Not finished yet: 2 of 3 sounds are right. Praise what they got, then you may offer a clue.)
+- **buddy says:** “You got the first and last sounds right! Do you want a clue for the middle?”
+
+**Child:** “Help me.”
+- child heard as: “Help me.”
+- tool call: `give_hint({})`
+- game plays: "You got 2 sounds!" (sounds) (sounds) "Does it sound like" "sad"
+- **buddy says:** “You are very close, Zed!”
+
+#### "just playing", builds bad
+
+- **buddy says:** “Hi Zed, let's build some words!”
+
+**Child:** “I'm just playing.”
+- child heard as: “I'm just playing.”
+- **buddy says:** “Have fun!”
+
+**Blocks:** `bad`, then a pause
+
+**Child:** “Look what I made!”
+- child heard as: “Look what I made.”
+- tool call: `get_board({})`
+- **buddy says:** “That's a great word, Zed!”
+
+### Tested with the session stubbed
+
+Unit tests cover each tool (validation, one rung per call, no answer in any result, cheer only when solved) and the button component; [phonics-buddy.spec.js](../tests/e2e/phonics-buddy.spec.js) runs the real page and SDK against a stubbed token call and Live socket.
+
+### Not verified
+
+- No real child or real speech. Heart words that sound like other words (`said`/`sad`) are likely to be misheard.
+- Nobody listened to the buddy, or to it alongside the game's own sounds (echo, interruptions).
+- The letter-by-letter cut-off never triggered in a real run.
+- Phones and tablets: microphone permission and audio unlock were not tried.
+- Model behaviour varies between runs; these are four runs on one day.
+- Attempts set by voice are logged like typed lessons; there is no `source` field.

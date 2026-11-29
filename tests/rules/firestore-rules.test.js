@@ -283,3 +283,12 @@ test("the parent card's attempt query: own family members only", async () => {
   await assertFails(ask(db("ownerB")));
   await assertFails(ask(testEnv.unauthenticatedContext().firestore()));
 });
+
+test("the voice buddy switch: parents set it, viewers read it, others are denied", async () => {
+  const path = ["families", FAM_A, "meta", "phonicsBuddy_c1"];
+  await assertSucceeds(setDoc(doc(db("parentA"), ...path), { enabled: true, childId: "c1" }));
+  await assertSucceeds(getDoc(doc(db("viewerA"), ...path)));
+  await assertFails(setDoc(doc(db("viewerA"), ...path), { enabled: false }));
+  await assertFails(setDoc(doc(db("ownerB"), ...path), { enabled: true }));
+  await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), ...path)));
+});

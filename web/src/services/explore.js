@@ -29,10 +29,11 @@ export async function loadExploreSessions(familyId, childId, max = 5) {
     collection(db, "families", familyId, "exploreSessions"),
     where("childId", "==", childId),
     orderBy("startedAt", "desc"),
-    limit(max)
+    limit(max * 3)
   );
   const snap = await getDocs(q);
-  return snap.docs.map((d) => {
+  // Sound Splash buddy sit-downs keep no highlights; leave them out.
+  return snap.docs.filter((d) => d.data().mode !== "phonics").slice(0, max).map((d) => {
     const s = d.data();
     return {
       id: d.id,

@@ -36,6 +36,9 @@ import {
 } from "./modelCatalog.js";
 import { testLiveModel } from "./liveTest.js";
 import { withCurrentDate } from "../lib/dateContext.js";
+import {
+  PHONICS_MAX_MINUTES, PHONICS_MODE, PHONICS_TOOL_DECLARATIONS, buildPhonicsPrompt, phonicsBuddyDocId, phonicsModel,
+} from "./phonicsBuddy.js";
 
 export const MODES = ["explore", "learn"];
 const RESULT_CHARS = 2500; // cap on any single tool result fed back to the model
@@ -600,6 +603,30 @@ async function loadBriefData(db, familyId, childId) {
   return { child: childSnap.data(), family: profileSnap.exists ? profileSnap.data() : {}, skills, interests, scores };
 }
 
+// What a Sound Splash buddy session is locked to. Voice and delivery follow the
+// parents' Learning settings for this child (not the free-text notes, which are
+// usually about today's other tasks); the model is always the standard one.
+export function phonicsSessionSettings(cfg, learnSettings = {}) {
+  const model = phonicsModel(cfg.model);
+  const eff = applyFamilySettings({ ...cfg, model }, { ...learnSettings, learnStyle: "fast", notes: "" }, "explore");
+  return {
+    ...eff,
+    model,
+    thinkingLevel: "",
+    sessionMinutes: Math.min(eff.sessionMinutes, PHONICS_MAX_MINUTES),
+  };
+}
+
+export const phonicsLiveConfig = ({ systemInstruction, voiceName }) => ({
+  responseModalities: [Modality.AUDIO],
+  systemInstruction,
+  speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+  tools: [{ functionDeclarations: PHONICS_TOOL_DECLARATIONS }],
+  inputAudioTranscription: {},
+  outputAudioTranscription: {},
+  contextWindowCompression: { slidingWindow: {} },
+});
+
 // ── Callables ────────────────────────────────────────────────────────────────
 
 // Start a session: validate the child belongs to the caller's family, assemble
@@ -607,34 +634,50 @@ async function loadBriefData(db, familyId, childId) {
 export const startExploreSession = onCall({ secrets: ["GEMINI_API_KEY"], timeoutSeconds: 30 }, async (request) => {
   const { db, uid, familyId } = await resolveCaller(request);
   const childId = String(request.data?.childId || "");
-  const mode = MODES.includes(request.data?.mode) ? request.data.mode : "explore";
+  const phonics = request.data?.mode === PHONICS_MODE;
+  const mode = phonics ? PHONICS_MODE : modeOf(request.data?.mode);
   const focus = String(request.data?.focus || "").slice(0, 200);
   if (!childId) throw new HttpsError("invalid-argument", "Pick a child first.");
   if (!process.env.GEMINI_API_KEY) {
     return { configured: false, message: "Explore isn't configured yet — set the GEMINI_API_KEY secret." };
   }
+  // The Sound Splash buddy is opt-in per child: check before anything is spent.
+  if (phonics) {
+    const on = await familyPaths(db, familyId).family().collection("meta").doc(phonicsBuddyDocId(childId)).get();
+    if (on.data()?.enabled !== true) {
+      throw new HttpsError("failed-precondition", "The voice buddy isn't switched on for this child.");
+    }
+  }
   const [data, cfg, famSnap] = await Promise.all([
     loadBriefData(db, familyId, childId),
     loadAgentConfig(db, "explore"),
-    settingsDoc(db, familyId, childId, mode).get().catch(() => null),
+    settingsDoc(db, familyId, childId, phonics ? "learn" : mode).get().catch(() => null),
   ]);
   const sessionCap = await grantedDailyCap(db, familyId, "liveMinutes", cfg.dailySessions || 30, cfg.sessionMinutes || 10);
   if (sessionCap != null) await enforceDailyLimit(db, familyId, "explore", sessionCap);
   if (!data) throw new HttpsError("not-found", "That child isn't in your family.");
 
   // Platform config (superadmin) ⊕ this family's own preferences (parents).
-  const eff = applyFamilySettings(cfg, famSnap?.exists ? famSnap.data() : {}, mode);
+  const famSettings = famSnap?.exists ? famSnap.data() : {};
+  const eff = phonics ? phonicsSessionSettings(cfg, famSettings) : applyFamilySettings(cfg, famSettings, mode);
   const reservation = await consumePlanUsage(db, familyId, "liveMinutes", { uid, units: eff.sessionMinutes, session: true });
   const sessionMinutes = reservation.units;
   const model = eff.model;
-  const systemInstruction = buildExploreSystemPrompt({
-    mode,
-    focus,
-    brief: formatChildBrief(data),
-    platform: (cfg.systemInstructions || "").trim(),
-    parentStyle: eff.style,
-  });
-  const liveConfig = {
+  const systemInstruction = phonics
+    ? buildPhonicsPrompt({
+      childName: data.child.name,
+      age: ageFromDob(data.child.dob),
+      platform: (cfg.systemInstructions || "").trim(),
+      style: formatParentStyle(eff.style),
+    })
+    : buildExploreSystemPrompt({
+      mode,
+      focus,
+      brief: formatChildBrief(data),
+      platform: (cfg.systemInstructions || "").trim(),
+      parentStyle: eff.style,
+    });
+  const liveConfig = phonics ? phonicsLiveConfig({ systemInstruction, voiceName: eff.voiceName }) : {
     responseModalities: [Modality.AUDIO],
     systemInstruction,
     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: eff.voiceName } } },

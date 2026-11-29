@@ -33,7 +33,15 @@ function withTimeout(promise, ms, message) {
   ]).finally(() => clearTimeout(t));
 }
 
-export function useLiveExplore() {
+// Hooks for a session a game takes part in (Sound Splash's buddy); all optional:
+//   handleTool(name, args)  answer a tool on the device → result (or undefined
+//                           to leave it to the usual handling)
+//   micBlocked()            true while the app itself is making sound
+//   praiseSafetyNet         false: praise in the transcript never fires a cheer
+//   onGuideText(turnText)   return true to silence the rest of this turn
+//   hello                   the opening note that starts the conversation
+export function useLiveExplore(hooks = {}) {
+  const { handleTool, micBlocked, praiseSafetyNet = true, onGuideText, hello: opening } = hooks;
   const state = ref("idle"); // idle | connecting | live | ended | error
   const error = ref("");
   const turns = ref([]);
@@ -65,6 +73,7 @@ export function useLiveExplore() {
   // land on the same moment (sometimes seconds apart), so the flag, not a
   // timer, decides. Only the child genuinely speaking again re-arms it.
   let celebratedThisTurn = false;
+  let silencedTurn = false;
   // outCtx time at which the cheer clip finishes. Until then (plus a short echo
   // tail) the mic is not forwarded, so the model never hears the app's own
   // "Masha'Allah! Well done!" as the child talking and celebrates again.
@@ -194,7 +203,7 @@ export function useLiveExplore() {
       micLevel.value = rms(float32);
       // Don't feed the mic while muted (the child can still hear Gemini), nor
       // while the cheer plays: the model would hear it as the child.
-      if (!session || muted.value || micGated()) return;
+      if (!session || muted.value || micGated() || micBlocked?.()) return;
       session.sendRealtimeInput({
         audio: { data: micChunkToBase64(float32, micCtx.sampleRate), mimeType: "audio/pcm;rate=16000" },
       });
@@ -214,9 +223,10 @@ export function useLiveExplore() {
       if (sc.interrupted) {
         interruptPlayback();
         guideBuffer = "";
+        silencedTurn = false;
       }
       for (const part of sc.modelTurn?.parts || []) {
-        if (part.inlineData?.data) playChunk(part.inlineData.data);
+        if (part.inlineData?.data && !silencedTurn) playChunk(part.inlineData.data);
       }
       if (sc.inputTranscription?.text) {
         turns.value = appendTranscript(turns.value, "child", sc.inputTranscription.text);
@@ -224,6 +234,7 @@ export function useLiveExplore() {
         // and a new win can be celebrated.
         guideBuffer = "";
         celebratedThisTurn = false;
+        silencedTurn = false;
       }
       if (sc.outputTranscription?.text) {
         turns.value = appendTranscript(turns.value, "guide", sc.outputTranscription.text);
@@ -232,7 +243,15 @@ export function useLiveExplore() {
         // and skip the tool call. Its own transcribed speech already carries the
         // signal, so scan it too — capped and reset per turn (see declaration).
         guideBuffer = (guideBuffer + sc.outputTranscription.text).slice(-300);
-        if (!celebratedThisTurn && looksLikeCelebration(guideBuffer)) fireCelebration("");
+        if (praiseSafetyNet && !celebratedThisTurn && looksLikeCelebration(guideBuffer)) fireCelebration("");
+        if (!silencedTurn && onGuideText?.(guideBuffer)) {
+          silencedTurn = true;
+          interruptPlayback();
+        }
+      }
+      if (sc.turnComplete) {
+        silencedTurn = false;
+        if (onGuideText) guideBuffer = "";
       }
     }
     if (msg.toolCall?.functionCalls?.length) {
@@ -243,6 +262,15 @@ export function useLiveExplore() {
           // confetti burst, so the celebration lands the instant the model asks.
           // The answer is held until the cheer has finished: the model waits for
           // a tool result, so it can't talk over the cheer or pile a second one on.
+          if (handleTool) {
+            let answer;
+            try {
+              answer = await handleTool(fc.name, fc.args || {});
+            } catch {
+              answer = { error: "That didn't work; carry on without it." };
+            }
+            if (answer !== undefined) return { id: fc.id, name: fc.name, response: { result: answer } };
+          }
           if (fc.name === "celebrate") {
             const waitMs = fireCelebration(String(fc.args?.reason || ""));
             if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
@@ -273,6 +301,7 @@ export function useLiveExplore() {
     closing = false;
     guideBuffer = "";
     celebratedThisTurn = false;
+    silencedTurn = false;
     celebrationEndsAt = 0;
     lastCelebrationSrc = "";
     state.value = "connecting";
@@ -315,8 +344,7 @@ export function useLiveExplore() {
       }), 20000, "The buddy took too long to answer. Check your internet connection (a VPN or proxy can block live voice), then try again.");
       state.value = "live";
       // Kick off the first turn so the companion greets the child.
-      const hello = "(The child has just arrived. Greet them warmly by name and begin.)";
-      try { session.sendRealtimeInput({ text: hello }); } catch { session.sendClientContent({ turns: hello, turnComplete: true }); }
+      sendNote(opening || "(The child has just arrived. Greet them warmly by name and begin.)");
 
       timer = setInterval(() => {
         secondsLeft.value -= 1;
@@ -369,6 +397,23 @@ export function useLiveExplore() {
     }
   }
 
+  // A message from the app (not the child) into the live conversation.
+  function sendNote(text) {
+    if (!session) return;
+    try { session.sendRealtimeInput({ text }); } catch { session.sendClientContent({ turns: text, turnComplete: true }); }
+  }
+
+  // The app decides a win: play this child's cheer once for it.
+  function cheer(reason = "") {
+    celebratedThisTurn = false;
+    return fireCelebration(reason);
+  }
+
+  // Milliseconds of the buddy's own voice still queued.
+  function msUntilQuiet() {
+    return outCtx ? Math.max(0, (playHead - outCtx.currentTime) * 1000) : 0;
+  }
+
   function toggleMute() {
     muted.value = !muted.value;
   }
@@ -383,6 +428,6 @@ export function useLiveExplore() {
 
   return {
     state, isLive, error, turns, micLevel, speaking, muted, secondsLeft, childName,
-    celebrateAt, celebrateReason, start, stop, toggleMute, reset,
+    celebrateAt, celebrateReason, start, stop, toggleMute, reset, sendNote, cheer, msUntilQuiet,
   };
 }

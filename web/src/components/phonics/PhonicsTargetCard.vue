@@ -6,6 +6,7 @@ defineProps({
   position: { type: Number, required: true },
   total: { type: Number, required: true },
   solved: { type: Boolean, default: false },
+  single: { type: Boolean, default: false }, // one word the child asked for
 });
 defineEmits(["hear", "next", "stop"]);
 </script>
@@ -18,12 +19,14 @@ defineEmits(["hear", "next", "stop"]);
     </button>
     <div class="pt-body">
       <span class="pt-label">{{ solved ? "You spelled it!" : "Spell this word" }}</span>
-      <span class="pt-count">{{ position }} of {{ total }}</span>
+      <span v-if="!single" class="pt-count">{{ position }} of {{ total }}</span>
       <div class="pt-actions">
-        <button type="button" class="pt-btn" :class="{ go: solved }" @click="$emit('next')">
+        <button v-if="!single" type="button" class="pt-btn" :class="{ go: solved }" @click="$emit('next')">
           {{ solved ? "Next word" : "Skip" }}
         </button>
-        <button type="button" class="pt-btn" @click="$emit('stop')">Stop</button>
+        <button type="button" class="pt-btn" :class="{ go: single && solved }" @click="$emit('stop')">
+          {{ single && solved ? "Done" : "Stop" }}
+        </button>
       </div>
     </div>
   </section>
