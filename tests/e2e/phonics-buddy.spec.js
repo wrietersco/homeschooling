@@ -137,7 +137,7 @@ test("the buddy sets the spoken word, reads the board and gives one clue at a ti
   await expect(target).not.toContainText("dog");
 
   await buildRow(page, canvas, "dg");
-  await expect.poll(() => live.notes().join(" "), { timeout: 20_000 }).toContain('their blocks read "c');
+  await expect.poll(() => live.notes().join(" "), { timeout: 20_000 }).toContain('their blocks read "d');
   await expect.poll(() => live.notes().join(" "), { timeout: 20_000 }).toContain("2 of 3 sounds are right");
   await expect(page.locator(".ph-card")).toHaveCount(0); // the buddy offers help, not the game
 
