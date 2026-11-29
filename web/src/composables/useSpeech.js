@@ -119,6 +119,23 @@ export function hasVoiceFor(lang) {
   return Boolean(pickVoice(lang)) || voices.length > 0;
 }
 
+// speechSynthesis sometimes never reports the end of an utterance (a long-known
+// browser quirk), which would stall anything waiting to play next. Call `done`
+// once: on the end or error event, or after generously longer than the text
+// could take.
+export function onUtteranceDone(u, done) {
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(guard);
+    done();
+  };
+  const guard = setTimeout(finish, 4000 + String(u.text || "").length * 150);
+  u.onend = finish;
+  u.onerror = finish;
+}
+
 export function useSpeech() {
   // Cancel whatever is playing right now WITHOUT cancelling a running scene chain
   // (each turn calls this internally before starting the next one).
@@ -191,8 +208,7 @@ export function useSpeech() {
     u.rate = rate;
     u.pitch = 1;
     u.onstart = () => { speakingId.value = id; lastError.value = ""; }; // speaking — clear any prior notice
-    u.onend = () => { if (speakingId.value === id) speakingId.value = null; if (onEnd) onEnd(); };
-    u.onerror = () => { if (speakingId.value === id) speakingId.value = null; if (onEnd) onEnd(); };
+    onUtteranceDone(u, () => { if (speakingId.value === id) speakingId.value = null; if (onEnd) onEnd(); });
     window.speechSynthesis.speak(u);
   }
 

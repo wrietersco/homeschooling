@@ -5,11 +5,14 @@ import { activateEmulatorSubscriptions } from "../helpers/emulatorSubscription.j
 // guard, the full-screen game shell, cross-panel filtering, drag-to-canvas,
 // snap-to-join with joined-sound playback, and word celebration.
 
+// Signing up a family and a cold dev server alone can take most of the default.
+test.describe.configure({ timeout: 120_000 });
+
 function uniqueEmail(tag) {
   return `${tag}.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;
 }
 
-async function registerAndOnboard(page) {
+async function registerAndOnboard(page, familyName = "Phonics Test") {
   await page.goto("/login");
   await page.getByRole("button", { name: "Create an account" }).click();
   await page.getByLabel("Your name").fill("Phonics Parent");
@@ -17,7 +20,7 @@ async function registerAndOnboard(page) {
   await page.getByLabel("Password").fill("test123456");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
-  await page.getByLabel("Family name").fill("Phonics Test");
+  await page.getByLabel("Family name").fill(familyName);
   await page.getByRole("button", { name: "Create family" }).click();
   // Locally the form can stay on /onboarding after the family is created.
   await page.waitForURL(/\/dashboard$/, { timeout: 15_000 }).catch(() => {});
@@ -328,6 +331,150 @@ test("the golden speaker speaks the word in the selected Gemini voice", async ({
       { timeout: 15_000 },
     )
     .toBeGreaterThan(0);
+});
+
+// ── Lessons, the help ladder and the attempt log ────────────────────────────
+const FIRESTORE = "http://127.0.0.1:8080/v1/projects/homeschooling-b3e57/databases/(default)/documents";
+const OWNER = { Authorization: "Bearer owner" }; // emulator-only admin access
+
+// A signed-in parent on the playground with one child ("Zed").
+async function openWithChild(page) {
+  const familyName = `Lesson ${Date.now()} ${Math.floor(Math.random() * 1e6)}`;
+  await registerAndOnboard(page, familyName);
+  const found = await (await page.request.post(`${FIRESTORE}:runQuery`, {
+    headers: OWNER,
+    data: { structuredQuery: {
+      from: [{ collectionId: "families" }],
+      where: { fieldFilter: { field: { fieldPath: "name" }, op: "EQUAL", value: { stringValue: familyName } } },
+    } },
+  })).json();
+  const familyId = found[0].document.name.split("/").pop();
+  const child = await page.request.patch(`${FIRESTORE}/families/${familyId}/children/zed`, {
+    headers: OWNER,
+    data: { fields: { name: { stringValue: "Zed" }, createdAt: { timestampValue: new Date().toISOString() } } },
+  });
+  expect(child.ok()).toBe(true);
+  // Answer for the voice at once, so spoken steps finish without billing.
+  await page.route("**/us-central1/synthesizeSpeech", (route) =>
+    route.fulfill({ json: { result: { configured: true, url: null } } }));
+  await page.goto("/phonics");
+  await expect(page.locator(".pp-title")).toHaveText(/Sound Splash/, { timeout: 60_000 });
+  await page.waitForTimeout(400);
+  return { familyId, canvas: page.locator(".pp-canvas") };
+}
+
+async function buildRow(page, canvas, letters) {
+  const box = await canvas.boundingBox();
+  let x = box.x + box.width * 0.4;
+  const y = box.y + box.height * 0.42;
+  for (const [i, letter] of [...letters].entries()) {
+    if (i) {
+      const tile = await page.locator(".pp-row .pp-tile").last().boundingBox();
+      x = tile.x + tile.width + 8;
+    }
+    await dragTo(page, blockByLetter(page, letter), x, y);
+    await expect(page.locator(".pp-row .pp-tile")).toHaveCount(i + 1);
+  }
+}
+
+test("lesson mode: the ladder climbs 1, 2, 3, 5, and solving is logged", async ({ page }) => {
+  const { familyId, canvas } = await openWithChild(page);
+  await page.getByRole("button", { name: "Spell a word" }).click();
+  await page.getByRole("button", { name: "Short words" }).click();
+  const target = page.locator(".pp-target");
+  await expect(target).toContainText("🐱");
+  await expect(target).not.toContainText("cat");
+
+  await buildRow(page, canvas, "ct");
+  const card = page.locator(".ph-card");
+  const help = page.getByRole("button", { name: "Help me" });
+  // The first clue offers itself after a pause…
+  await expect(card).toHaveAttribute("data-rung", "1", { timeout: 15_000 });
+  await expect(card).toContainText("Does it sound like the word?");
+  // …the rest come one tap at a time, and only the last spells the word.
+  await help.click({ force: true });
+  await expect(card).toHaveAttribute("data-rung", "2");
+  await expect(card.locator(".ph-box")).toHaveText(["c", "", "t"]);
+  await help.click({ force: true });
+  await expect(card).toHaveAttribute("data-hint", "3.missing-vowel");
+  await expect(card).toContainText("vowel friend");
+  await expect(card).not.toContainText("cat");
+  await help.click({ force: true });
+  await expect(card).toHaveAttribute("data-rung", "5");
+  await expect(card.locator(".ph-ghost-tile")).toHaveText(["c", "a", "t"]);
+
+  await page.locator(".pp-clear").click();
+  await buildRow(page, canvas, "cat");
+  await expect(target).toContainText("You spelled it!", { timeout: 15_000 });
+  await expect(page.locator(".pp-banner")).toContainText("cat");
+  await expect(help).toHaveCount(0);
+  await target.getByRole("button", { name: "Next word" }).click();
+  await expect(target).toContainText("🐶");
+  await expect(page.locator(".pp-row")).toHaveCount(0);
+
+  // Leaving the page sends the batch.
+  await page.getByTitle("Back to dashboard").click();
+  await expect
+    .poll(async () => {
+      const res = await (await page.request.get(`${FIRESTORE}/families/${familyId}/phonicsAttempts`, { headers: OWNER })).json();
+      return (res.documents || [])
+        .map(({ fields: f }) => `${f.childId.stringValue} ${f.target.stringValue} ${f.built.stringValue} ${f.classification.stringValue} ${f.rung.integerValue} ${f.solved.booleanValue}`)
+        .filter((line) => line.includes(" cat "));
+    }, { timeout: 15_000 })
+    .toEqual(expect.arrayContaining([
+      "zed cat ct missing-vowel 0 false",
+      "zed cat cat correct 5 true",
+    ]));
+});
+
+test("lesson mode: a parent edits the child's list and plays it", async ({ page }) => {
+  const { familyId } = await openWithChild(page);
+  await page.getByRole("button", { name: "Spell a word" }).click();
+  await page.getByRole("button", { name: "Edit Zed's list (parents)" }).click();
+  await page.getByLabel("New word").fill("zorp");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("word list");
+  await page.getByLabel("New word").fill("frog");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator(".pls-words")).toContainText("frog");
+
+  // Saved to Firestore: it is still there after a reload.
+  await expect
+    .poll(async () => {
+      const res = await page.request.get(`${FIRESTORE}/families/${familyId}/children/zed/phonics/spellList`, { headers: OWNER });
+      return res.ok() ? (await res.json()).fields.words.arrayValue.values?.length : 0;
+    })
+    .toBe(1);
+  await page.reload();
+  await page.getByRole("button", { name: "Spell a word" }).click();
+  await page.getByRole("button", { name: /^Zed's list/ }).click();
+  await expect(page.locator(".pp-target")).toContainText("🐸");
+  await expect(page.locator(".pp-target")).toContainText("1 of 1");
+});
+
+test("free play: help only on request, only for non-words, with picture choices", async ({ page }) => {
+  const { canvas } = await openWithChild(page);
+  const help = page.getByRole("button", { name: "Help me" });
+  const card = page.locator(".ph-card");
+  await buildRow(page, canvas, "ct");
+  await page.waitForTimeout(5_000);
+  await expect(card).toHaveCount(0); // never uninvited
+
+  await help.click({ force: true });
+  await expect(card).toHaveAttribute("data-hint", "1.replay");
+  await help.click({ force: true });
+  await expect(card).toHaveAttribute("data-rung", "4");
+  expect(await card.locator(".ph-pick").count()).toBeLessThanOrEqual(3);
+  await card.getByRole("button", { name: /Choose picture \d: cat/ }).click();
+  await expect(card).toHaveCount(0);
+  await help.click({ force: true });
+  await expect(card).toHaveAttribute("data-rung", "2");
+  await expect(card.locator(".ph-box")).toHaveCount(3);
+
+  // A real word is never judged: no help button.
+  await page.locator(".pp-clear").click();
+  await buildRow(page, canvas, "bad");
+  await expect(help).toHaveCount(0);
 });
 
 test.describe("mobile landscape gate", () => {

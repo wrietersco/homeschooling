@@ -18,6 +18,10 @@
        voice guessing at the spelling.
      • Heart words (irregular: "said", "was") play as whole words and show a
        little heart over their tricky letters.
+     • Lesson mode ("Spell a word") and the help ladder: composables/
+       usePhonicsCoach.js. Free play never judges a real word — help there is a
+       "?" on rows that aren't words yet. Settled attempts are logged for the
+       child (lib/phonicsLog.js).
      • Canvas: an ENDLESS plane of sky — drag any empty part of it (or scroll
        the mouse wheel) to pan around; the compass button re-centres the view
        on the blocks. Blocks snap to nearby blocks, and the joined row
@@ -42,13 +46,21 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { useSpeech } from "@/composables/useSpeech";
+import { onUtteranceDone, useSpeech } from "@/composables/useSpeech";
 import { getTtsVoiceCatalog } from "@/services/tts";
 import { analyseRow } from "@/lib/phonicsRules";
 import { createStepPlayer, playbackSteps } from "@/lib/phonicsPlayback";
 import { createSettleCelebrator } from "@/lib/phonicsCelebration";
 import { createWordSpeaker, loadWordClipManifest, publicStorageUrl } from "@/lib/phonicsWordAudio";
 import { app, isEmulator } from "@/lib/firebase";
+import { usePhonicsCoach } from "@/composables/usePhonicsCoach";
+import { createAttemptLog } from "@/lib/phonicsLog";
+import { writeAttempts } from "@/services/phonics";
+import { useAuthStore } from "@/stores/auth";
+import { useProfilesStore } from "@/stores/profiles";
+import PhonicsHintCard from "@/components/phonics/PhonicsHintCard.vue";
+import PhonicsLessonSetup from "@/components/phonics/PhonicsLessonSetup.vue";
+import PhonicsTargetCard from "@/components/phonics/PhonicsTargetCard.vue";
 import { GEMINI_TEACHER_VOICE, geminiVoicePref, isGeminiVoicePref } from "@/lib/wordVoicePrefs";
 import {
   ALPHA_BLOCKS,
@@ -224,7 +236,7 @@ function deviceSpeak(text, voice, onEnd) {
   u.voice = voice;
   u.lang = voice.lang;
   u.rate = 0.75;
-  u.onend = u.onerror = () => onEnd?.();
+  onUtteranceDone(u, () => onEnd?.());
   window.speechSynthesis.speak(u);
 }
 
@@ -372,6 +384,7 @@ function startDrag(e, payload) {
   if (e.button !== undefined && e.button !== 0) return;
   stopSound();
   celebrator.hold(); // a block in hand means no row is finished yet
+  coach.hold();
   drag.value = {
     pointerId: e.pointerId,
     startX: e.clientX,
@@ -443,7 +456,7 @@ function onDragUp(e) {
   if (!d || e.pointerId !== d.pointerId) return;
   releaseListeners();
   drag.value = null;
-  celebrator.release();
+  releaseHolds();
   if (!d.moved) {
     handleTap(d);
     return;
@@ -461,9 +474,14 @@ function onDragUp(e) {
   else commitPlace(d);
 }
 
+function releaseHolds() {
+  celebrator.release();
+  coach.release();
+}
+
 function onDragCancel() {
   drag.value = null;
-  celebrator.release();
+  releaseHolds();
   releaseListeners();
 }
 
@@ -558,12 +576,17 @@ function playRow(key, { fromSpeaker = false } = {}) {
   if (!g) return;
   stopSpeech();
   player.play(rowSteps(g), fromSpeaker ? { slowGap: 110 } : {});
-  if (fromSpeaker) celebrator.now(key);
+  if (fromSpeaker) {
+    celebrator.now(key);
+    coach.settleNow(key);
+  }
 }
 
 // Real words are celebrated once the row has settled (lib/phonicsCelebration).
 const celebrator = createSettleCelebrator({
   onCelebrate: (key, { words, newWords }) => {
+    // In a lesson only the asked-for word is the party.
+    if (coach.target.value && !words.includes(coach.target.value.word)) return;
     wordsBuilt.value += newWords.length;
     showBanner(words.join(" "));
     burstConfetti(key);
@@ -585,7 +608,73 @@ const rowReadings = computed(() =>
   }),
 );
 const heartTiles = computed(() => new Map(rowReadings.value.map((r) => [r.key, r.hearts])));
-watch(rowReadings, (rows) => celebrator.sync(rows));
+watch(rowReadings, (rows) => {
+  celebrator.sync(rows);
+  coach.sync(groups.value.map((g) => ({ key: g.key, ids: g.soundIds })));
+});
+
+/* ── Coach: lessons, help ladder, attempt log ───────────────────────────── */
+const auth = useAuthStore();
+const profiles = useProfilesStore();
+
+// Who is playing: the remembered choice, or the only child there is.
+const CHILD_KEY = "phonics-child";
+const pickedChild = ref("");
+try {
+  pickedChild.value = localStorage.getItem(CHILD_KEY) || "";
+} catch {
+  /* private mode — just don't persist */
+}
+const childId = computed(() => {
+  const list = profiles.children;
+  if (list.some((c) => c.id === pickedChild.value)) return pickedChild.value;
+  return list.length === 1 ? list[0].id : "";
+});
+function pickChild(id) {
+  pickedChild.value = id;
+  try {
+    localStorage.setItem(CHILD_KEY, id);
+  } catch {
+    /* ignore */
+  }
+}
+
+const attemptLog = createAttemptLog({
+  write: (records) => (auth.familyId ? writeAttempts(auth.familyId, records) : undefined),
+});
+const coach = usePhonicsCoach({
+  play: (steps) => {
+    stopSpeech();
+    player.play(steps);
+  },
+  record: attemptLog.add,
+  getChildId: () => childId.value,
+});
+const { lesson, target, card: helpCard } = coach;
+const helpRows = computed(() => new Set(groups.value.filter((g) => coach.canHelp(g.key)).map((g) => g.key)));
+
+const lessonSetupOpen = ref(false);
+function toggleLessonSetup() {
+  settingsOpen.value = false;
+  lessonSetupOpen.value = !lessonSetupOpen.value;
+}
+function startLesson(targets) {
+  lessonSetupOpen.value = false;
+  clearAll();
+  recenter();
+  coach.startLesson(childId.value, targets);
+}
+function nextWord() {
+  clearAll();
+  recenter();
+  coach.nextWord();
+}
+function hearWord(text) {
+  stopSound();
+  sayWord(text, { id: "pp-hint" });
+}
+// Leaving or backgrounding the page sends what is queued.
+const flushWhenHidden = () => document.visibilityState === "hidden" && attemptLog.flush();
 
 function showBanner(word) {
   banner.value = word;
@@ -621,6 +710,7 @@ function burstConfetti(key) {
 function clearAll() {
   stopSound();
   groups.value = [];
+  coach.closeCard();
 }
 
 /* ── Panel helpers ──────────────────────────────────────────────────────── */
@@ -677,7 +767,7 @@ function onSpaceKey(e) {
   // Leave Space alone on form controls and inside the voice settings panel so
   // they keep working.
   const el = e.target;
-  if (el?.closest?.("input, select, textarea, [contenteditable='true'], .pp-settings")) return;
+  if (el?.closest?.("input, select, textarea, [contenteditable='true'], .pp-settings, .pp-lesson-setup")) return;
   e.preventDefault(); // no page scroll; also stops the focused button re-firing
   addSpace();
 }
@@ -705,6 +795,7 @@ onMounted(() => {
   refreshSystemVoices();
   loadGeminiVoices();
   window.addEventListener("keydown", onSpaceKey);
+  document.addEventListener("visibilitychange", flushWhenHidden);
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     window.speechSynthesis.onvoiceschanged = refreshSystemVoices;
   }
@@ -715,6 +806,9 @@ onBeforeUnmount(() => {
   window.removeEventListener("keydown", onSpaceKey);
   stopSound();
   celebrator.dispose();
+  coach.dispose();
+  attemptLog.flush();
+  document.removeEventListener("visibilitychange", flushWhenHidden);
   clearTimeout(bannerTimer);
   clearTimeout(spacePulseTimer);
   clearTimeout(speakAllTimer);
@@ -776,6 +870,16 @@ onBeforeUnmount(() => {
       >
         <span class="material-symbols-rounded">campaign</span>
       </button>
+      <button
+        class="pp-round-btn pp-lesson-btn"
+        :class="{ 'pp-cog-active': lessonSetupOpen || lesson }"
+        type="button"
+        title="Spell a word"
+        aria-label="Spell a word"
+        @click="toggleLessonSetup"
+      >
+        <span class="material-symbols-rounded">school</span>
+      </button>
       <div class="pp-score" title="Words built">
         <span class="material-symbols-rounded">emoji_events</span>
         {{ wordsBuilt }}
@@ -797,6 +901,17 @@ onBeforeUnmount(() => {
         <span class="material-symbols-rounded">mop</span>
       </button>
     </header>
+
+    <div v-if="lessonSetupOpen" class="pp-lesson-setup">
+      <PhonicsLessonSetup
+        :family-id="auth.familyId || ''"
+        :children="profiles.children"
+        :child-id="childId"
+        @update:child-id="pickChild"
+        @start="startLesson"
+        @close="lessonSetupOpen = false"
+      />
+    </div>
 
     <!-- Word voice settings -->
     <transition name="pp-fade">
@@ -955,6 +1070,17 @@ onBeforeUnmount(() => {
         >
           <span class="material-symbols-rounded">campaign</span>
         </button>
+        <button
+          v-if="helpRows.has(g.key)"
+          class="pp-help"
+          type="button"
+          title="Help me"
+          aria-label="Help me"
+          @pointerdown.stop
+          @click="coach.help(g.key)"
+        >
+          ?
+        </button>
       </div>
 
       <!-- Confetti lives in the world layer so it bursts at its row -->
@@ -971,6 +1097,29 @@ onBeforeUnmount(() => {
             background: c.color,
             animationDuration: c.dur + 's',
           }"
+        />
+      </div>
+
+      <div v-if="target" class="pp-target">
+        <PhonicsTargetCard
+          :target="target"
+          :position="lesson.index + 1"
+          :total="lesson.targets.length"
+          :solved="lesson.solved"
+          @hear="coach.sayTarget()"
+          @next="nextWord"
+          @stop="coach.stopLesson()"
+        />
+      </div>
+      <div v-if="helpCard" class="pp-hint-slot" :class="{ 'with-target': target }">
+        <PhonicsHintCard
+          :card="helpCard"
+          @replay="coach.replayHint()"
+          @close="coach.closeCard()"
+          @choose="coach.choose"
+          @other="coach.somethingElse()"
+          @hear="hearWord"
+          @sound="playOne"
         />
       </div>
 
@@ -1550,6 +1699,51 @@ onBeforeUnmount(() => {
   0%, 100% { transform: rotate(-4deg); }
   50% { transform: rotate(4deg) scale(1.04); }
 }
+
+/* ── Lessons & help ────────────────────────────────────────────────────── */
+.pp-lesson-setup {
+  position: absolute;
+  top: 64px;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.pp-lesson-setup > * { pointer-events: auto; }
+.pp-target { position: absolute; left: 12px; top: 66px; z-index: 20; }
+.pp-hint-slot {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 25;
+  display: flex;
+  align-items: flex-end;
+  max-height: calc(100% - 84px);
+}
+.pp-hint-slot.with-target { max-height: calc(100% - 172px); }
+/* Under the speaker, not beside it: the row must not grow, or the next block
+   dropped at its end would miss. */
+.pp-help {
+  position: absolute;
+  right: calc(var(--pp-tile) * 0.03);
+  top: calc(100% + var(--pp-tile) * 0.12);
+  width: calc(var(--pp-tile) * 0.56);
+  height: calc(var(--pp-tile) * 0.56);
+  border: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #fff 0%, #c39bff 55%, #9b6ae6 100%);
+  color: #fff;
+  font-family: inherit;
+  font-size: calc(var(--pp-tile) * 0.36);
+  font-weight: 800;
+  text-shadow: 0 1px 2px #5a2e91;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #7b3fd1, 0 8px 14px rgba(58, 43, 82, 0.3);
+}
+.pp-help:active { transform: scale(0.94); }
 
 /* ── Confetti & banner ─────────────────────────────────────────────────── */
 .pp-confetti {

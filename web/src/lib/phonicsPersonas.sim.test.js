@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HEART_WORDS, SOUND_BY_ID, WORDS, soundIdForLetter } from "./phonicsData";
 import { SETTLE_MS, createSettleCelebrator } from "./phonicsCelebration";
 import { playbackSteps } from "./phonicsPlayback";
+import { PERSONAS } from "./phonicsPersonas.fixture";
 import { analyseRow } from "./phonicsRules";
 
 const isListed = (word) => WORDS.has(word) || HEART_WORDS.has(word);
@@ -65,37 +66,6 @@ export function simulate(target, built, { pauseMs = 1000 } = {}) {
     everSpoken: snaps.flatMap((s) => s.spoken),
   };
 }
-
-// [target, built] pairs. built === target is a correct attempt.
-export const PERSONAS = {
-  phonetic: [
-    ["said", "sed"], ["said", "said"], ["was", "wuz"], ["was", "was"],
-    ["friend", "frend"], ["friend", "friend"], ["some", "sum"], ["some", "some"],
-    ["because", "becoz"], ["because", "because"], ["night", "nite"], ["night", "night"],
-    ["phone", "fone"], ["phone", "phone"],
-  ],
-  vowelConfuser: [
-    ["bed", "bad"], ["bed", "bed"], ["pin", "pen"], ["pin", "pin"], ["cup", "cap"],
-    ["ship", "shep"], ["ship", "ship"], ["rain", "ran"], ["rain", "rain"],
-    ["boat", "bot"], ["boat", "boat"], ["feet", "fet"],
-  ],
-  consonantSkeleton: [
-    ["cat", "ct"], ["cat", "cat"], ["dog", "dg"], ["dog", "dog"], ["frog", "frg"],
-    ["frog", "frog"], ["stop", "stp"], ["stop", "stop"], ["jump", "jmp"], ["jump", "jump"],
-    ["hand", "hnd"], ["milk", "mlk"],
-  ],
-  reversal: [
-    ["dog", "bog"], ["bad", "dab"], ["dad", "bab"], ["bed", "deb"], ["was", "saw"],
-    ["saw", "saw"], ["on", "no"], ["no", "no"], ["left", "lfet"], ["left", "left"],
-    ["girl", "gril"], ["girl", "girl"],
-  ],
-  advanced: [
-    ["cake", "cake"], ["bike", "bike"], ["school", "school"], ["snow", "snow"],
-    ["city", "city"], ["happy", "happy"], ["fridge", "fridge"], ["light", "light"],
-    ["chair", "chair"], ["cake", "kake"], ["bike", "bik"], ["school", "skool"],
-    ["snow", "sno"], ["queen", "queen"], ["queen", "qeen"], ["teacher", "teacher"],
-  ],
-};
 
 const results = Object.fromEntries(
   Object.entries(PERSONAS).map(([p, list]) => [p, list.map(([t, b]) => simulate(t, b))]),

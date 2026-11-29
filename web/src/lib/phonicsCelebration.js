@@ -5,7 +5,9 @@ export const SETTLE_MS = 1800;
 
 // onCelebrate(key, { words, newWords }) — `words` are the row's real words,
 // `newWords` those this row hasn't been credited with yet (drives the score).
-export function createSettleCelebrator({ onCelebrate, delayMs = SETTLE_MS }) {
+// onSettle(key) — any row, word or not, has settled (or its speaker was
+// pressed); lesson help and the attempt log listen here.
+export function createSettleCelebrator({ onCelebrate = () => {}, onSettle = () => {}, delayMs = SETTLE_MS }) {
   const rows = new Map(); // key → { signature, words, credited, pending, timer }
   let held = false;
 
@@ -39,6 +41,7 @@ export function createSettleCelebrator({ onCelebrate, delayMs = SETTLE_MS }) {
     row.pending = false;
     const newWords = credit(row);
     if (newWords.length || (replay && row.words.length)) onCelebrate(key, { words: [...row.words], newWords });
+    onSettle(key);
   }
 
   return {
@@ -51,7 +54,7 @@ export function createSettleCelebrator({ onCelebrate, delayMs = SETTLE_MS }) {
         let row = rows.get(key);
         if (row && row.signature === signature) continue;
         if (!row) rows.set(key, (row = { credited: [], timer: 0 }));
-        Object.assign(row, { signature, words, pending: words.length > 0 });
+        Object.assign(row, { signature, words, pending: true });
         arm(key, row);
       }
       for (const [key, row] of rows) {

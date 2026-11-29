@@ -230,3 +230,43 @@ test("player token: unexpired is publicly readable, expired is denied (audit #6)
   // Tokens written before the field existed stay readable (backward-compatible).
   await assertSucceeds(getDoc(doc(anon, "families", FAM_A, "playerTokens", "legacy")));
 });
+
+const attempt = (extra = {}) => ({
+  childId: "c1", target: "cat", built: "ct", classification: "missing-vowel", rung: 1, solved: false,
+  at: Timestamp.now(), ...extra,
+});
+
+test("phonics attempts: parents append and read; nobody edits", async () => {
+  const path = ["families", FAM_A, "phonicsAttempts", "a1"];
+  await assertSucceeds(setDoc(doc(db("parentA"), ...path), attempt()));
+  await assertSucceeds(setDoc(doc(db("ownerA"), "families", FAM_A, "phonicsAttempts", "a2"), attempt({ target: null })));
+  await assertSucceeds(getDoc(doc(db("viewerA"), ...path)));
+  await assertFails(updateDoc(doc(db("parentA"), ...path), { solved: true }));
+  await assertSucceeds(deleteDoc(doc(db("parentA"), ...path)));
+});
+
+test("phonics attempts: viewers, outsiders and anonymous clients cannot write", async () => {
+  const path = ["families", FAM_A, "phonicsAttempts", "a3"];
+  await assertFails(setDoc(doc(db("viewerA"), ...path), attempt()));
+  await assertFails(setDoc(doc(db("ownerB"), ...path), attempt()));
+  await assertFails(getDoc(doc(db("ownerB"), ...path)));
+  await assertFails(setDoc(doc(testEnv.unauthenticatedContext().firestore(), ...path), attempt()));
+});
+
+test("phonics attempts: only the compact record shape is accepted", async () => {
+  const bad = [
+    attempt({ childName: "Hadi" }), attempt({ built: "x".repeat(25) }), attempt({ built: "" }),
+    attempt({ rung: 9 }), attempt({ solved: "yes" }), attempt({ at: "today" }), { childId: "c1" },
+  ];
+  for (const [i, record] of bad.entries()) {
+    await assertFails(setDoc(doc(db("parentA"), "families", FAM_A, "phonicsAttempts", `bad${i}`), record));
+  }
+});
+
+test("a child's spell list: parents edit, viewers read, other families are denied", async () => {
+  const path = ["families", FAM_A, "children", "c1", "phonics", "spellList"];
+  await assertSucceeds(setDoc(doc(db("parentA"), ...path), { words: [{ word: "cat", picture: "" }] }));
+  await assertSucceeds(getDoc(doc(db("viewerA"), ...path)));
+  await assertFails(setDoc(doc(db("viewerA"), ...path), { words: [] }));
+  await assertFails(getDoc(doc(db("ownerB"), ...path)));
+});

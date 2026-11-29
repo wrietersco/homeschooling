@@ -66,6 +66,17 @@ service cloud.firestore {
       return canWrite(familyId) || isSuperAdmin();
     }
 
+    function shortString(value, max) {
+      return value is string && value.size() > 0 && value.size() <= max;
+    }
+    function validPhonicsAttempt(a) {
+      let fields = ['childId', 'target', 'built', 'classification', 'rung', 'solved', 'at'];
+      return a.keys().hasOnly(fields) && a.keys().hasAll(fields) &&
+        shortString(a.childId, 128) && shortString(a.built, 24) && shortString(a.classification, 24) &&
+        (a.target == null || shortString(a.target, 24)) &&
+        a.rung is int && a.rung >= 0 && a.rung <= 5 && a.solved is bool && a.at is timestamp;
+    }
+
     // Account access fields and family pointers are server-controlled. Users
     // may edit only their display name, and can read suspension state to sign out.
     match /users/{uid} {
@@ -199,6 +210,14 @@ service cloud.firestore {
         allow read: if familyActive(familyId) && subscribed(familyId) &&
           (!('expiresAtMs' in resource.data) || resource.data.expiresAtMs > request.time.toMillis());
         allow write: if writable(familyId);
+      }
+      // Sound Splash attempt log: append-only, one compact record per settled
+      // attempt. No client edits; parents may delete.
+      match /phonicsAttempts/{attemptId} {
+        allow read: if canRead(familyId);
+        allow create: if writable(familyId) && validPhonicsAttempt(request.resource.data);
+        allow update: if false;
+        allow delete: if writable(familyId);
       }
       match /scores/{path=**}       { allow read: if canRead(familyId); allow write: if writable(familyId); }
       match /exposures/{path=**}    { allow read: if canRead(familyId); allow write: if writable(familyId); }
