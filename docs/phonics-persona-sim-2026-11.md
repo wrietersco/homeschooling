@@ -581,3 +581,26 @@ Separate from the deploy: word clips were uploaded from branch `claude/phonics-c
 
 `tests/e2e/explore.spec.js` is out of date (sign-up form, subscription, menu, a hidden setting) and fails before and apart from this work. With the first three patched in a temporary copy, 4 of 6 passed; the other two failed on the first-load timeout and on the hidden setting.
 
+## Before the deploy (2026-11-29): look-alike words, clip merge, checks
+
+**Look-alike words.** When the buddy's word has a look-alike ([phonicsConfusables.js](../web/src/lib/phonicsConfusables.js): said/sad/shed, been/bin, cot/caught, cat/that, pin/pen, bed/bad, plus short words differing by one close vowel; 98 of 1,142 words), nothing is set. The pictures are shown and read aloud and the child taps one. A spoken correction counts only if the model and a new transcript agree on a word other than the first guess. Unlisted look-alikes (Ben) are never offered.
+
+Real Live, synthetic child voice:
+
+| Run | "I'm making said" heard as | Result |
+|---|---|---|
+| 5 | "sad" | Pictures sad / said / shed; after the tap the target was `said`, but the buddy then called it "sad" |
+| 6 (after telling the buddy which picture was tapped) | "said" | Pictures said / sad / shed; tap set `said`; the buddy did not misname it |
+
+Run 6 did not reproduce the mishearing, so the naming fix has not been seen against it. "I'm making cat" now also asks for a tap (cat / that).
+
+**Clip branch** `claude/phonics-clip-upload-a2889e` is merged. Publishing now only adds or replaces manifest entries (checked on the Storage emulator: 1,065 stayed 1,065). After the merge: web 980, functions 535, rules 28 and 19 phonics browser tests pass; a clean-worktree production build passed the key check.
+
+**Prepared, not uploaded:** `tan` passed; 49 of 59 hint sentences passed (10 returned no audio and fall back to live speech).
+
+**Found by read-only checks on production**
+
+- Four indexes exist that are not in `firestore.indexes.json` (`observations` ×2, `ledger`, `curriculumJobs`). Deploy without `--force` so they are not deleted. `ledger` and `curriculumJobs` appear nowhere in this repository's history, so something else may use this project: compare the live Firestore rules with `main` before overwriting them.
+- Copy the untracked `functions/.npmrc` from the main checkout into the deploy worktree, as well as `web/.env.production`.
+- Live manifests: 1,065 words (no `tan` yet), no hint manifest.
+
