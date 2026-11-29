@@ -552,3 +552,32 @@ Unit tests cover each tool (validation, one rung per call, no answer in any resu
 - Phones and tablets: microphone permission and audio unlock were not tried.
 - Model behaviour varies between runs; these are four runs on one day.
 - Attempts set by voice are logged like typed lessons; there is no `source` field.
+
+## Deploy checklist (nothing deployed)
+
+Checked at `fe633f9`: local `main` and `origin/main` were both `45b2ecc`, already the base of this branch, so there was nothing to merge. Web 938, functions 535 and rules 28 tests pass; the phonics browser tests (15, buddy 3, spot check 1) pass in Chrome. A production build in a fresh worktree with `web/.env.production` copied in passed the Firebase key check, and the functions entry point loads.
+
+In this order, because an old `startExploreSession` would treat a new page's buddy request as an ordinary Explore session:
+
+1. **Firestore rules and indexes**: new `phonicsAttempts` rules and the `childId` + `at` index. Wait for the index to finish building.
+2. **Functions** `synthesizeSpeech` and `startExploreSession`. Other functions import the changed files but behave the same.
+3. **Hosting**, built with `web/.env.production` present.
+
+```powershell
+firebase deploy --only firestore:rules,firestore:indexes
+```
+
+```powershell
+firebase deploy --only functions:synthesizeSpeech,functions:startExploreSession
+```
+
+```powershell
+npm --prefix web run build; if ($?) { firebase deploy --only hosting }
+```
+
+Not changed: Storage rules, `cors.json`, `firebase.json`, secrets. The buddy is off for every child until a parent switches it on.
+
+Separate from the deploy: word clips were uploaded from branch `claude/phonics-clip-upload-a2889e`, which is not on `main` and conflicts with this branch in `generate-phonics-word-audio.mjs`. After the two are merged, `tan` still needs a clip (`--words tan --upload`) and the hint sentences are not uploaded (`--set hints --upload`).
+
+`tests/e2e/explore.spec.js` is out of date (sign-up form, subscription, menu, a hidden setting) and fails before and apart from this work. With the first three patched in a temporary copy, 4 of 6 passed; the other two failed on the first-load timeout and on the hidden setting.
+
