@@ -9,7 +9,9 @@
 //   node --env-file=.secret.local scripts/generate-phonics-word-audio.mjs <outDir>
 //     --words said,was,cat   only these words (default: the whole word list)
 //     --tries 3              renders per word before giving up
+//     --concurrency 1        words worked on at once
 //     --force                redo words that already passed in <outDir>
+//     --retry-failed         give words that failed in <outDir> fresh renders
 //     --upload               ALSO upload passing clips + manifest to Storage
 //     --bucket <name>        default homeschooling-b3e57.firebasestorage.app
 //     --voice Leda  --model gemini-2.5-flash-preview-tts  --stt gemini-2.5-flash
@@ -20,7 +22,9 @@
 //
 // Without --upload nothing leaves this machine except the API calls. Uploading
 // needs Google Cloud default credentials, or FIREBASE_STORAGE_EMULATOR_HOST for
-// the local emulator. Re-running skips passed words, so
+// the local emulator. A rate limit or outage that outlasts the retries stops the
+// run (nothing is uploaded, the word is not marked failed): run it again later.
+// Re-running skips words already judged (passed or failed), so
 // `<outDir> --upload` publishes an earlier run without paying again.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -37,6 +41,8 @@ const { values: opt, positionals } = parseArgs({
     words: { type: "string" },
     tries: { type: "string", default: "3" },
     force: { type: "boolean", default: false },
+    concurrency: { type: "string", default: "1" },
+    "retry-failed": { type: "boolean", default: false },
     upload: { type: "boolean", default: false },
     bucket: { type: "string", default: "homeschooling-b3e57.firebasestorage.app" },
     voice: { type: "string", default: "Leda" },
@@ -70,22 +76,30 @@ const save = () => {
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const isOutage = (e) => / (429|500|502|503|504)\b|fetch failed|ECONNRESET|ETIMEDOUT/.test(e.message);
 async function withBackoff(fn) {
   for (let attempt = 1; ; attempt++) {
     try {
       return await fn();
     } catch (e) {
-      if (attempt >= 5 || !/ (429|500|503)\b/.test(e.message)) throw e;
+      if (!isOutage(e)) throw e;
+      if (attempt >= 5) throw Object.assign(e, { outage: true });
       await sleep(attempt * 20_000);
     }
   }
 }
 
-const pending = words.filter((w) => opt.force || !manifest.clips[w] || !existsSync(localClip(manifest.clips[w])));
+const isDone = (w) => manifest.clips[w]
+  ? existsSync(localClip(manifest.clips[w]))
+  : results[w]?.passed === false && !opt["retry-failed"];
+const pending = words.filter((w) => opt.force || !isDone(w));
 const apiKey = process.env.GEMINI_API_KEY;
 if (pending.length && !apiKey) throw new Error("GEMINI_API_KEY is not set (use --env-file).");
 
-for (const [n, word] of pending.entries()) {
+let done = 0;
+let outage = null;
+const queue = [...pending];
+async function renderWord(word) {
   const attempts = [];
   delete manifest.clips[word];
   // Same request the app's live path makes: the bare word, no tone cue.
@@ -111,14 +125,33 @@ for (const [n, word] of pending.entries()) {
         attempts.push({ reasons: [], file: `clips/${name}` });
       }
     } catch (e) {
+      // Not the word's fault: leave it pending and stop the run.
+      if (e.outage) throw e;
       attempts.push({ reasons: [e.message.slice(0, 200)] });
     }
   }
   results[word] = { passed: Boolean(manifest.clips[word]), attempts };
-  console.log(`[${n + 1}/${pending.length}] ${word}: ${results[word].passed ? "ok" : "FAILED"} (${attempts.length} tries)`);
+  console.log(`[${++done}/${pending.length}] ${word}: ${results[word].passed ? "ok" : "FAILED"} (${attempts.length} tries)`);
   save();
 }
+const worker = async () => {
+  while (queue.length && !outage) {
+    const word = queue.shift();
+    try {
+      await renderWord(word);
+    } catch (e) {
+      if (!e.outage) throw e;
+      delete results[word];
+      outage ??= e;
+    }
+  }
+};
+await Promise.all(Array.from({ length: Math.max(1, Number(opt.concurrency) || 1) }, worker));
 save();
+if (outage) {
+  console.error(`Stopped after ${done}/${pending.length} words: ${outage.message}\nRun the same command again to continue.`);
+  process.exit(2);
+}
 
 // ── Report ────────────────────────────────────────────────────────────────────
 const failed = Object.entries(results).filter(([, r]) => !r.passed);
