@@ -12,6 +12,8 @@
 //     --concurrency 1        words worked on at once
 //     --force                redo words that already passed in <outDir>
 //     --retry-failed         give words that failed in <outDir> fresh renders
+//     --pause 0              ms to wait before the next try after one gave no clip
+//     --stop-fallback        after the last try fails, one more render of "word."
 //     --upload               ALSO upload passing clips + manifest to Storage
 //     --bucket <name>        default homeschooling-b3e57.firebasestorage.app
 //     --voice Leda  --model gemini-2.5-flash-preview-tts  --stt gemini-2.5-flash
@@ -43,6 +45,8 @@ const { values: opt, positionals } = parseArgs({
     force: { type: "boolean", default: false },
     concurrency: { type: "string", default: "1" },
     "retry-failed": { type: "boolean", default: false },
+    pause: { type: "string", default: "0" },
+    "stop-fallback": { type: "boolean", default: false },
     upload: { type: "boolean", default: false },
     bucket: { type: "string", default: "homeschooling-b3e57.firebasestorage.app" },
     voice: { type: "string", default: "Leda" },
@@ -104,12 +108,17 @@ async function renderWord(word) {
   delete manifest.clips[word];
   // Same request the app's live path makes: the bare word, no tone cue.
   const { text } = ttsPayloadForKind(word, PHONICS_WORD_KIND, "gemini", opt.model);
-  for (let t = 1; t <= tries && !manifest.clips[word]; t++) {
+  const lastTry = tries + (opt["stop-fallback"] ? 1 : 0);
+  for (let t = 1; t <= lastTry && !manifest.clips[word]; t++) {
+    // The extra render adds only a full stop, which cannot be read out as words.
+    const fallback = t > tries;
+    const spoken = fallback ? `${word}.` : text;
+    if (t > 1 && !attempts.at(-1).file) await sleep(Number(opt.pause) || 0);
     try {
       const out = await withBackoff(() => synthesizeSpeakable(
         TTS_PROVIDERS.gemini.synth,
-        { text, voiceName: opt.voice, model: opt.model, apiKey },
-        { plainText: word, cueRetry: false, isPlausible: (clip) => isPlausibleClip(word, clip) },
+        { text: spoken, voiceName: opt.voice, model: opt.model, apiKey },
+        { plainText: fallback ? spoken : word, cueRetry: false, isPlausible: (clip) => isPlausibleClip(word, clip) },
       ));
       const wav = pcmToWav(out.pcm, { sampleRate: out.sampleRate });
       const heard = await withBackoff(() => transcribe(wav, { apiKey, model: opt.stt }));
@@ -118,16 +127,16 @@ async function renderWord(word) {
       if (reasons.length) {
         const file = `failed/${word}-${t}.wav`;
         writeFileSync(path.join(outDir, file), wav);
-        attempts.push({ reasons, file });
+        attempts.push({ reasons, file, fallback });
       } else {
         writeFileSync(path.join(outDir, "clips", name), wav);
         manifest.clips[word] = `${WORD_CLIP_ROOT}/${opt.voice}/${name}`;
-        attempts.push({ reasons: [], file: `clips/${name}` });
+        attempts.push({ reasons: [], file: `clips/${name}`, fallback });
       }
     } catch (e) {
       // Not the word's fault: leave it pending and stop the run.
       if (e.outage) throw e;
-      attempts.push({ reasons: [e.message.slice(0, 200)] });
+      attempts.push({ reasons: [e.message.slice(0, 200)], fallback });
     }
   }
   results[word] = { passed: Boolean(manifest.clips[word]), attempts };

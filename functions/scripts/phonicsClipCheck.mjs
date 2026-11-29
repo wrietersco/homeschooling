@@ -41,6 +41,8 @@ const HOMOPHONES = [
   ["wear", "where"], ["week", "weak"], ["would", "wood"], ["your", "you're", "yore"],
   ["gray", "grey"], ["mom", "mum"], ["mommy", "mummy"], ["or", "oar", "ore"], ["bear", "bare"],
   ["peel", "peal"], ["flew", "flu"], ["paw", "pour", "poor", "pore"], ["sore", "saw"],
+  ["cane", "cain"], ["sight", "site", "cite"], ["mist", "missed"], ["nun", "none"],
+  ["fill", "phil"], ["cot", "caught"],
 ];
 
 const norm = (s) => String(s || "").toLowerCase().replace(/’/g, "'").replace(/[^a-z' ]/g, "").trim();
