@@ -1,0 +1,93 @@
+// Which audio a real word gets: verified clip → live TTS (no cue) → device.
+import { describe, expect, it, vi } from "vitest";
+import {
+  WORD_MANIFEST_PATH, createWordSpeaker, loadWordClipManifest, publicStorageUrl,
+} from "./phonicsWordAudio";
+
+const manifest = { voice: "Leda", clips: { said: "public/phonics-words/Leda/said.1.wav" } };
+
+function setup({ pref = "auto", voices = [], clips = manifest } = {}) {
+  const calls = { speak: vi.fn(), playAudio: vi.fn(), deviceSpeak: vi.fn() };
+  const say = createWordSpeaker({
+    ...calls, urlFor: (p) => `url:${p}`, getPref: () => pref, getSystemVoices: () => voices, getManifest: () => clips,
+  });
+  return { say, ...calls };
+}
+
+describe("createWordSpeaker", () => {
+  it("prefers the verified clip", () => {
+    const { say, playAudio, speak } = setup();
+    say("said");
+    expect(playAudio.mock.calls[0][0]).toBe(`url:${manifest.clips.said}`);
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it("falls back to live TTS with no tone cue when the clip can't play", () => {
+    const { say, playAudio, speak } = setup();
+    const onEnd = () => {};
+    say("said", { onEnd });
+    playAudio.mock.calls[0][1].onError();
+    expect(speak).toHaveBeenCalledWith("said", "en", expect.objectContaining({
+      contentKind: "phonicsWord", provider: "gemini", voiceName: "Leda", onEnd,
+    }));
+  });
+
+  it("goes straight to live TTS for words without a clip", () => {
+    for (const word of ["cat", "constructor"]) {
+      const { say, playAudio, speak } = setup();
+      say(word);
+      expect(playAudio).not.toHaveBeenCalled();
+      expect(speak).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("uses live TTS for a Gemini voice the clips weren't made with", () => {
+    const { say, playAudio, speak } = setup({ pref: "gemini|Puck" });
+    say("said");
+    expect(playAudio).not.toHaveBeenCalled();
+    expect(speak.mock.calls[0][2].voiceName).toBe("Puck");
+  });
+
+  it("works before (or without) a manifest", () => {
+    const { say, speak } = setup({ clips: null });
+    say("said");
+    expect(speak).toHaveBeenCalledOnce();
+  });
+
+  it("respects a picked device voice", () => {
+    const voice = { voiceURI: "device-1" };
+    const { say, deviceSpeak, speak, playAudio } = setup({ pref: "device-1", voices: [voice] });
+    say("said");
+    expect(deviceSpeak).toHaveBeenCalledWith("said", voice, null);
+    expect(speak).not.toHaveBeenCalled();
+    expect(playAudio).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadWordClipManifest", () => {
+  const urlFor = (p) => p;
+
+  it("reads the published manifest", async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => manifest }));
+    expect(await loadWordClipManifest(urlFor, fetchImpl)).toEqual(manifest);
+    expect(fetchImpl.mock.calls[0][0]).toBe(WORD_MANIFEST_PATH);
+  });
+
+  it("is empty when nothing is published, offline, or malformed", async () => {
+    const cases = [
+      async () => ({ ok: false }),
+      async () => { throw new Error("offline"); },
+      async () => ({ ok: true, json: async () => ({ nope: 1 }) }),
+    ];
+    for (const f of cases) expect((await loadWordClipManifest(urlFor, f)).clips).toEqual({});
+  });
+});
+
+describe("publicStorageUrl", () => {
+  it("addresses the live bucket or the emulator", () => {
+    expect(publicStorageUrl("public/a b.wav", { bucket: "bkt" }))
+      .toBe("https://firebasestorage.googleapis.com/v0/b/bkt/o/public%2Fa%20b.wav?alt=media");
+    expect(publicStorageUrl("x", { bucket: "bkt", emulatorHost: "localhost" }))
+      .toBe("http://localhost:9199/v0/b/bkt/o/x?alt=media");
+  });
+});

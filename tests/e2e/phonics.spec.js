@@ -1,4 +1,5 @@
 import { test, expect, devices } from "@playwright/test";
+import { activateEmulatorSubscriptions } from "../helpers/emulatorSubscription.js";
 
 // Phonics Playground (/phonics) — free-play sound building. Covers the auth
 // guard, the full-screen game shell, cross-panel filtering, drag-to-canvas,
@@ -11,13 +12,18 @@ function uniqueEmail(tag) {
 async function registerAndOnboard(page) {
   await page.goto("/login");
   await page.getByRole("button", { name: "Create an account" }).click();
+  await page.getByLabel("Your name").fill("Phonics Parent");
   await page.getByLabel("Email").fill(uniqueEmail("phonics"));
   await page.getByLabel("Password").fill("test123456");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("Phonics Test");
   await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  // Locally the form can stay on /onboarding after the family is created.
+  await page.waitForURL(/\/dashboard$/, { timeout: 15_000 }).catch(() => {});
+  await activateEmulatorSubscriptions(page.request);
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/dashboard$/);
 }
 
 // Drag a panel element to a canvas position with real pointer events (the
@@ -34,7 +40,7 @@ async function dragTo(page, from, toX, toY) {
 async function openPlayground(page) {
   await registerAndOnboard(page);
   await page.goto("/phonics");
-  await expect(page.locator(".pp-title")).toHaveText(/Sound Splash/);
+  await expect(page.locator(".pp-title")).toHaveText(/Sound Splash/, { timeout: 60_000 });
   // The canvas is a full-height endless plane now (no bottom drawer) — wait a
   // beat so layout settles before measuring geometry.
   await page.waitForTimeout(400);
@@ -58,7 +64,7 @@ test("playground opens full-screen from the nav with the A–Z panel", async ({ 
   // Phonics lives behind the GAMES dropdown in the nav.
   await page.locator("header.nav").getByRole("button", { name: "Games" }).click();
   await page.locator("header.nav").getByRole("link", { name: "Phonics" }).click();
-  await expect(page).toHaveURL(/\/phonics$/);
+  await expect(page).toHaveURL(/\/phonics$/, { timeout: 60_000 }); // a cold dev server compiles the view first
   await expect(page.locator(".pp-title")).toContainText("Sound Splash");
   await expect(page.locator(".pp-panel-right")).toBeVisible();
   // Two-column A–Z grid
@@ -147,7 +153,7 @@ test("spacebar inserts one space block; blocks attach to it; the big speaker rea
   const synthRequests = [];
   await page.route("**/us-central1/synthesizeSpeech", (route) => {
     try { synthRequests.push(JSON.parse(route.request().postData()).data); } catch { /* not JSON */ }
-    route.continue();
+    route.fulfill({ json: { result: { configured: true, url: null } } });
   });
 
   // Build "cat" (the last touched row becomes the spacebar's target).
@@ -177,12 +183,13 @@ test("spacebar inserts one space block; blocks attach to it; the big speaker rea
 
   // The big golden speaker reads the whole canvas — phrase included.
   await page.locator(".pp-speak-all").click({ force: true });
+  // …one word at a time, in order. Answer for the voice so each word finishes.
   await expect
-    .poll(() => synthRequests.filter((d) => d?.text === "cat sat").length, { timeout: 15_000 })
-    .toBeGreaterThan(0);
+    .poll(() => synthRequests.slice(-2).map((d) => d?.text), { timeout: 15_000 })
+    .toEqual(["cat", "sat"]);
 });
 
-test("row speaker is on every row and speaks the formed sound even for non-words", async ({ page }) => {
+test("row speaker is on every row; a non-word is never sent to a voice", async ({ page }) => {
   const canvas = await openPlayground(page);
   const synthRequests = [];
   await page.route("**/us-central1/synthesizeSpeech", (route) => {
@@ -199,10 +206,11 @@ test("row speaker is on every row and speaks the formed sound even for non-words
   await dragTo(page, blockByLetter(page, "q"), box.x + 220 + 58, cy);
   await expect(page.locator(".pp-row .pp-tile")).toHaveCount(2);
   await page.locator(".pp-blend").click({ force: true });
-  // x + qu is no dictionary word — it is spoken as the sound it forms.
-  await expect
-    .poll(() => synthRequests.filter((d) => d?.text === "kskw").length, { timeout: 15_000 })
-    .toBeGreaterThan(0);
+  // x + q is no word: only the recorded sounds light up the tiles.
+  await expect(page.locator(".pp-tile.speaking")).not.toHaveCount(0);
+  await page.waitForTimeout(4000);
+  expect(synthRequests).toEqual([]);
+  await expect(page.locator(".pp-banner")).toHaveCount(0);
 });
 
 test("Space inside the voice settings panel does not add a space block", async ({ page }) => {

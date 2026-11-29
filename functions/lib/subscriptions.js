@@ -142,6 +142,28 @@ export async function consumePlanUsage(db, familyId, kind, { units = 1, uid, now
   }
 }
 
+// Give back a reservation whose work failed. Pass the same `now` used to
+// reserve, so the same day's counter is credited. Best-effort: a failed refund
+// must not hide the original error.
+export async function refundPlanUsage(db, familyId, kind, { units = 1, now = new Date() } = {}) {
+  if (!familyId || !USAGE_KINDS.includes(kind)) return;
+  const day = now.toISOString().slice(0, 10);
+  try {
+    await db.runTransaction(async (tx) => {
+      const sub = (await tx.get(subscriptionRef(db, familyId))).data();
+      if (!sub) return;
+      const ledger = usageRef(db, familyId, allowancePeriod(sub));
+      const used = (await tx.get(ledger)).data();
+      if (!used) return;
+      const back = (n) => Math.max(0, (n || 0) - units);
+      const today = used.daily?.[day] || {};
+      tx.set(ledger, { ...used, [kind]: back(used[kind]), daily: { ...used.daily, [day]: { ...today, [kind]: back(today[kind]) } }, updatedAt: now });
+    });
+  } catch (e) {
+    console.warn("[plans] refund failed", e?.message);
+  }
+}
+
 // Anchored to activation, so a one-day trial cannot receive a second allowance
 // when it crosses midnight or a month boundary. Renewals deliberately start a
 // new allowance; editing price/status/end date leaves existing usage intact.

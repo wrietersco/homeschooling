@@ -11,6 +11,21 @@
 
 export const CLIP_BASE = "/audio/phonics/";
 
+// Where each recording is audible, [start, end] in seconds (5% of peak). The
+// files pad up to 2 s of silence, which the blended pass skips so the sounds
+// run together. Re-measure a clip if its file is replaced.
+export const CLIP_SOUND_WINDOWS = {
+  a: [0.19, 0.44], ai: [0.25, 1.01], air: [0.3, 1.38], ar: [0.12, 1.29], b: [0.13, 0.79],
+  c: [0, 0.32], ch: [0, 0.23], d: [0.3, 0.64], e: [0.13, 0.77], ear: [0, 0.5],
+  ee: [0.3, 1.13], er: [0, 0.63], f: [0.12, 1.15], g: [0.12, 1.04], h: [0.12, 1.47],
+  i: [0.13, 0.8], igh: [0.12, 0.67], j: [0.12, 0.49], l: [0, 0.28], m: [0.12, 1.43],
+  n: [0, 1.09], ng: [0.12, 0.61], o: [0.13, 0.77], oa: [0.27, 1.21], oi: [0.12, 0.83],
+  oo: [0.27, 1.5], or: [0.27, 0.91], ow: [0.12, 0.9], p: [0.13, 1.36], qu: [0.27, 0.55],
+  r: [0.12, 0.77], s: [0.12, 0.91], sh: [0.12, 0.81], t: [0.12, 0.72], th: [0, 0.31],
+  u: [0.12, 0.51], v: [0.12, 0.89], w: [0, 0.37], x: [0, 1.31], y: [0.12, 0.68],
+  z: [0, 0.36],
+};
+
 // Candy palette — background + darker shade of the same hue. The dark shade is
 // used for borders / 3D bottom edge / text so contrast stays readable on every
 // pastel-candy background.
@@ -53,6 +68,9 @@ export const SOUNDS = [
   { id: "n", letters: "n", clip: "n", from: ["n"] },
   { id: "o", letters: "o", clip: "o", from: ["o"] },
   { id: "p", letters: "p", clip: "p", from: ["p"] },
+  // The q block drops a lone "q" so the tiles read what the child dragged;
+  // phonicsRules joins q+u into the /kw/ sound. "qu" is the ready-made pair.
+  { id: "q", letters: "q", clip: "qu", from: ["q"] },
   { id: "qu", letters: "qu", clip: "qu", from: ["q"] }, // q is taught as /kw/
   { id: "r", letters: "r", clip: "r", from: ["r"] },
   { id: "s", letters: "s", clip: "s", from: ["s"] },
@@ -132,11 +150,17 @@ export const LETTER_TO_SOUNDS = {
 
 export const soundIdsForLetter = (letter) => LETTER_TO_SOUNDS[letter] || [];
 
+// The tile an A–Z block drops: always the single letter shown on the block.
+export const soundIdForLetter = (letter) => SOUNDS.find((s) => s.letters === letter)?.id;
+
 // A–Z alphabet blocks, each with a stable candy color.
 export const ALPHA_BLOCKS = LETTERS.map((l) => ({ letter: l, color: colorFor(l + "block") }));
 
-// Words the playground celebrates. Every entry must be spellable by
-// concatenating the `letters` of available sounds (see phonicsData.spec.js).
+// Decodable words: real words whose sounds follow the rules in phonicsRules.js.
+// Every entry must be spellable by concatenating the `letters` of available
+// sounds (see phonicsData.test.js). Irregular words belong in HEART_WORD_LIST.
+// Keep this curated: no profanity, and nothing a young speller would plausibly
+// produce as a misspelling of a more common word (bot, sed, wen…).
 export const WORD_LIST = [
   // CVC — a
   "cat", "bat", "rat", "mat", "hat", "fat", "pat", "sat", "can", "man", "pan", "fan", "van", "ban",
@@ -182,7 +206,7 @@ export const WORD_LIST = [
   // igh / air / ear / er
   "high", "sigh", "night", "light", "right", "sight", "fight", "might", "bright", "fright", "air",
   "hair", "fair", "pair", "chair", "ear", "hear", "near", "year", "beard", "her", "herd", "river",
-  "summer", "tiger", "water", "under", "letter", "dinner",
+  "summer", "tiger", "under", "letter", "dinner",
   // qu / x / y / z fun ones
   "queen", "quit", "quiz", "quick", "quack", "yes", "yak", "yell", "zip", "zap", "zigzag",
   // ── Words added for the smart-blending rules (each must be spellable AND
@@ -229,13 +253,127 @@ export const WORD_LIST = [
   "bird", "girl", "shirt", "skirt", "dirt", "first", "third", "fur", "burn", "turn",
   "hurt", "curl", "surf",
   // ey → /ee/ (and long-a lexicon)
-  "key", "monkey", "donkey", "honey", "they", "hey",
+  "key", "monkey", "donkey", "hey",
+
+  // ── Common early-reader words ──
+  // Short vowels
+  "am", "an", "as", "at", "if", "in", "it", "on", "up", "us", "he", "she", "we", "me", "be",
+  "and", "ant", "did", "him", "off", "mom", "gas", "lad", "dam", "ham", "ram", "cot", "job",
+  "egg", "add", "odd", "next", "text", "seven",
+  // Final blends
+  "end", "hand", "sand", "land", "band", "bend", "send", "lend", "mend", "pond", "tent", "went",
+  "sent", "bent", "rent", "dent", "nest", "best", "rest", "test", "vest", "west", "pest", "chest",
+  "just", "must", "dust", "rust", "fast", "last", "past", "mast", "cast", "list", "fist", "mist",
+  "lost", "cost", "milk", "silk", "help", "belt", "melt", "felt", "gift", "lift", "soft", "raft",
+  "left", "jump", "camp", "lamp", "damp", "ramp", "bump", "dump", "lump", "pump", "hump", "limp",
+  "tank", "bank", "sank", "pink", "sink", "wink", "link", "think", "drink", "thank", "junk",
+  "bunk", "honk", "desk", "ask", "mask", "task", "risk", "kept", "slept", "swept",
+  "shelf", "bench", "bunch", "inch", "punch", "pinch",
+  // Double letters and ck
+  "huff", "puff", "hill", "will", "fill", "bill", "pill", "mill", "doll", "bell", "tell", "well",
+  "fell", "sell", "shell", "spell", "smell", "miss", "kiss", "mess", "less", "dress", "press",
+  "grass", "glass", "class", "buzz", "fizz", "jazz",
+  "duck", "luck", "truck", "back", "pack", "sack", "neck", "deck", "peck", "kick", "pick", "sick",
+  "lick", "stick", "brick", "trick", "lock", "rock", "sock", "block", "chick", "check", "shock",
+  "lucky", "rocky",
+  // Initial blends
+  "flag", "flip", "flop", "frost", "plug", "plus", "slip", "slam", "slim", "clip", "club", "crop",
+  "drop", "grip", "snug", "skip", "skin",
+  // sh / ch / th / wh / ph
+  "brush", "crush", "flash", "fresh", "crash", "rush", "then", "than", "them", "that", "this",
+  "when", "which", "while", "white", "wheel", "whale", "why", "phone", "photo",
+  // ee / ea / ai / oa / oo
+  "free", "street", "sweet", "feel", "peel", "heel", "weed", "seen", "teen", "meet", "been",
+  "beep", "peep", "weep", "deer", "cheer", "seal", "meal", "real", "each", "easy",
+  "wait", "paint", "jail", "rail", "aim", "soak", "oak", "toast", "coast", "roast", "float",
+  "throat", "coach", "moo", "too", "room", "hoop", "zoom", "boom", "roof", "noon",
+  "book", "look", "cook", "took", "hook", "wood", "good", "foot", "stood", "hood", "shook",
+  // ar / or / er
+  "art", "arm", "bark", "mark", "shark", "sharp", "smart", "start", "part", "cart", "chart",
+  "yarn", "barn", "for", "or", "north", "torch", "porch", "horse", "more", "store", "shore",
+  "core", "score", "story", "party", "fern", "term", "stir", "sir", "church",
+  // ow / oy / aw / ew
+  "wow", "howl", "growl", "gown", "crowd", "flower", "tower", "power", "shower", "our",
+  "boy", "toy", "joy", "enjoy",
+  "saw", "paw", "jaw", "raw", "straw", "draw", "claw", "yawn", "lawn", "dawn", "crawl",
+  "new", "few", "flew", "grew", "blew", "chew", "drew",
+  // Long i and final y
+  "tight", "flight", "cried", "fry", "jelly", "belly", "penny", "daddy", "mummy", "mommy",
+  "teddy", "kitty", "candy", "sandy", "windy", "messy", "rainy", "body", "copy",
+  // Magic e
+  "ride", "hide", "slide", "side", "wide", "ripe", "pipe", "wipe", "shine", "shape", "chase",
+  "base", "case", "made", "shade", "trade", "fade", "lane", "cane", "plane", "crane", "tame",
+  "flame", "frame", "came", "gave", "brave", "ate", "skate", "state", "hate", "mate", "rate",
+  "safe", "sale", "male", "tale", "pale", "scale", "stove", "drove", "those", "close", "chose",
+  "hose", "rode", "code", "woke", "broke", "smoke", "spoke", "rude", "tune", "tube", "use",
 ];
 
 export const WORDS = new Set(WORD_LIST.map((w) => w.toLowerCase()));
 
-// The word a row of sound ids spells, or "" if it isn't a dictionary word.
+// "Heart words": common words with a part that doesn't follow the rules, learnt
+// by heart. They are real words, are played as whole-word audio (their
+// letter-by-letter sounds would mislead) and show a little heart over the tricky
+// letters. Written with the tricky part in [brackets].
+const HEART_WORD_SPELLINGS = [
+  // Function words
+  "th[e]", "t[o]", "[of]", "i[s]", "hi[s]", "ha[s]", "int[o]", "y[ou]", "y[our]", "[are]",
+  "w[as]", "w[ere]", "w[ha]t", "w[here]", "th[ere]", "th[eir]", "th[ey]", "[who]",
+  "s[ai]d", "s[ay]s", "d[o]", "d[oe]s", "g[o]", "n[o]", "s[o]", "h[i]",
+  // o that says u or oo
+  "c[o]me", "s[o]me", "d[o]ne", "g[o]ne", "n[o]ne", "l[o]ve", "ab[o]ve", "m[o]ve", "pr[o]ve",
+  "[o]ther", "m[o]ther", "br[o]ther", "an[o]ther", "n[o]thing", "s[o]mething", "m[o]ney",
+  "h[o]ney", "m[o]nth", "s[o]n", "w[o]n", "fr[o]nt", "[one]", "[onc]e", "t[wo]", "sh[oe]",
+  // Final e that keeps the vowel short
+  "hav[e]", "giv[e]", "liv[e]",
+  // ould / ough / augh / eigh
+  "c[oul]d", "w[oul]d", "sh[oul]d", "thr[ough]", "th[ough]", "th[ough]t", "b[ough]t",
+  "br[ough]t", "en[ough]", "r[ough]", "c[augh]t", "l[augh]", "d[augh]ter", "[eigh]t",
+  // Unusual vowels
+  "fr[ie]nd", "bec[au]se", "p[eo]ple", "b[eau]tiful", "m[a]ny", "[a]ny", "[o]nly", "[e]very",
+  "ag[ai]n", "pr[e]tty", "b[u]sy", "b[ui]ld", "g[u]ess", "y[ou]ng", "t[ou]ch", "c[ou]ntry",
+  "[eye]", "b[uy]", "[su]re", "[su]gar", "gr[ea]t", "br[ea]k", "b[ear]", "p[ear]", "w[ear]",
+  "h[ear]t", "l[ear]n", "[ear]ly", "[ear]th", "f[our]", "d[oor]", "fl[oor]", "p[oor]",
+  // w changes the vowel
+  "w[a]nt", "w[a]sh", "w[a]tch", "w[a]ter", "w[ar]m", "w[or]d", "w[or]k", "w[or]ld", "w[or]m",
+  // a before l, and u that says oo
+  "[a]ll", "b[a]ll", "c[a]ll", "f[a]ll", "t[a]ll", "w[a]ll", "sm[a]ll", "t[al]k", "w[al]k",
+  "h[al]f", "f[a]ther", "p[u]t", "p[u]sh", "p[u]ll", "f[u]ll", "b[u]sh",
+  // Long vowel spelled with one letter
+  "[o]ld", "c[o]ld", "g[o]ld", "h[o]ld", "t[o]ld", "m[o]st", "p[o]st", "b[o]th", "[o]ver",
+  "[o]pen", "f[i]nd", "k[i]nd", "m[i]nd", "beh[i]nd", "ch[i]ld", "w[i]ld", "b[a]by",
+  // Silent letters
+  "[k]now", "[k]new", "[k]nee", "[k]nife", "[w]rite", "[w]rong", "ans[w]er", "[h]our",
+  "lis[t]en", "of[t]en", "i[s]land", "clim[b]", "com[b]", "lam[b]", "thum[b]",
+  // -le endings
+  "litt[le]", "app[le]",
+];
+
+// "s[ai]d" → { word: "said", tricky: [1, 2] } (tricky = letter indices).
+function parseHeartSpelling(spelling) {
+  let word = "";
+  const tricky = [];
+  let inTricky = false;
+  for (const ch of spelling) {
+    if (ch === "[") inTricky = true;
+    else if (ch === "]") inTricky = false;
+    else {
+      if (inTricky) tricky.push(word.length);
+      word += ch;
+    }
+  }
+  return { word, tricky };
+}
+
+export const HEART_WORD_LIST = HEART_WORD_SPELLINGS.map(parseHeartSpelling);
+export const HEART_WORDS = new Map(HEART_WORD_LIST.map((h) => [h.word, h.tricky]));
+
+// The letters a row of sound ids reads as, exactly as the tiles show them.
+export function spellingForIds(ids) {
+  return ids.map((id) => SOUND_BY_ID[id]?.letters ?? "?").join("").toLowerCase();
+}
+
+// The real word (decodable or heart) a row of sound ids spells, or "".
 export function wordForIds(ids) {
-  const w = ids.map((id) => SOUND_BY_ID[id]?.letters ?? "").join("").toLowerCase();
-  return WORDS.has(w) ? w : "";
+  const w = spellingForIds(ids);
+  return WORDS.has(w) || HEART_WORDS.has(w) ? w : "";
 }

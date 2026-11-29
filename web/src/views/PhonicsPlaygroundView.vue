@@ -11,17 +11,22 @@
        making spaces; speaking belongs to the golden speakers.
      • Golden speakers: the bubble on a joined row speaks that row (phrase
        included); the big golden speaker in the top bar reads EVERYTHING on
-       the canvas like a sentence. Either way each segment is spoken as its
-       dictionary word or — for nonsense builds — as its sound-formed
-       respelling (x+qu is heard as "kskw"), so children learn what their
-       combined letters sound like even when they don't make a real word.
+       the canvas like a sentence.
+     • Honest playback (lib/phonicsPlayback.js): the child hears exactly what
+       they built. Real words are spoken whole; anything else is only the
+       recorded letter sounds, one by one and then blended — never a speech
+       voice guessing at the spelling.
+     • Heart words (irregular: "said", "was") play as whole words and show a
+       little heart over their tricky letters.
      • Canvas: an ENDLESS plane of sky — drag any empty part of it (or scroll
        the mouse wheel) to pan around; the compass button re-centres the view
        on the blocks. Blocks snap to nearby blocks, and the joined row
        instantly plays its sounds in sequence ("c…a…t") so the child hears how
-       combined sounds form. Real words are celebrated with confetti.
+       combined sounds form. A finished real word — one the row has settled on,
+       or whose speaker was pressed — is celebrated with confetti.
      • Audio: bundled "pure sound" recordings per phoneme (/audio/phonics,
-       MIT-licensed — see ATTRIBUTION.md there). TTS speaks the blended word.
+       MIT-licensed — see ATTRIBUTION.md there). Whole words come from
+       verified pre-generated clips, else live TTS (lib/phonicsWordAudio.js).
        The word-voice picker lists every Gemini voice from the shared TTS voice
        catalog (badged "Gemini") alongside installed device voices ("Device");
        "auto" is the Leda teacher voice that matches the phoneme clips, and a
@@ -39,26 +44,27 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useSpeech } from "@/composables/useSpeech";
 import { getTtsVoiceCatalog } from "@/services/tts";
-import { rowSpeech, unitsForIds } from "@/lib/phonicsRules";
-import {
-  GEMINI_TEACHER_VOICE,
-  geminiVoicePref,
-  isGeminiVoicePref,
-  resolveWordVoice,
-} from "@/lib/wordVoicePrefs";
+import { analyseRow } from "@/lib/phonicsRules";
+import { createStepPlayer, playbackSteps } from "@/lib/phonicsPlayback";
+import { createSettleCelebrator } from "@/lib/phonicsCelebration";
+import { createWordSpeaker, loadWordClipManifest, publicStorageUrl } from "@/lib/phonicsWordAudio";
+import { app, isEmulator } from "@/lib/firebase";
+import { GEMINI_TEACHER_VOICE, geminiVoicePref, isGeminiVoicePref } from "@/lib/wordVoicePrefs";
 import {
   ALPHA_BLOCKS,
   CLIP_BASE,
+  CLIP_SOUND_WINDOWS,
   SPACE_ID,
   SOUNDS,
   SOUND_BY_ID,
   colorFor,
+  soundIdForLetter,
 } from "@/lib/phonicsData";
 
 const router = useRouter();
 // lastError carries the most recent TTS failure (e.g. the daily AI-voice budget
 // being reached) so the settings panel can explain a silent voice fallback.
-const { speak, stop: stopSpeech, lastError } = useSpeech();
+const { speak, playAudio, stop: stopSpeech, lastError } = useSpeech();
 
 /* ── Voice-fallback toast ───────────────────────────────────────────────── */
 // When the AI voice can't play (daily budget reached, offline, …) the shared
@@ -76,8 +82,7 @@ watch(lastError, (err) => {
 });
 
 /* ── Audio: bundled phoneme clips ───────────────────────────────────────── */
-let seqToken = 0; // bumped to cancel a running "joined sounds" chain
-const activePulse = ref(null); // { key, idxs } — tiles currently sounding as one unit
+const activePulse = ref(null); // { owner: row key, idxs } — tiles sounding now
 
 function clipUrl(id) {
   return CLIP_BASE + SOUND_BY_ID[id].clip + ".m4a";
@@ -91,46 +96,52 @@ function preloadClips() {
   }
 }
 
+// Play one clip for the sequencer; the returned function silences it. With
+// `trim`, only the audible part of the recording plays.
+function playClip(id, { rate, trim }, done) {
+  const a = new Audio(clipUrl(id));
+  const audible = trim ? CLIP_SOUND_WINDOWS[SOUND_BY_ID[id].clip] : null;
+  let cutTimer = 0;
+  const silence = () => {
+    clearTimeout(cutTimer);
+    a.onplaying = a.onended = a.onerror = null;
+    a.pause();
+  };
+  const finish = () => {
+    silence();
+    done();
+  };
+  a.playbackRate = rate;
+  a.onended = finish;
+  a.onerror = finish;
+  if (audible) {
+    const [start, end] = audible;
+    a.currentTime = start;
+    a.onplaying = () => (cutTimer = setTimeout(finish, ((end - start) / rate) * 1000));
+  }
+  a.play().catch(finish);
+  return silence;
+}
+
+// The sequencer behind snaps and speakers (see lib/phonicsPlayback.js): merged
+// sounds (c+h → "ch") play as ONE clip and all of the unit's tiles light up
+// together, showing which blocks joined.
+const player = createStepPlayer({
+  playClip,
+  sayWord: (text, onEnd) => sayWord(text, { id: "pp-word", onEnd }),
+  onHighlight: (pulse) => (activePulse.value = pulse),
+});
+
+function stopSound() {
+  player.stop();
+  stopSpeech();
+}
+
 function playOne(id) {
   if (id === SPACE_ID) return; // a space is silence, not a sound
-  stopSeq();
+  stopSound();
   const a = new Audio(clipUrl(id));
   a.play().catch(() => {});
-}
-
-function stopSeq() {
-  seqToken += 1;
-  activePulse.value = null;
-}
-
-// Play pronunciation UNITS in order with a small gap — this is the "joined
-// sound" a child hears the moment blocks snap together. Units come from the
-// phonicsRules engine, so merged sounds (c+h → "ch") play as ONE clip and all
-// of the unit's tiles light up together, showing which blocks joined.
-function playSeq(units, { gap = 220, onEach = null, onDone = null } = {}) {
-  stopSeq();
-  const my = seqToken;
-  let i = 0;
-  const step = () => {
-    if (my !== seqToken) return;
-    if (i >= units.length) {
-      if (onDone) onDone();
-      return;
-    }
-    const unit = units[i++];
-    if (onEach) onEach(unit);
-    const a = new Audio(clipUrl(unit.clip));
-    let advanced = false;
-    const next = () => {
-      if (advanced || my !== seqToken) return;
-      advanced = true;
-      setTimeout(step, gap);
-    };
-    a.onended = next;
-    a.onerror = next;
-    a.play().catch(next);
-  };
-  step();
 }
 
 /* ── Word voice (cog menu) ──────────────────────────────────────────────── */
@@ -198,34 +209,45 @@ function setWordVoice(uri) {
     /* ignore */
   }
   // Instant sample so the choice is easy to hear.
-  speakWord("cat", "pp-sample");
+  stopSound();
+  sayWord("cat", { id: "pp-sample" });
 }
 
-// Speak a whole word with the chosen voice: a picked device voice plays
-// directly through speechSynthesis; "auto" or a picked Gemini voice goes
-// through the shared TTS pipeline. The provider is pinned to "gemini" so the
-// pick is honored even if the platform's configured TTS provider differs
-// (without it the server coerces the voice name onto its configured provider).
-function speakWord(text, id) {
-  stopSpeech();
-  const pick = resolveWordVoice(wordVoicePref.value, systemVoices.value);
-  if (pick.kind === "device" && "speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = pick.voice;
-    u.lang = pick.voice.lang;
-    u.rate = 0.75;
-    window.speechSynthesis.speak(u);
+// A picked device voice speaks directly through speechSynthesis.
+function deviceSpeak(text, voice, onEnd) {
+  if (!("speechSynthesis" in window)) {
+    onEnd?.();
     return;
   }
-  speak(text, "en", {
-    rate: 0.75,
-    voiceName: pick.kind === "gemini" ? pick.voiceName : GEMINI_TEACHER_VOICE,
-    provider: "gemini",
-    contentKind: "vocab",
-    id,
-  });
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice;
+  u.lang = voice.lang;
+  u.rate = 0.75;
+  u.onend = u.onerror = () => onEnd?.();
+  window.speechSynthesis.speak(u);
 }
+
+// Pre-generated word clips, when any have been published.
+let wordClips;
+const storageUrl = (path) =>
+  publicStorageUrl(path, {
+    bucket: app.options.storageBucket,
+    emulatorHost: isEmulator ? import.meta.env.VITE_EMULATOR_HOST || "localhost" : "",
+  });
+
+// Speak a real word with the chosen voice. The provider is pinned to "gemini"
+// so a Gemini pick is honored even if the platform's configured TTS provider
+// differs (without it the server coerces the voice name onto its own).
+const sayWord = createWordSpeaker({
+  speak,
+  playAudio,
+  deviceSpeak,
+  urlFor: storageUrl,
+  getPref: () => wordVoicePref.value,
+  getSystemVoices: () => systemVoices.value,
+  getManifest: () => wordClips,
+});
 
 /* ── Landscape gate (portrait phones) ───────────────────────────────────── */
 // A page can't force the device orientation; the closest is requesting
@@ -348,8 +370,8 @@ const drag = ref(null);
 
 function startDrag(e, payload) {
   if (e.button !== undefined && e.button !== 0) return;
-  stopSeq();
-  stopSpeech();
+  stopSound();
+  celebrator.hold(); // a block in hand means no row is finished yet
   drag.value = {
     pointerId: e.pointerId,
     startX: e.clientX,
@@ -421,6 +443,7 @@ function onDragUp(e) {
   if (!d || e.pointerId !== d.pointerId) return;
   releaseListeners();
   drag.value = null;
+  celebrator.release();
   if (!d.moved) {
     handleTap(d);
     return;
@@ -440,6 +463,7 @@ function onDragUp(e) {
 
 function onDragCancel() {
   drag.value = null;
+  celebrator.release();
   releaseListeners();
 }
 
@@ -516,41 +540,52 @@ function commitMerge(d) {
   }
   markActiveRow(target.key);
 
-  playJoined(target.key, target.soundIds);
+  playRow(target.key);
 }
 
-/* ── Joined-sound playback, blending & celebration ──────────────────────── */
+/* ── Joined-sound playback & celebration ────────────────────────────────── */
 const banner = ref(""); // celebration word shown in the middle of the canvas
 const confetti = ref([]); // flying paper bits: { key, x, y, tx, ty, rot, color }
 let bannerTimer = 0;
 
-// Snap/blend a row: the phonicsRules engine groups the tiles into
-// pronunciation UNITS (c+h → "ch", magic-e, vowel teams, …) and those play in
-// sequence — so the child hears how combined sounds form, with merged tiles
-// highlighted together. Space blocks split the row into phrase segments, each
-// pronounced with its own rules. Then the row is SPOKEN: each segment as its
-// dictionary word, or — for nonsense builds — as its sound-formed respelling
-// (x+qu is heard as "kskw"), so the child learns what their combined letters
-// sound like even when they don't make a real word. Explicit blends (the
-// golden speaker) speak the entire phrase. Real words are celebrated.
-function playJoined(key, ids, { forceWord = false } = {}) {
-  const { text, realWords } = rowSpeech(ids);
-  const units = unitsForIds(ids).filter((u) => !u.silent);
-  playSeq(units, {
-    gap: forceWord ? 110 : 220,
-    onEach: (unit) => (activePulse.value = { key, idxs: unit.tileIdxs }),
-    onDone: () => {
-      activePulse.value = null;
-      if (!text && !forceWord) return;
-      speakWord(text, `pp-${key}`);
-      if (realWords > 0) {
-        wordsBuilt.value += realWords;
-        showBanner(text);
-        burstConfetti(key, ids.length);
-      }
-    },
-  });
+// A row's playback steps, tagged with the row so its tiles can light up.
+const rowSteps = (g, options) => playbackSteps(g.soundIds, options).map((s) => ({ ...s, owner: g.key }));
+
+// Snap or row speaker: the row's sounds in sequence, then the word if it is
+// one (spaces split a phrase into separately pronounced segments).
+function playRow(key, { fromSpeaker = false } = {}) {
+  const g = groups.value.find((x) => x.key === key);
+  if (!g) return;
+  stopSpeech();
+  player.play(rowSteps(g), fromSpeaker ? { slowGap: 110 } : {});
+  if (fromSpeaker) celebrator.now(key);
 }
+
+// Real words are celebrated once the row has settled (lib/phonicsCelebration).
+const celebrator = createSettleCelebrator({
+  onCelebrate: (key, { words, newWords }) => {
+    wordsBuilt.value += newWords.length;
+    showBanner(words.join(" "));
+    burstConfetti(key);
+  },
+});
+
+// Per row: its real words, and the tiles that wear a heart (the tricky part of
+// a heart word).
+const rowReadings = computed(() =>
+  groups.value.map((g) => {
+    const segments = analyseRow(g.soundIds);
+    return {
+      key: g.key,
+      // A trailing space isn't a change worth celebrating again.
+      signature: g.soundIds.join(" ").replace(new RegExp(`( ${SPACE_ID})+$`), ""),
+      words: segments.map((s) => s.word).filter(Boolean),
+      hearts: new Set(segments.flatMap((s) => s.heart || [])),
+    };
+  }),
+);
+const heartTiles = computed(() => new Map(rowReadings.value.map((r) => [r.key, r.hearts])));
+watch(rowReadings, (rows) => celebrator.sync(rows));
 
 function showBanner(word) {
   banner.value = word;
@@ -558,11 +593,11 @@ function showBanner(word) {
   bannerTimer = setTimeout(() => (banner.value = ""), 2200);
 }
 
-function burstConfetti(key, n) {
+function burstConfetti(key) {
   const size = tileW();
   const g = groups.value.find((x) => x.key === key);
   if (!g) return;
-  const cx = g.x + (n * size) / 2;
+  const cx = g.x + (g.soundIds.length * size) / 2;
   const cy = g.y + size / 2;
   const colors = ["#FF8FB1", "#FFB25A", "#FFE45C", "#7FE3A6", "#6FD3FF", "#C39BFF", "#FF9D7A", "#6FE3D2"];
   const bits = Array.from({ length: 26 }, (_, i) => {
@@ -584,19 +619,11 @@ function burstConfetti(key, n) {
 }
 
 function clearAll() {
-  stopSeq();
-  stopSpeech();
+  stopSound();
   groups.value = [];
 }
 
 /* ── Panel helpers ──────────────────────────────────────────────────────── */
-// Dragging an alphabet block drops its primary single-letter sound; q drops
-// "qu" (q is always taught with u).
-function soundIdForLetter(letter) {
-  const direct = SOUNDS.find((s) => s.letters === letter);
-  return direct ? direct.id : "qu";
-}
-
 function onBlockDown(e, letter) {
   startDrag(e, { mode: "ghost", soundIds: [soundIdForLetter(letter)], letter, tap: "block" });
 }
@@ -661,20 +688,20 @@ const speakAllPulse = ref(false);
 let speakAllTimer = 0;
 
 function speakAll() {
-  stopSeq();
-  stopSpeech();
+  stopSound();
   const rows = [...groups.value].sort((a, b) => a.y - b.y || a.x - b.x);
-  const text = rows.map((g) => rowSpeech(g.soundIds).text).filter(Boolean).join(". ");
-  if (!text) return;
+  const steps = rows.flatMap((g) => rowSteps(g, { soundOut: false }));
+  if (!steps.length) return;
   speakAllPulse.value = true;
   clearTimeout(speakAllTimer);
   speakAllTimer = setTimeout(() => (speakAllPulse.value = false), 1600);
-  speakWord(text, "pp-speak-all");
+  player.play(steps);
 }
 
 /* ── Lifecycle ──────────────────────────────────────────────────────────── */
 onMounted(() => {
   preloadClips();
+  loadWordClipManifest(storageUrl).then((manifest) => (wordClips = manifest));
   refreshSystemVoices();
   loadGeminiVoices();
   window.addEventListener("keydown", onSpaceKey);
@@ -686,8 +713,8 @@ onBeforeUnmount(() => {
   releaseListeners();
   releasePanListeners();
   window.removeEventListener("keydown", onSpaceKey);
-  stopSeq();
-  stopSpeech();
+  stopSound();
+  celebrator.dispose();
   clearTimeout(bannerTimer);
   clearTimeout(spacePulseTimer);
   clearTimeout(speakAllTimer);
@@ -880,7 +907,7 @@ onBeforeUnmount(() => {
           :class="{
             'is-space': sid === SPACE_ID,
             'hidden-extracted': drag && drag.moved && drag.fromGroupKey === g.key && drag.fromIndex === i,
-            speaking: activePulse && activePulse.key === g.key && activePulse.idxs.includes(i),
+            speaking: activePulse && activePulse.owner === g.key && activePulse.idxs.includes(i),
           }"
           :style="sid === SPACE_ID ? {} : { background: colorFor(sid).bg, '--deep': colorFor(sid).deep }"
         >
@@ -891,6 +918,22 @@ onBeforeUnmount(() => {
             <circle cx="19.6" cy="8.6" r="1.7" fill="#fff" />
             <circle cx="47.6" cy="8.6" r="1.7" fill="#fff" />
             <path d="M23 17 Q32 25 41 17" stroke="var(--deep)" stroke-width="3.4" fill="none" stroke-linecap="round" />
+          </svg>
+          <svg
+            v-if="heartTiles.get(g.key)?.has(i)"
+            class="pp-heart"
+            viewBox="0 0 32 30"
+            role="img"
+            aria-label="Tricky part: learn it by heart"
+          >
+            <path
+              d="M16 27 C6 20 2 15 2 9.5 C2 5 5.4 2 9.4 2 C12.4 2 14.8 3.8 16 6.4 C17.2 3.8 19.6 2 22.6 2 C26.6 2 30 5 30 9.5 C30 15 26 20 16 27 Z"
+              fill="#FF5C8A"
+              stroke="#fff"
+              stroke-width="2.6"
+              stroke-linejoin="round"
+            />
+            <ellipse cx="9.4" cy="8.6" rx="3" ry="2" fill="#fff" opacity="0.75" />
           </svg>
           <button
             v-if="sid !== SPACE_ID"
@@ -908,7 +951,7 @@ onBeforeUnmount(() => {
           type="button"
           title="Say the whole phrase"
           @pointerdown.stop
-          @click="playJoined(g.key, g.soundIds, { forceWord: true })"
+          @click="playRow(g.key, { fromSpeaker: true })"
         >
           <span class="material-symbols-rounded">campaign</span>
         </button>
@@ -1451,6 +1494,21 @@ onBeforeUnmount(() => {
   width: 64%;
   height: auto;
   pointer-events: none;
+}
+
+/* Heart words: a little heart perched on the tricky letters */
+.pp-heart {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--pp-tile) * -0.4);
+  width: calc(var(--pp-tile) * 0.4);
+  transform: translateX(-50%);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 3px rgba(58, 43, 82, 0.3));
+  animation: pp-heart-in 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+@keyframes pp-heart-in {
+  from { transform: translateX(-50%) scale(0); }
 }
 
 .pp-tile-play {

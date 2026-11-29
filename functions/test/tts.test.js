@@ -5,6 +5,7 @@ import {
   synthesizeOpenAiPcm, resolveTtsProvider, effectiveTtsModel, effectiveTtsVoice, voicesForTts, ttsCacheHash,
   ttsModelAcceptsInstructions, isKnownTtsModel, resolveTtsSelection, TTS_PICKER_MODEL,
   TONE_BY_CONTENT_KIND, OPENAI_INSTRUCTIONS_BY_CONTENT_KIND, ttsPayloadForKind,
+  PHONICS_WORD_KIND, maxClipSeconds, isPlausibleClip,
 } from "../agents/tts.js";
 
 test("sampleRateFromMime parses rate, defaults to 24000", () => {
@@ -328,4 +329,72 @@ test("ttsCacheHash is deterministic and provider-sensitive (shared by click-to-h
   assert.notEqual(a, ttsCacheHash({ provider: "gemini", ...base }));
   assert.notEqual(a, ttsCacheHash({ provider: "openai", ...base, voiceName: "nova" }));
   assert.notEqual(a, ttsCacheHash({ provider: "openai", ...base, text: "أَ" }));
+});
+
+// ─── Word-exact speech (Sound Splash) ─────────────────────────────────────────
+const CUE_400 = "Gemini TTS 400: Model tried to generate text, but it should only be used for TTS.";
+const clip = (seconds) => ({ pcm: Buffer.alloc(Math.round(seconds * 48000)), sampleRate: 24000 });
+const scripted = (...outcomes) => {
+  const calls = [];
+  const synth = async (p) => {
+    calls.push(p.text);
+    const next = outcomes[calls.length - 1];
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  return { synth, calls };
+};
+
+test("phonicsWord is sent bare on every provider, even with an override", () => {
+  for (const [provider, model] of [["gemini", "gemini-2.5-flash-preview-tts"], ["openai", "gpt-4o-mini-tts"]]) {
+    assert.deepEqual(ttsPayloadForKind("said", PHONICS_WORD_KIND, provider, model, "Whisper."), { text: "said", instructions: "" });
+  }
+});
+
+test("a cue rejected with the 400 is retried once without the cue", async () => {
+  const { synth, calls } = scripted(new Error(CUE_400), clip(1));
+  await synthesizeSpeakable(synth, { text: "Speak clearly.\n\nbed" }, { plainText: "bed" });
+  assert.deepEqual(calls, ["Speak clearly.\n\nbed", "bed"]);
+});
+
+test("the 400 retry happens only once", async () => {
+  const { synth, calls } = scripted(new Error(CUE_400), new Error(CUE_400));
+  await assert.rejects(synthesizeSpeakable(synth, { text: "cue\n\nbed" }, { plainText: "bed" }), /tried to generate text/);
+  assert.equal(calls.length, 2);
+});
+
+test("without plainText a 400 is surfaced as before", async () => {
+  const { synth, calls } = scripted(new Error(CUE_400));
+  await assert.rejects(synthesizeSpeakable(synth, { text: "bed" }), /400/);
+  assert.equal(calls.length, 1);
+});
+
+test("cueRetry: false keeps the no-audio retry bare", async () => {
+  const { synth, calls } = scripted(new Error("Gemini TTS returned no audio"), clip(1));
+  await synthesizeSpeakable(synth, { text: "was" }, { cueRetry: false });
+  assert.deepEqual(calls, ["was", "was"]);
+});
+
+test("an implausibly long clip is re-rendered bare, and never returned", async () => {
+  const isPlausible = (c) => isPlausibleClip("teacher", c);
+  const ok = scripted(clip(11.4), clip(1));
+  const out = await synthesizeSpeakable(ok.synth, { text: "cue\n\nteacher" }, { plainText: "teacher", isPlausible });
+  assert.equal(out.pcm.length, clip(1).pcm.length);
+  assert.deepEqual(ok.calls, ["cue\n\nteacher", "teacher"]);
+
+  const bad = scripted(clip(11.4), clip(9));
+  await assert.rejects(
+    synthesizeSpeakable(bad.synth, { text: "teacher" }, { plainText: "teacher", isPlausible }),
+    /implausible/,
+  );
+});
+
+test("clip plausibility: bounds short text only", () => {
+  assert.ok(maxClipSeconds("cat") >= 2.5 && maxClipSeconds("cat") < 3);
+  assert.ok(isPlausibleClip("cat", clip(1.4)));
+  assert.ok(!isPlausibleClip("cat", clip(9)));
+  assert.ok(!isPlausibleClip("cat", clip(0.01)));
+  assert.ok(isPlausibleClip("cat sat", clip(3.5)));
+  assert.ok(isPlausibleClip("Once upon a time there lived a fox.", clip(12)));
+  assert.equal(maxClipSeconds("بِسْمِ"), Infinity);
 });

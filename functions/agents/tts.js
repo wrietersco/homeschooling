@@ -14,7 +14,7 @@ import { resolveCaller } from "../lib/caller.js";
 import { loadAgentConfig } from "./agentConfig.js";
 import { parseUsage } from "./llm.js";
 import { recordCostEvent } from "../lib/costMeter.js";
-import { consumePlanUsage } from "../lib/subscriptions.js";
+import { consumePlanUsage, refundPlanUsage } from "../lib/subscriptions.js";
 import { enforcePaidTtsCapacity } from "../platform/quota.js";
 import { MODEL_CATALOG } from "./modelCatalog.js";
 
@@ -274,6 +274,31 @@ export const OPENAI_INSTRUCTIONS_BY_CONTENT_KIND = {
     + "Pacing: Even and unhurried, brief pause between steps. Emotion: Neutral — clarity over expressiveness.",
 };
 
+// Single words and short phrases that must be spoken exactly (Sound Splash).
+// Gemini rejects a cue in front of such short text ("Model tried to generate
+// text…") or reads the cue aloud, so these are sent bare.
+export const PHONICS_WORD_KIND = "phonicsWord";
+export const UNCUED_CONTENT_KINDS = new Set([PHONICS_WORD_KIND]);
+
+// ─── Clip plausibility ────────────────────────────────────────────────────────
+// The longest a clip of SHORT text can believably run. A far longer one is the
+// model reading its style instruction (9–12 s) or spelling things out, and must
+// never reach the cache. Only judged for up to four Latin-script words; longer
+// or non-Latin text (slow Arabic recitation) has no useful bound → Infinity.
+const SHORT_WORD = /^[A-Za-z][A-Za-z'’-]*[.,!?]*$/;
+export function maxClipSeconds(text) {
+  const words = String(text).trim().split(/\s+/);
+  if (words.length > 4 || !words.every((w) => SHORT_WORD.test(w))) return Infinity;
+  const extraLetters = words.reduce((n, w) => n + Math.max(0, w.length - 10), 0);
+  return 1.8 + words.length + extraLetters * 0.1;
+}
+export function isPlausibleClip(text, { pcm, sampleRate }) {
+  const max = maxClipSeconds(text);
+  if (max === Infinity) return true;
+  const seconds = pcm.length / (sampleRate * 2); // 16-bit mono
+  return seconds >= 0.1 && seconds <= max;
+}
+
 // Build { text, instructions } for a synthesis call, folding in the default tone
 // for `contentKind` (if any) via the right channel for (provider, model). An
 // explicit `instructions` override wins over the kind default; an unrecognized
@@ -281,6 +306,8 @@ export const OPENAI_INSTRUCTIONS_BY_CONTENT_KIND = {
 // own richer instruction set (see OPENAI_INSTRUCTIONS_BY_CONTENT_KIND); an
 // explicit override applies verbatim to whichever channel is available.
 export function ttsPayloadForKind(text, contentKind, provider, model, explicitInstructions = "") {
+  // Word-exact kinds are never steered: not by a default, not by an override.
+  if (UNCUED_CONTENT_KINDS.has(contentKind)) return { text, instructions: "" };
   if (resolveTtsProvider(provider) === "gemini") {
     const tone = explicitInstructions || TONE_BY_CONTENT_KIND[contentKind] || "";
     return tone ? { text: `${tone}\n\n${text}`, instructions: "" } : { text, instructions: "" };
@@ -292,19 +319,38 @@ export function ttsPayloadForKind(text, contentKind, provider, model, explicitIn
   return { text, instructions: "" };
 }
 
-// Synthesize, with one retry for the bare-token case. Gemini intermittently
-// returns NO audio for a single, isolated voweled glyph — exactly the Noorani
+// Synthesize, with at most one retry per failure mode.
+//
+// Bare-token case: Gemini intermittently returns NO audio for a single, isolated voweled glyph — exactly the Noorani
 // Qaida letters (e.g. "بَ") tapped one at a time — while full words/sentences
 // synthesize fine. When that happens we retry once with a short spoken cue that
 // gives the model enough to articulate the letter. The retry ONLY fires on a
 // genuine no-audio result, so every input that already works is untouched.
+//
+// Cue trouble: when the caller passes `plainText` (the text without any style
+// cue), a 400 "Model tried to generate text" or a clip that fails `isPlausible`
+// is retried once, bare. A retry that is still implausible throws, so a bad
+// clip is never returned or cached. `cueRetry: false` keeps the no-audio retry
+// bare too, for text that must never carry a cue.
+//
 // `synth` is injected (the real synthesizePcm in prod) so this stays unit-testable.
-export async function synthesizeSpeakable(synth, params) {
+const CUE_REJECTED = /400[\s\S]*tried to generate text/i;
+
+export async function synthesizeSpeakable(synth, params, { plainText, isPlausible, cueRetry = true } = {}) {
+  const attempt = async (p) => {
+    const out = await synth(p);
+    if (isPlausible && !isPlausible(out)) throw new Error("Gemini TTS returned an implausible clip");
+    return out;
+  };
   try {
-    return await synth(params);
+    return await attempt(params);
   } catch (e) {
-    if (/no audio/i.test(String(e?.message || ""))) {
-      return await synth({ ...params, text: RECITE_CUE + params.text });
+    const message = String(e?.message || "");
+    if (/no audio/i.test(message)) {
+      return await attempt({ ...params, text: cueRetry ? RECITE_CUE + params.text : params.text });
+    }
+    if (plainText !== undefined && (CUE_REJECTED.test(message) || /implausible clip/.test(message))) {
+      return await attempt({ ...params, text: plainText, instructions: "" });
     }
     throw e;
   }
@@ -350,7 +396,13 @@ export const synthesizeSpeech = onCall(
     // Same request never re-synthesizes; the two providers never collide on a
     // shared (voice, text) pair; a different tone for the same raw text gets
     // its own entry since `spokenText`/`instructions` differ.
-    const hash = ttsCacheHash({ provider, model, voiceName, text: spokenText, instructions });
+    // Word-exact kinds get their own namespace, so they never replay a clip
+    // cached for the same bare text without the plausibility check below.
+    const uncued = UNCUED_CONTENT_KINDS.has(contentKind);
+    const hash = ttsCacheHash({
+      provider, model, voiceName, text: spokenText,
+      instructions: uncued ? `kind:${contentKind}` : instructions,
+    });
     const filePath = `tts-cache/${hash}.wav`;
 
     let bucket;
@@ -378,12 +430,21 @@ export const synthesizeSpeech = onCall(
     }
 
     // Cache misses reserve both paid-plan allowance and shared provider capacity.
-    await consumePlanUsage(db, familyId, "tts", { uid });
-    await enforcePaidTtsCapacity(db, model);
+    const reservedAt = new Date();
+    await consumePlanUsage(db, familyId, "tts", { uid, now: reservedAt });
 
     let wav, sampleRate;
     try {
-      const out = await synthesizeSpeakable(synth, { text: spokenText, voiceName, model, apiKey, instructions });
+      await enforcePaidTtsCapacity(db, model);
+      const out = await synthesizeSpeakable(
+        synth,
+        { text: spokenText, voiceName, model, apiKey, instructions },
+        {
+          plainText: text,
+          cueRetry: !uncued,
+          isPlausible: provider === "gemini" ? (clip) => isPlausibleClip(text, clip) : undefined,
+        },
+      );
       sampleRate = out.sampleRate;
       wav = pcmToWav(out.pcm, { sampleRate });
       // Record cost. Prefer real token usage; fall back to audio duration (16-bit
@@ -396,6 +457,9 @@ export const synthesizeSpeech = onCall(
         });
       }
     } catch (e) {
+      // Nothing was delivered, so the family keeps its read-aloud allowance.
+      await refundPlanUsage(db, familyId, "tts", { now: reservedAt });
+      if (e instanceof HttpsError) throw e;
       throw new HttpsError("internal", e?.message || "Speech synthesis failed.");
     }
 

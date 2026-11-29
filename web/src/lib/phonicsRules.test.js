@@ -3,7 +3,7 @@
 // audio a child hears when blocks join. Silent units are filtered out by
 // clipsForIds; their structure is asserted directly via pronounceIds.
 import { describe, expect, it } from "vitest";
-import { clipsForIds, pronounceIds, rowSpeech, spellBySound, unitsForIds } from "./phonicsRules";
+import { analyseRow, clipsForIds, pronounceIds } from "./phonicsRules";
 
 const clips = (...ids) => clipsForIds(ids);
 
@@ -208,55 +208,67 @@ describe("phonicsRules: ready-made digraph tiles coexist with merging", () => {
   });
 });
 
-describe("phonicsRules: spellBySound — TTS respelling of blended sounds", () => {
-  it("follows the same blending rules as playback", () => {
-    expect(spellBySound(["c", "a", "t"])).toBe("kat");
-    expect(spellBySound(["s", "h", "o", "p"])).toBe("shop");
-    expect(spellBySound(["qu", "ee", "n"])).toBe("kween");
+describe("phonicsRules: q", () => {
+  it("joins the q and u blocks into one /kw/ sound", () => {
+    expect(clips("q", "u", "e", "e", "n")).toEqual(["qu", "ee", "n"]);
+    expect(clips("q", "u", "i", "t")).toEqual(["qu", "i", "t"]);
+    expect(clips("q", "u", "a", "ck")).toEqual(["qu", "a", "ck"]);
+    expect(pronounceIds(["q", "u", "i", "z"])[0]).toMatchObject({ tileIdxs: [0, 1], clip: "qu" });
   });
 
-  it("speaks nonsense builds as their formed sounds, not letter names", () => {
-    expect(spellBySound(["x", "qu"])).toBe("kskw");
-    expect(spellBySound(["v", "b", "g"])).toBe("vbg");
+  it("sounds a q without its u as /k/, so the gap is audible", () => {
+    expect(clips("q", "e", "e", "n")).toEqual(["c", "ee", "n"]);
   });
 
-  it("applies magic e and soft c to the respelling", () => {
-    expect(spellBySound(["b", "i", "k", "e"])).toBe("byk");
-    expect(spellBySound(["c", "i", "t"])).toBe("sit"); // soft c
-  });
-});
-
-describe("phonicsRules: rowSpeech — phrase-aware speaking text", () => {
-  it("speaks a plain word row as its dictionary word", () => {
-    expect(rowSpeech(["c", "a", "t"])).toEqual({ text: "cat", realWords: 1 });
-  });
-
-  it("splits phrases on space blocks, joining segments with a space", () => {
-    expect(rowSpeech(["c", "a", "t", "space", "s", "a", "t"])).toEqual({ text: "cat sat", realWords: 2 });
-  });
-
-  it("mixes dictionary words with sound-formed nonsense", () => {
-    expect(rowSpeech(["x", "qu", "space", "d", "o", "g"])).toEqual({ text: "kskw dog", realWords: 1 });
-  });
-
-  it("a row of only spaces says nothing", () => {
-    expect(rowSpeech(["space"])).toEqual({ text: "", realWords: 0 });
-    expect(rowSpeech(["space", "space"])).toEqual({ text: "", realWords: 0 });
+  it("a lone q block still says /kw/", () => {
+    expect(clips("q")).toEqual(["qu"]);
   });
 });
 
-describe("phonicsRules: unitsForIds — phrase-aware playback units", () => {
-  it("skips space tiles and rebases tile indices to row coordinates", () => {
-    const units = unitsForIds(["c", "a", "t", "space", "s", "a", "t"]);
-    expect(units.map((u) => u.clip)).toEqual(["c", "a", "t", "s", "a", "t"]);
-    // The second segment's tiles keep their row positions (4,5,6), not 0,1,2.
-    expect(units[3].tileIdxs).toEqual([4]);
-    expect(units[5].tileIdxs).toEqual([6]);
+describe("phonicsRules: ph, wh, aw, ew, oy", () => {
+  it("joins them into existing sounds", () => {
+    expect(clips("p", "h", "o", "n", "e")).toEqual(["f", "oa", "n"]);
+    expect(clips("wh".charAt(0), "h", "e", "n")).toEqual(["w", "e", "n"]);
+    expect(clips("s", "a", "w")).toEqual(["s", "or"]);
+    expect(clips("n", "e", "w")).toEqual(["n", "oo"]);
+    expect(clips("b", "o", "y")).toEqual(["b", "oi"]);
   });
 
-  it("matches single-word pronunciation when there is no space", () => {
-    expect(unitsForIds(["s", "h", "e", "e", "p"]).map((u) => u.clip)).toEqual(
-      pronounceIds(["s", "h", "e", "e", "p"]).map((u) => u.clip),
-    );
+  it("keeps a-w apart before another vowel (away, awake)", () => {
+    expect(clips("a", "w", "a", "y")).toEqual(["a", "w", "ai"]);
+  });
+});
+
+describe("phonicsRules: analyseRow — phrase-aware reading of a row", () => {
+  it("reads a plain word row", () => {
+    expect(analyseRow(["c", "a", "t"])).toMatchObject([{ spelling: "cat", word: "cat", heart: null }]);
+  });
+
+  it("splits phrases on space blocks, keeping row tile positions", () => {
+    const [first, second] = analyseRow(["c", "a", "t", "space", "s", "a", "t"]);
+    expect(first.word).toBe("cat");
+    expect(second.tileIdxs).toEqual([4, 5, 6]);
+    expect(second.units.map((u) => u.tileIdxs)).toEqual([[4], [5], [6]]);
+  });
+
+  it("reports a non-word's spelling exactly, with its sounds", () => {
+    const [seg] = analyseRow(["f", "r", "g"]);
+    expect(seg).toMatchObject({ spelling: "frg", word: "" });
+    expect(seg.units.map((u) => u.clip)).toEqual(["f", "r", "g"]);
+  });
+
+  it("never judges a heart word by phonics rules, and marks its tricky tiles", () => {
+    expect(analyseRow(["s", "a", "i", "d"])).toMatchObject([{ word: "said", heart: [1, 2], units: [] }]);
+    // A ready-made digraph tile covering the tricky letters gets the heart.
+    expect(analyseRow(["s", "ai", "d"])[0].heart).toEqual([1]);
+    expect(analyseRow(["c", "a", "t", "space", "w", "a", "s"])[1].heart).toEqual([5, 6]);
+  });
+
+  it("drops silent units", () => {
+    expect(analyseRow(["c", "a", "k", "e"])[0].units.map((u) => u.clip)).toEqual(["c", "ai", "k"]);
+  });
+
+  it("a row of only spaces holds nothing", () => {
+    expect(analyseRow(["space", "space"])).toEqual([]);
   });
 });

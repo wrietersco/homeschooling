@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_PLANS, validatePlans, subscriptionState, consumePlanUsage, savePreparedActivity, resolvePlan, allowancePeriod, normalizeGrants, applyGrants, grantedDailyCap } from "../lib/subscriptions.js";
+import { DEFAULT_PLANS, validatePlans, subscriptionState, consumePlanUsage, savePreparedActivity, resolvePlan, allowancePeriod, normalizeGrants, applyGrants, grantedDailyCap, refundPlanUsage } from "../lib/subscriptions.js";
 import { validateSubscription } from "../platform/subscriptions.js";
 import { validateAccount } from "../platform/userAdmin.js";
 import { withCostMetering } from "../agents/agentConfig.js";
@@ -144,4 +144,20 @@ test("grant validation keeps whole numbers or unlimited and drops empty entries"
   assert.throws(() => normalizeGrants({ tts: { daily: -1 } }), /whole number/);
   assert.throws(() => normalizeGrants({ tts: { daily: 1.5 } }), /whole number/);
   assert.equal(applyGrants(resolvePlan({}, active), { tts: { package: 100 } }).limits.tts, DEFAULT_PLANS.basic.limits.tts + 100);
+});
+test("a refund returns a failed reservation to the same day and never goes negative", async () => {
+  const db = database();
+  const ledger = () => db.store.get(`families/f/planUsage/${allowancePeriod(active)}`);
+  await consumePlanUsage(db, "f", "tts", { uid: "u", now });
+  await consumePlanUsage(db, "f", "tts", { uid: "u", now });
+  await refundPlanUsage(db, "f", "tts", { now });
+  assert.equal(ledger().tts, 1);
+  assert.equal(ledger().daily["2026-10-02"].tts, 1);
+  await refundPlanUsage(db, "f", "tts", { now });
+  await refundPlanUsage(db, "f", "tts", { now });
+  assert.equal(ledger().tts, 0);
+  assert.equal(ledger().daily["2026-10-02"].tts, 0);
+});
+test("a failing refund is swallowed", async () => {
+  await refundPlanUsage({ runTransaction: async () => { throw new Error("offline"); }, collection: () => {} }, "f", "tts");
 });

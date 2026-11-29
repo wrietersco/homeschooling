@@ -1,57 +1,68 @@
 // Persona simulation for the Phonics Playground ("Sound Splash"): what do five
 // kinds of speller HEAR and SEE for correct and incorrect builds?
 //
-// This is a characterization harness, not a spec: it records today's behaviour
-// (findings: docs/phonics-persona-sim-2026-11.md) and only asserts the headline
-// findings, so a change in behaviour shows up here.
+// Findings and the before/after comparison: docs/phonics-persona-sim-2026-11.md.
+// The records follow the view: one A–Z block per letter, every snap plays the
+// row (lib/phonicsPlayback.js) and the celebration waits for the row to settle
+// (lib/phonicsCelebration.js).
 //
 //   npx vitest run src/lib/phonicsPersonas.sim.test.js
 //   PHONICS_SIM_OUT=sim.json npx vitest run …   → also dumps every record
 import { writeFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { SOUNDS, SOUND_BY_ID, wordForIds } from "./phonicsData";
-import { rowSpeech, unitsForIds } from "./phonicsRules";
+import { describe, expect, it, vi } from "vitest";
+import { HEART_WORDS, SOUND_BY_ID, WORDS, soundIdForLetter } from "./phonicsData";
+import { SETTLE_MS, createSettleCelebrator } from "./phonicsCelebration";
+import { playbackSteps } from "./phonicsPlayback";
+import { analyseRow } from "./phonicsRules";
 
-// Mirrors soundIdForLetter() in PhonicsPlaygroundView.vue: the A–Z panel is the
-// only tile source, each block drops its single-letter sound, q drops "qu".
-const soundIdForLetter = (letter) => SOUNDS.find((s) => s.letters === letter)?.id ?? "qu";
+const isListed = (word) => WORDS.has(word) || HEART_WORDS.has(word);
 // One entry per block dragged; a space in `built` is the spacebar.
 const idsForLetters = (built) => [...built].map((ch) => (ch === " " ? "space" : soundIdForLetter(ch)));
 
-// Mirrors playJoined(): unit clips first, then `text` to TTS, celebration only
-// when the row holds at least one dictionary word.
+// One snap of a row: what is heard.
 function playRow(ids) {
-  const { text, realWords } = rowSpeech(ids);
-  const units = unitsForIds(ids).filter((u) => !u.silent);
+  const steps = playbackSteps(ids);
   return {
-    clips: units.map((u) => u.clip),
-    units: units.map((u) => `${u.tileIdxs.map((i) => SOUND_BY_ID[ids[i]].letters).join("")}=${u.clip}`),
-    text,
-    realWords,
-    celebrated: realWords > 0,
+    heard: steps.map((s) =>
+      s.kind === "word" ? `say "${s.text}"` : `${s.pace}: ${s.units.map((u) => u.clip).join("-")}`),
+    // Everything handed to a speech voice (clip or TTS), in order.
+    spoken: steps.filter((s) => s.kind === "word").map((s) => s.text),
+    heart: analyseRow(ids).some((s) => s.heart),
   };
 }
 
-// The view calls playJoined() on EVERY snap, so a child building left to right
-// also hears (and may be rewarded for) every prefix of two or more blocks.
-export function simulate(target, built) {
+// A child building left to right without stopping for more than `pauseMs`
+// between blocks, then looking at the finished row.
+export function simulate(target, built, { pauseMs = 1000 } = {}) {
+  vi.useFakeTimers();
+  const celebrations = [];
+  const celebrator = createSettleCelebrator({
+    onCelebrate: (_, { words }) => celebrations.push(words.join(" ")),
+  });
   const ids = idsForLetters(built);
-  const prefixes = [];
-  for (let n = 2; n < ids.length; n++) {
-    if (ids[n - 1] === "space") continue; // the spacebar plays nothing
-    const p = playRow(ids.slice(0, n));
-    prefixes.push({ letters: ids.slice(0, n).map((i) => SOUND_BY_ID[i].letters).join(""), ...p });
+  const snaps = [];
+  for (let n = 1; n <= ids.length; n++) {
+    const part = ids.slice(0, n);
+    if (n > 1 && part[n - 1] !== "space") snaps.push(playRow(part));
+    celebrator.hold(); // next block in hand…
+    celebrator.release();
+    celebrator.sync([{ key: 1, signature: part.join(" "), words: analyseRow(part).map((s) => s.word).filter(Boolean) }]);
+    if (n < ids.length) vi.advanceTimersByTime(pauseMs);
   }
+  const onTheWay = celebrations.length;
+  vi.advanceTimersByTime(SETTLE_MS);
+  celebrator.dispose();
+  vi.useRealTimers();
   const shown = ids.map((i) => SOUND_BY_ID[i].letters).join("");
   return {
     target,
     built,
-    shown, // what the tiles read (differs from `built` for q)
+    shown,
     correct: built === target,
-    // Could the app ever celebrate the target as written? (word list only)
-    targetInDictionary: target.split(" ").every((w) => Boolean(wordForIds([...w]))),
     ...playRow(ids),
-    prefixes,
+    celebrated: celebrations.length > onTheWay,
+    celebratedOnTheWay: celebrations.slice(0, onTheWay),
+    everSpoken: snaps.flatMap((s) => s.spoken),
   };
 }
 
@@ -89,48 +100,74 @@ export const PERSONAS = {
 const results = Object.fromEntries(
   Object.entries(PERSONAS).map(([p, list]) => [p, list.map(([t, b]) => simulate(t, b))]),
 );
+const all = Object.values(results).flat();
 const find = (built, target) =>
-  Object.values(results).flat().find((r) => r.built === built && (!target || r.target === target));
+  all.find((r) => r.built === built && (!target || r.target === target));
+
+// Builds that are a real word, just not the one this persona meant. Free play
+// has no target word, so they are honestly celebrated as what they are.
+const OTHER_REAL_WORD = ["bad", "sum", "ran", "pen", "cap", "saw", "no"];
+
+export const summary = {
+  attempts: all.length,
+  correct: all.filter((r) => r.correct).length,
+  correctNotRewarded: all.filter((r) => r.correct && !r.celebrated).map((r) => r.built),
+  wrong: all.filter((r) => !r.correct).length,
+  wrongCelebrated: all.filter((r) => !r.correct && r.celebrated).map((r) => r.built),
+  nonWordCelebrated: all.filter((r) => r.celebrated && !isListed(r.built)).map((r) => r.built),
+  nonWordsSpoken: all.flatMap((r) => [...r.spoken, ...r.everSpoken]).filter((w) => !isListed(w)),
+  tilesAlteredFromDrag: all.filter((r) => r.shown !== r.built).map((r) => r.built),
+  celebratedOnTheWay: all.flatMap((r) => r.celebratedOnTheWay),
+};
 
 if (process.env.PHONICS_SIM_OUT) {
-  writeFileSync(process.env.PHONICS_SIM_OUT, JSON.stringify(results, null, 2));
+  writeFileSync(process.env.PHONICS_SIM_OUT, JSON.stringify({ summary, results }, null, 2));
 }
 
-describe("phonics persona simulation (current behaviour)", () => {
+describe("phonics persona simulation", () => {
   it("runs 10+ attempts for each of the five personas", () => {
     expect(Object.keys(results)).toHaveLength(5);
     for (const list of Object.values(results)) expect(list.length).toBeGreaterThanOrEqual(10);
   });
 
-  it("celebrates real-but-wrong words with no knowledge of the target", () => {
-    for (const [built, target] of [["bad", "bed"], ["sum", "some"], ["ran", "rain"], ["pen", "pin"], ["cap", "cup"]]) {
-      expect(find(built, target)).toMatchObject({ text: built, celebrated: true });
+  it("rewards every correct spelling and speaks it exactly", () => {
+    expect(summary.correctNotRewarded).toEqual([]);
+    for (const r of all.filter((x) => x.correct)) expect(r.spoken, r.built).toEqual([r.built]);
+  });
+
+  it("never sends a non-word to a speech voice, mid-build included", () => {
+    expect(summary.nonWordsSpoken).toEqual([]);
+  });
+
+  it("plays only the sounds, slow then blended, for a non-word", () => {
+    expect(find("ct").heard).toEqual(["slow: c-t", "blend: c-t"]);
+    expect(find("stp").heard).toEqual(["slow: s-t-p", "blend: s-t-p"]);
+    expect(find("qeen").heard).toEqual(["slow: c-ee-n", "blend: c-ee-n"]);
+  });
+
+  it("says heart words whole, with a heart", () => {
+    for (const w of ["said", "was", "friend", "because", "some"]) {
+      expect(find(w, w)).toMatchObject({ heard: [`say "${w}"`], heart: true });
     }
   });
 
-  it("does not celebrate several correct spellings", () => {
-    for (const w of ["said", "was", "friend", "because", "phone", "left", "jump", "saw", "no", "queen"]) {
-      expect(find(w, w).celebrated, w).toBe(false);
-    }
+  it("shows exactly the letters dragged, q included", () => {
+    expect(summary.tilesAlteredFromDrag).toEqual([]);
+    expect(find("queen", "queen").celebrated).toBe(true);
+    expect(find("qeen", "queen").celebrated).toBe(false);
   });
 
-  it("mispronounces some correct spellings that are missing from the dictionary", () => {
-    expect(find("said", "said").text).toBe("sayd");
-    expect(find("friend", "friend").text).toBe("freend");
-    expect(find("phone", "phone").text).toBe("phohn");
-    // q already drops "qu", so a child who then adds the u gets "quueen".
-    expect(find("queen", "queen")).toMatchObject({ shown: "quueen", text: "kwooen", celebrated: false });
-    expect(find("qeen", "queen")).toMatchObject({ text: "queen", celebrated: true });
+  it("celebrates a wrong build only when it is itself a real word", () => {
+    expect(summary.nonWordCelebrated).toEqual([]);
+    expect([...summary.wrongCelebrated].sort()).toEqual([...OTHER_REAL_WORD].sort());
   });
 
-  it("sends vowel-less strings to TTS for consonant-skeleton builds", () => {
-    for (const [b, text] of [["ct", "kt"], ["dg", "dg"], ["frg", "frg"], ["stp", "stp"], ["jmp", "jmp"]]) {
-      expect(find(b)).toMatchObject({ text, celebrated: false });
-    }
+  it("does not reward words passed on the way", () => {
+    expect(summary.celebratedOnTheWay).toEqual([]);
+    expect(find("teacher", "teacher").celebrated).toBe(true);
   });
 
-  it("rewards prefixes on the way to a word", () => {
-    const rewarded = find("teacher", "teacher").prefixes.filter((p) => p.celebrated);
-    expect(rewarded.map((p) => p.letters)).toEqual(["tea", "teach"]);
+  it("does reward a word the child stops and stays on", () => {
+    expect(simulate("teacher", "teacher", { pauseMs: SETTLE_MS + 1 }).celebratedOnTheWay).toEqual(["tea", "teach"]);
   });
 });

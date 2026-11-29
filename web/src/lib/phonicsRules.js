@@ -6,6 +6,9 @@
 //   • Digraph formation: adjacent single-letter tiles that spell one sound
 //     blend into it — c+h, s+h, t+h, n+g, c+k, and the vowel teams ai, oa,
 //     ee, oo, oi, ow, ar, or, er (+ trigraphs igh, air, ear).
+//   • q+u say /kw/ together; a q without its u says /k/ (so "qeen" sounds
+//     different from "queen" and the child can hear the gap).
+//   • ph → /f/, wh → /w/, aw → /or/, ew → /oo/, oy → /oi/.
 //   • c+h pronunciation: /ch/ by default; /k/ in the Greek-origin word
 //     family (school, echo, chemistry, …) — decided by lexicon, position
 //     aware (word start defaults to /ch/; "lunch" stays /ch/).
@@ -24,8 +27,11 @@
 // Pure data-in/data-out over sound ids — fully unit-tested (see
 // phonicsRules.test.js). The view plays each unit's clip and highlights all
 // of the unit's tiles at once, so the child SEES which blocks merged.
+//
+// These rules only drive the recorded sound clips. They never produce text for
+// a speech voice: only real words are spoken (see phonicsPlayback.js).
 
-import { SPACE_ID, SOUND_BY_ID, WORDS, wordForIds } from "./phonicsData";
+import { HEART_WORDS, SPACE_ID, SOUND_BY_ID, WORDS, spellingForIds, wordForIds } from "./phonicsData";
 
 // Words where "ch" is pronounced /k/ (Greek-origin family).
 export const CH_SAYS_K = new Set([
@@ -123,6 +129,21 @@ export function pronounceIds(ids) {
       }
     }
 
+    // ── q + u → /kw/; a q without its u is just /k/ (a lone block still
+    //    introduces itself as /kw/, the way q is taught) ─────────────────────
+    if (t.glyph === "q") {
+      const paired = single(next) && next.glyph === "u";
+      const tileIdxs = paired ? [i, i + 1] : [i];
+      units.push(
+        paired || tokens.length === 1
+          ? { tileIdxs, clip: "qu", label: "qu" }
+          : { tileIdxs, clip: "c", label: "k (q without u)" },
+      );
+      tileIdxs.forEach((n) => (consumed[n] = true));
+      i += tileIdxs.length;
+      continue;
+    }
+
     // ── c + h → one sound: /ch/ normally, /k/ in the Greek-origin family ──
     if (single(t) && t.glyph === "c" && single(next) && next.glyph === "h") {
       const kSound = CH_SAYS_K.has(word);
@@ -168,7 +189,7 @@ export function pronounceIds(ids) {
       continue;
     }
 
-    // ── Vowel pairs → team sound (ay→ai, ea→ee, ie, oe→oa, ue→oo, ou, ey,
+    // ── Letter pairs → an existing sound (ay→ai, ea→ee, ie, oe→oa, ue→oo, ou, ey,
     //    ir/ur→er). Sound-based mapping: the pair is spelled with two letters
     //    but PRONOUNCED like an existing sound clip. ─────────────────────────
     if (single(t) && single(next)) {
@@ -179,6 +200,12 @@ export function pronounceIds(ids) {
         (i + 2 === tokens.length - 1 && after && after.glyph === "d");
       let teamClip = null;
       if (pair === "ay") teamClip = "ai";
+      else if (pair === "ph") teamClip = "f";
+      else if (pair === "wh") teamClip = "w";
+      // "aw" before another vowel belongs to two syllables (a-way, a-wake).
+      else if (pair === "aw" && !(after && "aeiouy".includes(after.glyph[0]))) teamClip = "or";
+      else if (pair === "ew") teamClip = "oo";
+      else if (pair === "oy") teamClip = "oi";
       else if (pair === "ea") teamClip = EA_SAYS_E.has(word) ? "e" : "ee";
       else if (pair === "ie") teamClip = ieFinal ? "igh" : "ee";
       else if (pair === "oe") teamClip = "oa";
@@ -291,77 +318,52 @@ export function clipsForIds(ids) {
   return pronounceIds(ids).filter((u) => !u.silent).map((u) => u.clip);
 }
 
-// ── Speaking what the child built ───────────────────────────────────────────
-// A TTS-friendly respelling of each sound clip: simple letter combinations a
-// speech engine reads with (approximately) the intended sound. Used only when
-// a build ISN'T a dictionary word, so nonsense like "xq" is still heard as
-// its blended sounds (/ks/ /kw/) rather than spelled out as letter names.
-const CLIP_SAYS = {
-  a: "a", b: "b", c: "k", d: "d", e: "e", f: "f", g: "g", h: "h", i: "i", j: "j",
-  k: "k", l: "l", m: "m", n: "n", o: "o", p: "p", qu: "kw", r: "r", s: "s",
-  t: "t", u: "u", v: "v", w: "w", x: "ks", y: "y", z: "z",
-  ck: "k", sh: "sh", ch: "ch", th: "th", ng: "ng",
-  ee: "ee", oo: "oo", ai: "ay", oa: "oh", ar: "ar", or: "or", ow: "ow",
-  oi: "oy", igh: "y", air: "air", ear: "eer", er: "er",
-};
-
-// What a row of sound ids SOUNDS like, spelled for TTS voices. Follows the
-// same smart-blending rules as playback (digraphs merge, magic e lengthens),
-// so "c,a,t" → "kat" and "x,qu" → "kskw".
-export function spellBySound(ids) {
-  return pronounceIds(ids)
-    .filter((u) => !u.silent)
-    .map((u) => CLIP_SAYS[u.clip] ?? SOUND_BY_ID[u.clip]?.letters ?? u.label)
-    .join("");
-}
-
-// Split a row into space-free segments (a row without spaces is one segment).
+// ── Reading a row ───────────────────────────────────────────────────────────
+// Split a row into its space-free segments, each with its row position.
 function segmentsOf(ids) {
   const segments = [];
-  let cur = [];
-  for (const id of ids) {
-    if (id === SPACE_ID) {
-      segments.push(cur);
-      cur = [];
-    } else cur.push(id);
+  let start = 0;
+  for (let i = 0; i <= ids.length; i++) {
+    if (i < ids.length && ids[i] !== SPACE_ID) continue;
+    if (i > start) segments.push({ start, ids: ids.slice(start, i) });
+    start = i + 1;
   }
-  segments.push(cur);
   return segments;
 }
 
-// The text a whole row should be SPOKEN as: each segment as its dictionary
-// word when it is one, otherwise its sound-formed respelling; segments are
-// joined with spaces. `realWords` counts dictionary-word segments (drives
-// celebration). A row of just spaces yields empty text.
-export function rowSpeech(ids) {
-  const segments = segmentsOf(ids).filter((s) => s.length);
-  const parts = segments.map((s) => wordForIds(s) || spellBySound(s));
-  return {
-    text: parts.join(" "),
-    realWords: segments.filter((s) => wordForIds(s)).length,
-  };
+// Which tiles of a segment carry any of a heart word's tricky letters.
+function trickyTiles(ids, letterIdxs, start) {
+  const out = [];
+  let from = 0;
+  ids.forEach((id, i) => {
+    const to = from + (SOUND_BY_ID[id]?.letters.length ?? 1);
+    if (letterIdxs.some((n) => n >= from && n < to)) out.push(start + i);
+    from = to;
+  });
+  return out;
 }
 
-// Pronunciation units for a whole row, phrase-aware: each space-free segment
-// is pronounced with its own rules (so final-e / final-y / lexicon checks
-// never leak across a space) and tile indices are rebased to row coordinates.
-export function unitsForIds(ids) {
-  const out = [];
-  let seg = [];
-  let base = 0;
-  const flush = () => {
-    for (const u of pronounceIds(seg)) {
-      out.push({ ...u, tileIdxs: u.tileIdxs.map((i) => i + base) });
-    }
-    base += seg.length;
-    seg = [];
-  };
-  for (const id of ids) {
-    if (id === SPACE_ID) {
-      flush();
-      base += 1;
-    } else seg.push(id);
-  }
-  flush();
-  return out;
+// What a row of sound ids holds, one entry per space-free segment:
+//   spelling  the letters exactly as the tiles show them
+//   word      that spelling when it is a real word, otherwise ""
+//   heart     tile indices of the tricky part when it is a heart word, else null
+//   tileIdxs  the segment's tiles (row coordinates)
+//   units     the audible sound units. Empty for heart words, whose
+//             letter-by-letter sounds would mislead.
+export function analyseRow(ids) {
+  return segmentsOf(ids).map(({ start, ids: seg }) => {
+    const word = wordForIds(seg);
+    const tricky = HEART_WORDS.get(word);
+    return {
+      spelling: spellingForIds(seg),
+      word,
+      heart: tricky ? trickyTiles(seg, tricky, start) : null,
+      tileIdxs: seg.map((_, i) => start + i),
+      units: tricky
+        ? []
+        : pronounceIds(seg)
+            .filter((u) => !u.silent)
+            .map((u) => ({ ...u, tileIdxs: u.tileIdxs.map((i) => i + start) })),
+    };
+  });
 }

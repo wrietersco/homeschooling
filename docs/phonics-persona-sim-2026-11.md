@@ -226,3 +226,54 @@ Narrower defects: the Q block; missing common words (`said`, `was`, `jump`, `lef
 ## Found in passing (not fixed)
 
 `tests/e2e/phonics.spec.js` was not run. Its onboarding helper does not fill "Your name" or activate a subscription, and the new spot check needed both to reach `/phonics`, so it is probably stale.
+
+## After phase 1: honest playback and heart words (2026-11-29)
+
+Everything above describes the app **before** this change.
+
+What changed: a non-word plays only the recorded sounds (slow, then a trimmed blended pass); real words use a verified clip, else live TTS with no tone cue, else the device voice; about 160 heart words are spoken whole and marked with a heart; the q block drops a plain "q"; celebration waits 1.8 s for the row to settle (or the row's speaker).
+
+### Same 66 attempts, before and after
+
+| Measure | Before | After |
+|---|---|---|
+| Correct spellings with no celebration (of 32) | 11 | **0** |
+| Correct spellings sent to the voice misspelled | 6 | **0** |
+| Finished builds sending text outside the word list to the voice (of 66) | 39 | **0** |
+| Distinct such strings sent, mid-build snaps included | 120 | **0** |
+| Non-words celebrated | 1 (`qeen`) | **0** |
+| Wrong builds celebrated (of 34) | 6 | **7** |
+| Builds whose tiles differ from what was dragged | 2 | **0** |
+| Words rewarded on the way to `teacher` (about 1 s between blocks) | `tea`, `teach` | **none** |
+
+**"Wrong builds celebrated" did not fall.** All 7 are real words that are not the persona's target: `bad`, `pen`, `cap`, `ran`, `sum`, and now also `saw` (for was) and `no` (for on), because those two were added to the word list as this phase asked. `qeen` is no longer among them. Free play has no target word and does not guess intent, so telling these apart waits for the lesson or voice-buddy phases.
+
+A child who stops for longer than 1.8 s on `tea` or `teach` is still celebrated for it.
+
+"Before" was computed by running the previous `phonicsData.js` and `phonicsRules.js` over the same list; "after" is [phonicsPersonas.sim.test.js](../web/src/lib/phonicsPersonas.sim.test.js).
+
+### Word audio: sample run
+
+[generate-phonics-word-audio.mjs](../functions/scripts/generate-phonics-word-audio.mjs) ran twice on 20 words with the local key (voice Leda, up to 3 renders per word, checked blind by `gemini-2.5-flash`). Each run passed 19 of 20.
+
+| Run | Failed all 3 renders | Passed only after a rejected render |
+|---|---|---|
+| 1 | `ship` (heard "chip", then no audio twice) | `friend` ("fond"), `cake` ("take" twice) |
+| 2 | `pin` ("pen", "tin", "pen") | `the` and `saw` (no audio), `are` (letter name R), `people`, `bed` ("dead" twice), `cake` ("Kate", "take") |
+
+So **live TTS without a cue still mispronounces some short words**. A word is only dependable once it has a verified clip; until clips are published, every word takes the live path. The server's length check catches an instruction read aloud, not a wrong word.
+
+Nothing was uploaded to production. To publish (needs Google Cloud default credentials):
+
+```powershell
+cd functions; node --env-file=.secret.local scripts/generate-phonics-word-audio.mjs ../phonics-words --upload
+```
+
+### Not verified
+
+- No human has listened to any clip, or to how the trimmed blended pass sounds.
+- The new server code is covered by unit tests and one local emulator call. The 400 retry and the allowance refund were not triggered against the live service.
+- Bucket CORS for the manifest was checked on the local emulator only (`cors.json` lists the production origins; whether it is applied was not checked).
+- The device voice was not heard.
+- On the local emulator, `synthesizeSpeech` returns a production Storage URL, so live words fall back to the device voice there (behaviour that predates this change).
+- Some letter recordings end in up to 2 s of silence, which still slows the slow pass.

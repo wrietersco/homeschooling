@@ -155,7 +155,12 @@ export function useSpeech() {
     a.onended = () => { clear(); if (onEnd) onEnd(); };
     a.onerror = () => { clear(); if (onError) onError(); else if (onEnd) onEnd(); };
     a.onplaying = () => { lastError.value = ""; }; // audio reached the speakers — no error to show
-    a.play().catch(() => { clear(); if (onError) onError(); else if (onEnd) onEnd(); });
+    a.play().catch(() => {
+      // Interrupted (stopped / superseded) or already reported through onerror:
+      // a fallback now would voice something the listener has moved on from.
+      if (activeAudio !== a) return;
+      clear(); if (onError) onError(); else if (onEnd) onEnd();
+    });
   }
 
   // Browser-native fallback voice. Picks the best installed voice for `lang`.
@@ -200,7 +205,9 @@ export function useSpeech() {
   // `provider`/`model` pin the synthesis backend for explicit voice picks (e.g.
   // the phonics word-voice picker choosing a specific Gemini voice) — without
   // them the platform-configured provider decides, which may not be Gemini.
-  async function serverSpeak(text, lang, { id = null, voiceName = "", provider = "", model = "", contentKind = "", onEnd = null } = {}) {
+  // `isCurrent` turns false once a newer tap or stop() supersedes this request,
+  // so a slow synthesis never plays over what the listener is doing now.
+  async function serverSpeak(text, lang, { id = null, voiceName = "", provider = "", model = "", contentKind = "", onEnd = null, isCurrent = () => true } = {}) {
     const key = `${provider || ""}|${model || ""}|${voiceName || ""}|${lang}|${contentKind || ""}|${text}`;
     if (serverAudioCache.has(key)) {
       playAudio(serverAudioCache.get(key), { id, onError: () => browserSpeak(text, lang, { id, onEnd }), onEnd });
@@ -226,6 +233,7 @@ export function useSpeech() {
       }
       if (res?.url) {
         serverAudioCache.set(key, res.url);
+        if (!isCurrent()) return true; // superseded — keep it cached, stay quiet
         logTts(`✓ "${text.slice(0, 24)}" (${lang}) ${res.cached ? "cached" : "synthesized"} in ${Math.round(((typeof performance !== "undefined" ? performance.now() : 0) - t0))}ms`);
         if (loadingId.value === id) loadingId.value = null;
         playAudio(res.url, { id, onError: () => browserSpeak(text, lang, { id, onEnd }), onEnd });
@@ -233,6 +241,7 @@ export function useSpeech() {
       }
       logTts(`⚠ "${text.slice(0, 24)}" returned no audio — using device voice (will retry server next tap)`);
     } catch (e) {
+      if (!isCurrent()) return true;
       // Transient (timeout / rate-limit / network / 5xx): fall back for THIS tap
       // only, but do NOT blacklist — the next tap retries the server so a word is
       // never permanently muted by a one-off failure.
@@ -252,8 +261,10 @@ export function useSpeech() {
   function _speak(text, lang = "en", { id = null, rate = 0.85, voiceName = "", provider = "", model = "", contentKind = "", onEnd = null } = {}) {
     if (!text) { if (onEnd) onEnd(); return; }
     stopAudio();
-    serverSpeak(text, lang, { id, voiceName, provider, model, contentKind, onEnd }).then((ok) => {
-      if (!ok) browserSpeak(text, lang, { id, rate, onEnd });
+    const token = sequenceToken;
+    const isCurrent = () => token === sequenceToken;
+    serverSpeak(text, lang, { id, voiceName, provider, model, contentKind, onEnd, isCurrent }).then((ok) => {
+      if (!ok && isCurrent()) browserSpeak(text, lang, { id, rate, onEnd });
     });
   }
 
@@ -261,13 +272,13 @@ export function useSpeech() {
   // a playing conversation). Gemini TTS first, browser voice as fallback.
   // `contentKind` (e.g. "quran", "story", "tips") picks a default emotional tone
   // fitting that kind of content — see TONE_BY_CONTENT_KIND server-side.
-  function speak(text, lang = "en", { id = null, rate = 0.85, voiceName = "", provider = "", model = "", contentKind = "" } = {}) {
+  function speak(text, lang = "en", { id = null, rate = 0.85, voiceName = "", provider = "", model = "", contentKind = "", onEnd = null } = {}) {
     if (!text) return;
     unlockSpeechAudio(); // synchronously inside the tap — async TTS later needs this on mobile
     lastError.value = ""; // fresh tap — clear any prior "couldn't be spoken" notice
     sequenceToken += 1;
     sequenceIndex.value = -1;
-    _speak(text, lang, { id, rate, voiceName, provider, model, contentKind });
+    _speak(text, lang, { id, rate, voiceName, provider, model, contentKind, onEnd });
   }
 
   // Play a list of turns in order, each with its own voice. `turns` items:
