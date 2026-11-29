@@ -5,6 +5,7 @@ import { useProfilesStore } from "@/stores/profiles";
 import { newChild, addChild, updateChild, deleteChild } from "@/services/profiles";
 import { photoToDataUrl } from "@/lib/imageResize";
 import ChildAvatar from "@/components/ChildAvatar.vue";
+import ChildSpellingCard from "@/components/phonics/ChildSpellingCard.vue";
 
 const auth = useAuthStore();
 const profiles = useProfilesStore();
@@ -117,6 +118,7 @@ async function remove(c) {
         <p v-if="c.goals" class="muted goals">Goals: {{ c.goals }}</p>
         <p v-if="c.strengths" class="muted">Strengths: {{ c.strengths }}</p>
         <p v-if="c.weaknesses" class="muted">Weaknesses: {{ c.weaknesses }}</p>
+        <ChildSpellingCard v-if="auth.familyId" :family-id="auth.familyId" :child="c" :can-edit="canEdit()" />
       </li>
     </ul>
   </section>

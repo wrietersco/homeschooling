@@ -1,15 +1,17 @@
 // Which audio a real word gets: verified clip → live TTS (no cue) → device.
 import { describe, expect, it, vi } from "vitest";
 import {
-  WORD_MANIFEST_PATH, createWordSpeaker, loadWordClipManifest, publicStorageUrl,
+  HINT_MANIFEST_PATH, WORD_MANIFEST_PATH, createWordSpeaker, loadClipManifest, publicStorageUrl,
 } from "./phonicsWordAudio";
 
 const manifest = { voice: "Leda", clips: { said: "public/phonics-words/Leda/said.1.wav" } };
 
+const hints = { voice: "Leda", clips: { "You did it!": "public/phonics-hints/Leda/did.wav" } };
+
 function setup({ pref = "auto", voices = [], clips = manifest } = {}) {
   const calls = { speak: vi.fn(), playAudio: vi.fn(), deviceSpeak: vi.fn() };
   const say = createWordSpeaker({
-    ...calls, urlFor: (p) => `url:${p}`, getPref: () => pref, getSystemVoices: () => voices, getManifest: () => clips,
+    ...calls, urlFor: (p) => `url:${p}`, getPref: () => pref, getSystemVoices: () => voices, getManifests: () => [clips, hints],
   });
   return { say, ...calls };
 }
@@ -54,6 +56,14 @@ describe("createWordSpeaker", () => {
     expect(speak).toHaveBeenCalledOnce();
   });
 
+  it("plays a hint sentence's clip first, then falls back to live speech", () => {
+    const { say, playAudio, speak } = setup();
+    say("You did it!");
+    expect(playAudio.mock.calls[0][0]).toBe(`url:${hints.clips["You did it!"]}`);
+    playAudio.mock.calls[0][1].onError();
+    expect(speak).toHaveBeenCalledWith("You did it!", "en", expect.objectContaining({ contentKind: "phonicsWord" }));
+  });
+
   it("respects a picked device voice", () => {
     const voice = { voiceURI: "device-1" };
     const { say, deviceSpeak, speak, playAudio } = setup({ pref: "device-1", voices: [voice] });
@@ -69,8 +79,9 @@ describe("loadWordClipManifest", () => {
 
   it("reads the published manifest", async () => {
     const fetchImpl = vi.fn(async () => ({ ok: true, json: async () => manifest }));
-    expect(await loadWordClipManifest(urlFor, fetchImpl)).toEqual(manifest);
-    expect(fetchImpl.mock.calls[0][0]).toBe(WORD_MANIFEST_PATH);
+    expect(await loadClipManifest(urlFor, WORD_MANIFEST_PATH, fetchImpl)).toEqual(manifest);
+    await loadClipManifest(urlFor, HINT_MANIFEST_PATH, fetchImpl);
+    expect(fetchImpl.mock.calls.map((c) => c[0])).toEqual([WORD_MANIFEST_PATH, HINT_MANIFEST_PATH]);
   });
 
   it("is empty when nothing is published, offline, or malformed", async () => {
@@ -79,7 +90,7 @@ describe("loadWordClipManifest", () => {
       async () => { throw new Error("offline"); },
       async () => ({ ok: true, json: async () => ({ nope: 1 }) }),
     ];
-    for (const f of cases) expect((await loadWordClipManifest(urlFor, f)).clips).toEqual({});
+    for (const f of cases) expect((await loadClipManifest(urlFor, WORD_MANIFEST_PATH, f)).clips).toEqual({});
   });
 });
 

@@ -7,6 +7,7 @@ import { assessAttempt, suggestWords } from "@/lib/phonicsAttempt";
 import { SETTLE_MS, createSettleCelebrator } from "@/lib/phonicsCelebration";
 import { hintFor, nextRung, playerSteps } from "@/lib/phonicsHelp";
 import { analyseRow } from "@/lib/phonicsRules";
+import { SENTENCES } from "@/lib/phonicsSentences";
 import { pictureFor } from "@/lib/phonicsTargets";
 
 // In a lesson, help offers itself once per word, and only after a longer pause
@@ -138,7 +139,7 @@ export function usePhonicsCoach({ play, record, getChildId }) {
     const key = card.value?.key;
     if (key !== undefined) memory.value.delete(key);
     card.value = null;
-    play([{ kind: "word", text: "Great building!", tileIdxs: [] }]);
+    play([{ kind: "word", text: SENTENCES.greatBuilding, tileIdxs: [] }]);
   }
 
   function replayHint() {

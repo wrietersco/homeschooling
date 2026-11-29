@@ -13,10 +13,7 @@ defineEmits(["replay", "close", "choose", "other", "hear", "sound"]);
 
 const hint = computed(() => props.card.hint);
 const boxes = computed(() => props.card.assessment?.boxes ?? []);
-// A rung-1 heart is praise only; the sound boxes wait for their own rung.
-const showBoxes = computed(() =>
-  boxes.value.length &&
-  (["boxes", "contrast"].includes(hint.value.visual) || (hint.value.visual === "heart" && hint.value.rung > 1)));
+const showBoxes = computed(() => ["boxes", "contrast"].includes(hint.value.visual) && boxes.value.length);
 const focused = computed(() => boxes.value[hint.value.focus] ?? null);
 const ghost = computed(() => (hint.value.visual === "ghost" ? [...(props.card.assessment?.target ?? "")] : []));
 </script>
@@ -44,9 +41,28 @@ const ghost = computed(() => (hint.value.visual === "ghost" ? [...(props.card.as
         :aria-label="b.status === 'right' ? `sound ${i + 1}: ${b.got}` : `sound ${i + 1}: empty`"
       >
         <span v-if="b.status === 'right'">{{ b.got }}</span>
-        <span v-if="hint.visual === 'heart' && i === hint.focus" class="ph-box-heart" aria-hidden="true">❤️</span>
       </li>
     </ol>
+
+    <dl v-if="hint.compare" class="ph-compare">
+      <template v-for="row in ['yours', 'word']" :key="row">
+        <dt>{{ row === "yours" ? "Yours" : "The word" }}</dt>
+        <dd :class="`ph-${row}`">
+          <span v-for="(part, i) in hint.compare[row]" :key="i" class="ph-part" :class="{ mark: part.mark }">
+            <span v-if="row === 'word' && part.mark && hint.compare.heart" class="ph-over" role="img" aria-label="tricky part">❤️</span>
+            {{ part.text }}
+          </span>
+        </dd>
+      </template>
+    </dl>
+    <div v-if="hint.compare && focused" class="ph-contrast">
+      <button v-if="focused.gotSound" type="button" class="ph-pill" @click="$emit('sound', clipForSound(focused.gotSound))">
+        <span class="material-symbols-rounded">volume_up</span> yours: <b>{{ focused.got }}</b>
+      </button>
+      <button type="button" class="ph-pill need" @click="$emit('sound', clipForSound(focused.sound))">
+        <span class="material-symbols-rounded">volume_up</span> the word: <b>{{ focused.letters }}</b>
+      </button>
+    </div>
 
     <div v-if="hint.visual === 'contrast' && focused" class="ph-contrast">
       <button type="button" class="ph-pill" @click="$emit('sound', clipForSound(focused.gotSound))">
@@ -138,7 +154,21 @@ const ghost = computed(() => (hint.value.visual === "ghost" ? [...(props.card.as
 .ph-box.filled { background: #d9f7e5; border-color: #1e9e5c; }
 .ph-box.focus { border-style: dashed; border-color: #d6457c; animation: ph-pulse 0.8s ease-in-out infinite alternate; }
 @keyframes ph-pulse { to { transform: scale(1.12); } }
-.ph-box-heart { position: absolute; top: -12px; right: -8px; font-size: 16px; }
+.ph-compare { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.6rem; align-items: end; margin: 0.4rem 0 0; }
+.ph-compare dt { font-size: 0.75rem; font-weight: 700; opacity: 0.7; padding-bottom: 0.4rem; }
+.ph-compare dd { display: flex; gap: 3px; margin: 0; padding-top: 16px; }
+.ph-part {
+  position: relative;
+  min-width: 26px;
+  padding: 0.1rem 0.35rem;
+  border-radius: 8px;
+  background: #f3e8ff;
+  text-align: center;
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+.ph-part.mark { background: #ffe9a8; box-shadow: 0 0 0 3px #d6457c; }
+.ph-over { position: absolute; left: 50%; top: -19px; transform: translateX(-50%); font-size: 15px; }
 .ph-contrast { display: flex; justify-content: center; gap: 0.5rem; margin-top: 0.4rem; }
 .ph-pill {
   display: inline-flex;

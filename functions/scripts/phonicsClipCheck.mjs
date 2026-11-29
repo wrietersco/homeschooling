@@ -1,5 +1,6 @@
-// Pass/fail judgement for a synthesized Sound Splash word clip. A clip is only
-// published when an audio model that was NOT told the word hears exactly it.
+// Pass/fail judgement for a synthesized Sound Splash clip (a word or a hint
+// sentence). A clip is only published when an audio model that was NOT told the
+// text hears exactly it.
 // Pure apart from `transcribe`, which takes an injectable fetch.
 import { isPlausibleClip, maxClipSeconds } from "../agents/tts.js";
 
@@ -8,7 +9,7 @@ import { isPlausibleClip, maxClipSeconds } from "../agents/tts.js";
 export const STT_PROMPT = `You are a phonetician. Listen to this audio clip and report ONLY what is audibly said.
 You are not told what was intended. If a sound differs (another vowel or first consonant), report what you actually hear.
 Reply as JSON with:
-"word": the standard English spelling of what is said, or "" if it is not a clear English word,
+"word": the standard English spelling of everything said (a word or a whole sentence; spell single letter names as the letter), or "" if it is not clear English,
 "ipa": IPA transcription,
 "letterNames": true if the speaker says letter names (e.g. "see tee") instead of a word,
 "extraSpeech": any other words spoken besides the main utterance (including a repeat of it), else "".`;
@@ -57,17 +58,37 @@ export function peakOf(pcm) {
   return peak;
 }
 
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const tokens = (s) => norm(String(s || "").replace(/\d+/g, (n) => ` ${NUMBER_WORDS[Number(n)] ?? n} `).replace(/-/g, " "))
+  .split(/\s+/).filter(Boolean);
+
+// A sentence matches word for word (homophones and digits allowed).
+export function sameSentence(heard, text) {
+  const a = tokens(heard);
+  const b = tokens(text);
+  return a.length === b.length && a.every((w, i) => soundsLike(w, b[i]));
+}
+
+// A generous bound for a clearly spoken sentence.
+export const maxSentenceSeconds = (text) => 2.5 + tokens(text).length * 0.7;
+const secondsOf = ({ pcm, sampleRate }) => pcm.length / (sampleRate * 2);
+export const isPlausibleSentence = (text, clip) => secondsOf(clip) >= 0.3 && secondsOf(clip) <= maxSentenceSeconds(text);
+
 // The reasons to reject a clip; an empty list means it passes.
-export function judgeClip(word, { pcm, sampleRate }, heard) {
+export function judgeClip(text, clip, heard, { sentence = false } = {}) {
   const reasons = [];
-  if (!isPlausibleClip(word, { pcm, sampleRate })) {
-    const seconds = (pcm.length / (sampleRate * 2)).toFixed(2);
-    reasons.push(`implausible length ${seconds}s (max ${maxClipSeconds(word).toFixed(1)}s)`);
+  const plausible = sentence ? isPlausibleSentence(text, clip) : isPlausibleClip(text, clip);
+  if (!plausible) {
+    const max = sentence ? maxSentenceSeconds(text) : maxClipSeconds(text);
+    reasons.push(`implausible length ${secondsOf(clip).toFixed(2)}s (max ${max.toFixed(1)}s)`);
   }
-  if (peakOf(pcm) < 1000) reasons.push("silent or nearly silent");
+  if (peakOf(clip.pcm) < 1000) reasons.push("silent or nearly silent");
   if (!heard) return [...reasons, "not transcribed"];
-  if (heard.letterNames) reasons.push("letter names");
+  // "b and d love to swap" is meant to name letters.
+  const namesLetters = sentence && tokens(text).some((w) => w.length === 1 && w !== "a" && w !== "i");
+  if (heard.letterNames && !namesLetters) reasons.push("letter names");
   if (norm(heard.extraSpeech)) reasons.push(`extra speech "${heard.extraSpeech}"`);
-  if (!soundsLike(heard.word, word)) reasons.push(`heard "${heard.word || ""}" /${heard.ipa || "?"}/`);
+  const matches = sentence ? sameSentence(heard.word, text) : soundsLike(heard.word, text);
+  if (!matches) reasons.push(`heard "${heard.word || ""}" /${heard.ipa || "?"}/`);
   return reasons;
 }

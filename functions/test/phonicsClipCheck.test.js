@@ -25,3 +25,14 @@ test("rejects a different word, letters, extra speech, silence and long clips", 
   assert.match(judgeClip("cat", pcm(9), heard("cat"))[0], /implausible length/);
   assert.ok(judgeClip("cat", pcm(1), null).includes("not transcribed"));
 });
+
+test("sentences match word for word, with digits and homophones allowed", () => {
+  const ok = { word: "You found two.", letterNames: false, extraSpeech: "" };
+  assert.deepEqual(judgeClip("You found 2!", pcm(1.5), ok, { sentence: true }), []);
+  assert.match(judgeClip("You found 2!", pcm(1.5), { ...ok, word: "You found three" }, { sentence: true })[0], /heard/);
+  assert.match(judgeClip("Good try!", pcm(1), { ...ok, word: "Good try again" }, { sentence: true })[0], /heard/);
+  const letters = { word: "A magic e helps.", letterNames: true, extraSpeech: "" };
+  assert.deepEqual(judgeClip("A magic e helps.", pcm(1.5), letters, { sentence: true }), []);
+  assert.deepEqual(judgeClip("Good try!", pcm(1), { ...letters, word: "Good try" }, { sentence: true }), ["letter names"]);
+  assert.match(judgeClip("Good try!", pcm(20), { ...ok, word: "Good try" }, { sentence: true })[0], /implausible length/);
+});

@@ -71,7 +71,7 @@ describe("lesson mode", () => {
     coach.help(1);
     expect(coach.card.value.hint).toMatchObject({ id: "1.heart", visual: "heart" });
     expect(coach.card.value.hint.text).toMatch(/^Great sounding out!/);
-    expect(words()[0]).toBe("Great sounding out! said has a tricky part.");
+    expect(words().slice(0, 2)).toEqual(["Great sounding out! This word has a tricky part.", "said"]);
   });
 
   it("offers the first clue by itself after a longer pause, only once", () => {

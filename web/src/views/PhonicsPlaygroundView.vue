@@ -51,7 +51,13 @@ import { getTtsVoiceCatalog } from "@/services/tts";
 import { analyseRow } from "@/lib/phonicsRules";
 import { createStepPlayer, playbackSteps } from "@/lib/phonicsPlayback";
 import { createSettleCelebrator } from "@/lib/phonicsCelebration";
-import { createWordSpeaker, loadWordClipManifest, publicStorageUrl } from "@/lib/phonicsWordAudio";
+import {
+  HINT_MANIFEST_PATH,
+  WORD_MANIFEST_PATH,
+  createWordSpeaker,
+  loadClipManifest,
+  publicStorageUrl,
+} from "@/lib/phonicsWordAudio";
 import { app, isEmulator } from "@/lib/firebase";
 import { usePhonicsCoach } from "@/composables/usePhonicsCoach";
 import { createAttemptLog } from "@/lib/phonicsLog";
@@ -240,8 +246,8 @@ function deviceSpeak(text, voice, onEnd) {
   window.speechSynthesis.speak(u);
 }
 
-// Pre-generated word clips, when any have been published.
-let wordClips;
+// Pre-generated word and hint-sentence clips, when any have been published.
+let clipManifests = [];
 const storageUrl = (path) =>
   publicStorageUrl(path, {
     bucket: app.options.storageBucket,
@@ -258,7 +264,7 @@ const sayWord = createWordSpeaker({
   urlFor: storageUrl,
   getPref: () => wordVoicePref.value,
   getSystemVoices: () => systemVoices.value,
-  getManifest: () => wordClips,
+  getManifests: () => clipManifests,
 });
 
 /* ── Landscape gate (portrait phones) ───────────────────────────────────── */
@@ -791,7 +797,9 @@ function speakAll() {
 /* ── Lifecycle ──────────────────────────────────────────────────────────── */
 onMounted(() => {
   preloadClips();
-  loadWordClipManifest(storageUrl).then((manifest) => (wordClips = manifest));
+  Promise.all([WORD_MANIFEST_PATH, HINT_MANIFEST_PATH].map((path) => loadClipManifest(storageUrl, path))).then(
+    (loaded) => (clipManifests = loaded),
+  );
   refreshSystemVoices();
   loadGeminiVoices();
   window.addEventListener("keydown", onSpaceKey);

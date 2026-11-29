@@ -36,10 +36,27 @@ describe("PhonicsHintCard", () => {
     expect(card(3, "bog", "dog").find(".ph-bed").exists()).toBe(true);
     expect(card(1, "sed", "said").find(".ph-heart").exists()).toBe(true);
     expect(card(1, "sed", "said").findAll(".ph-box")).toHaveLength(0);
-    expect(card(3, "sed", "said").find(".ph-box-heart").exists()).toBe(true);
   });
 
-  it("spells the word only on the ghost rung", () => {
+  it("puts the heart over the tricky letters, beside the child's build", () => {
+    const w = card(3, "sed", "said");
+    expect(w.findAll(".ph-yours .ph-part").map((p) => p.text())).toEqual(["s", "e", "d"]);
+    expect(w.findAll(".ph-word .ph-part").map((p) => p.text().replace("❤️", "").trim())).toEqual(["s", "ai", "d"]);
+    const over = w.findAll(".ph-word .ph-part").filter((p) => p.find(".ph-over").exists());
+    expect(over).toHaveLength(1);
+    expect(over[0].text()).toContain("ai");
+    expect(w.find(".ph-yours .mark").text()).toBe("e");
+  });
+
+  it("highlights a special spelling without a heart, and plays both", async () => {
+    const w = card(3, "nite", "night");
+    expect(w.find(".ph-word .mark").text()).toBe("igh");
+    expect(w.find(".ph-over").exists()).toBe(false);
+    for (const pill of w.findAll(".ph-contrast button")) await pill.trigger("click");
+    expect(w.emitted("sound")).toEqual([["igh"], ["igh"]]);
+  });
+
+  it("otherwise spells the word only on the ghost rung", () => {
     for (const rung of [1, 2, 3]) expect(card(rung, "ct", "cat").text()).not.toContain("cat");
     expect(card(5, "ct", "cat").findAll(".ph-ghost-tile").map((t) => t.text()).join("")).toBe("cat");
   });

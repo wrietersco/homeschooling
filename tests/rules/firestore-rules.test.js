@@ -8,7 +8,7 @@ import {
   assertFails,
   assertSucceeds,
 } from "@firebase/rules-unit-testing";
-import { setDoc, getDoc, doc, deleteDoc, updateDoc, Timestamp } from "firebase/firestore";
+import { setDoc, getDoc, doc, deleteDoc, updateDoc, Timestamp, collection, getDocs, orderBy, query, where } from "firebase/firestore";
 
 // Run via:  firebase emulators:exec --only firestore "node --test tests/rules/*.test.js"
 // (the exec wrapper sets FIRESTORE_EMULATOR_HOST).
@@ -269,4 +269,17 @@ test("a child's spell list: parents edit, viewers read, other families are denie
   await assertSucceeds(getDoc(doc(db("viewerA"), ...path)));
   await assertFails(setDoc(doc(db("viewerA"), ...path), { words: [] }));
   await assertFails(getDoc(doc(db("ownerB"), ...path)));
+});
+
+test("the parent card's attempt query: own family members only", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "families", FAM_A, "phonicsAttempts", "q1"), attempt());
+  });
+  const ask = (database) => getDocs(query(
+    collection(database, "families", FAM_A, "phonicsAttempts"),
+    where("childId", "==", "c1"), where("at", ">=", Timestamp.fromMillis(0)), orderBy("at", "desc"),
+  ));
+  for (const uid of ["ownerA", "parentA", "viewerA"]) await assertSucceeds(ask(db(uid)));
+  await assertFails(ask(db("ownerB")));
+  await assertFails(ask(testEnv.unauthenticatedContext().firestore()));
 });

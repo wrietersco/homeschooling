@@ -164,7 +164,7 @@ export const ALPHA_BLOCKS = LETTERS.map((l) => ({ letter: l, color: colorFor(l +
 export const WORD_LIST = [
   // CVC — a
   "cat", "bat", "rat", "mat", "hat", "fat", "pat", "sat", "can", "man", "pan", "fan", "van", "ban",
-  "ran", "cap", "map", "nap", "tap", "lap", "gap", "bad", "dad", "had", "mad", "pad", "sad", "bag",
+  "ran", "tan", "cap", "map", "nap", "tap", "lap", "gap", "bad", "dad", "had", "mad", "pad", "sad", "bag",
   "rag", "tag", "wag", "jam", "yam", "wax",
   // CVC — e
   "bed", "red", "fed", "led", "wed", "bet", "get", "jet", "let", "met", "net", "pet", "set", "wet",

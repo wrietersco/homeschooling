@@ -4,6 +4,7 @@ import { assessAttempt } from "./phonicsAttempt";
 import { SOUND_BY_ID } from "./phonicsData";
 import { hintFor, ladderFor, nextRung, playerSteps } from "./phonicsHelp";
 import { createAttemptLog } from "./phonicsLog";
+import { ALL_SENTENCES } from "./phonicsSentences";
 import { PERSONAS } from "./phonicsPersonas.fixture";
 import { MAX_LIST_WORDS, normalizeTargets, targetProblem } from "./phonicsTargets";
 
@@ -36,6 +37,34 @@ describe("hint templates", () => {
     }
   });
 
+  it("speaks only sentences from the fixed set, or the target", () => {
+    const known = new Set(ALL_SENTENCES);
+    const builds = [...Object.values(PERSONAS).flat(), ["said", "sad"], ["cat", "zzv"], ["cat", "cats"], ["cake", "cka"]];
+    for (const [target, built] of builds) {
+      for (const rung of [1, 2, 3, 4, 5]) {
+        for (const p of hintFor(rung, assessAttempt(built, target)).play) {
+          if (p.kind === "say") expect(known.has(p.text), p.text).toBe(true);
+        }
+      }
+    }
+    expect(known.has(hintFor(1).play[0].text)).toBe(true);
+  });
+
+  it("points at a heart word's tricky letters and sounds both spellings", () => {
+    const hint = hintFor(3, assessAttempt("sed", "said"));
+    expect(hint.visual).toBe("spelling");
+    expect(hint.compare.heart).toBe(true);
+    expect(hint.compare.word).toEqual([{ text: "s", mark: false }, { text: "ai", mark: true }, { text: "d", mark: false }]);
+    expect(hint.play.filter((p) => p.kind === "sound").map((p) => p.clip)).toEqual(["e", "e"]);
+    expect(hintFor(3, assessAttempt("sad", "said")).compare.heart).toBe(true);
+  });
+
+  it("highlights the special spelling of a sound-alike", () => {
+    const hint = hintFor(3, assessAttempt("nite", "night"));
+    expect(hint.compare).toMatchObject({ heart: false });
+    expect(hint.compare.word.find((p) => p.mark).text).toBe("igh");
+  });
+
   it("contrasts the child's vowel with the word's", () => {
     const hint = hintFor(3, assessAttempt("bad", "bed"));
     expect(hint.visual).toBe("contrast");
@@ -55,7 +84,9 @@ describe("hint templates", () => {
   });
 
   it("counts the sounds and the ones found", () => {
-    expect(hintFor(2, assessAttempt("ct", "cat")).text).toBe("This word has 3 sounds. You found 2!");
+    const hint = hintFor(2, assessAttempt("ct", "cat"));
+    expect(hint.text).toBe("This word has 3 sounds. You found 2!");
+    expect(hint.play.map((p) => p.text ?? p.kind)).toEqual(["This word has 3 sounds.", "You found 2!", "target"]);
   });
 
   it("turns a script into player steps", () => {

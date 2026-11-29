@@ -29,6 +29,9 @@ const rows = Object.entries(PERSONAS).flatMap(([persona, list]) =>
 
 const heard = (hint) => hint.play.map((p) =>
   p.kind === "say" ? `"${p.text}"` : p.kind === "built" ? "▶ their build" : p.kind === "target" ? "▶ target word" : `/${p.clip}/`).join(" ");
+const shown = (hint) => (hint.compare
+  ? `${hint.text} (${hint.compare.word.map((p) => (p.mark ? `${hint.compare.heart ? "♥" : ""}**${p.text}**` : p.text)).join("")})`
+  : hint.text);
 const boxes = (a) => a.boxes.map((b) => (b.status === "right" ? `[${b.got}]` : "▢")).join("");
 
 function report() {
@@ -40,7 +43,7 @@ function report() {
     for (const r of rows.filter((x) => x.persona === persona)) {
       const [one, two, three] = r.hints;
       const choices = isRealWordSpelling(r.built) ? "no help (real word)" : r.choices.join(", ") || "none";
-      out.push(`| ${r.target} ← \`${r.built}\` | ${r.assessment.kind} | ${heard(one)} | ${boxes(r.assessment)} "${two.text}" | ${three.text} → ${heard(three)} | ${choices} |`);
+      out.push(`| ${r.target} ← \`${r.built}\` | ${r.assessment.kind} | ${heard(one)} | ${boxes(r.assessment)} "${two.text}" | ${shown(three)} → ${heard(three)} | ${choices} |`);
     }
     out.push("");
   }
