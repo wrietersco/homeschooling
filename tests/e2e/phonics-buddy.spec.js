@@ -110,7 +110,7 @@ const talk = (page) => page.getByRole("button", { name: "Talk to your buddy" });
 
 test("no buddy unless a parent switched it on", async ({ page }) => {
   const canvas = await openPlayground(page, { buddy: false });
-  await buildRow(page, canvas, "ct");
+  await buildRow(page, canvas, "dg");
   await expect(talk(page)).toHaveCount(0);
 });
 
@@ -124,18 +124,25 @@ test("the buddy sets the spoken word, reads the board and gives one clue at a ti
 
   expect(await live.tool("set_target_word", { word: "zorp" })).toMatchObject({ started: false });
   await expect(page.locator(".pp-target")).toHaveCount(0);
-  expect(await live.tool("set_target_word", { word: "Cat!" })).toMatchObject({ started: true });
+  // A word with look-alikes waits for the child to tap its picture.
+  expect(await live.tool("set_target_word", { word: "sad" })).toMatchObject({ choosing: true });
+  await expect(page.locator(".pp-target")).toHaveCount(0);
+  await expect(page.locator(".ph-pick")).toHaveCount(3);
+  await page.getByRole("button", { name: "Choose picture 2: said" }).click();
+  await expect(page.locator(".pp-target")).toContainText("💬");
+  await expect.poll(() => live.notes().join(" ")).toContain("tapped their word");
+  expect(await live.tool("set_target_word", { word: "Dog!" })).toMatchObject({ started: true });
   const target = page.locator(".pp-target");
-  await expect(target).toContainText("🐱");
-  await expect(target).not.toContainText("cat");
+  await expect(target).toContainText("🐶");
+  await expect(target).not.toContainText("dog");
 
-  await buildRow(page, canvas, "ct");
+  await buildRow(page, canvas, "dg");
   await expect.poll(() => live.notes().join(" "), { timeout: 20_000 }).toContain('their blocks read "c');
   await expect.poll(() => live.notes().join(" "), { timeout: 20_000 }).toContain("2 of 3 sounds are right");
   await expect(page.locator(".ph-card")).toHaveCount(0); // the buddy offers help, not the game
 
   const board = await live.tool("get_board");
-  expect(board.rows).toEqual([expect.objectContaining({ letters: "ct", result: "missing-vowel", soundsRight: 2 })]);
+  expect(board.rows).toEqual([expect.objectContaining({ letters: "dg", result: "missing-vowel", soundsRight: 2 })]);
 
   expect(await live.tool("give_hint")).toMatchObject({ given: true, answerShown: false });
   await expect(page.locator(".ph-card")).toHaveAttribute("data-rung", "1");

@@ -36,19 +36,19 @@ const settle = () => vi.advanceTimersByTime(SETTLE_MS);
 const toldModel = (...results) => JSON.stringify(results.map((r) => ({ ...r, rows: r.rows?.map((x) => ({ ...x, letters: "" })) })));
 
 describe("set_target_word", () => {
-  it.each([["Cat", "cat"], [" cat! ", "cat"], ["I'm making cat.", "cat"], ["SAID", "said"]])("normalises %s", (raw, word) => {
+  it.each([["Dog", "dog"], [" dog! ", "dog"], ["I'm making dog.", "dog"], ["SAID", "said"]])("normalises %s", (raw, word) => {
     expect(normalizeSpokenWord(raw)).toBe(word);
   });
 
   it("starts a one-word lesson: picture and voice, as Spell a word does", async () => {
-    const result = await call("set_target_word", { word: "Cat." });
+    const result = await call("set_target_word", { word: "Dog." });
     expect(result.started).toBe(true);
     expect(coach.lesson.value).toMatchObject({ childId: "kid", voice: true, rung: 0 });
-    expect(coach.target.value).toEqual({ word: "cat", picture: "🐱" });
-    expect(played.at(-1)).toMatchObject([{ kind: "word", text: "cat" }]);
+    expect(coach.target.value).toEqual({ word: "dog", picture: "🐶" });
+    expect(played.at(-1)).toMatchObject([{ kind: "word", text: "dog" }]);
   });
 
-  it.each(["zorp", "", "ct", "a", "rm -rf", "playing nothing zzz"])("refuses %j and sets no target", async (word) => {
+  it.each(["zorp", "", "dg", "a", "rm -rf", "playing nothing zzz"])("refuses %j and sets no target", async (word) => {
     const result = await call("set_target_word", { word });
     expect(result.started).toBe(false);
     expect(coach.lesson.value).toBeNull();
@@ -60,75 +60,70 @@ describe("set_target_word", () => {
   });
 
   it("keeps the blocks and notices a word already built", async () => {
-    build("cat");
-    const result = await call("set_target_word", { word: "cat" });
+    build("dog");
+    const result = await call("set_target_word", { word: "dog" });
     expect(coach.lesson.value.solved).toBe(true);
     expect(result.solved).toBe(true);
   });
 
   it("naming the same word again changes nothing", async () => {
-    await call("set_target_word", { word: "cat" });
-    build("ct");
+    await call("set_target_word", { word: "dog" });
+    build("dg");
     await call("give_hint");
-    await call("set_target_word", { word: "cat" });
+    await call("set_target_word", { word: "dog" });
     expect(coach.lesson.value.rung).toBe(1);
   });
 
-  it("asks again when the transcript names another word than the model", async () => {
-    buddy.childSpoke("I'm making said.");
-    const first = await call("set_target_word", { word: "shed" });
+  it("asks again when the transcript names an unrelated word", async () => {
+    buddy.childSpoke("I'm making frog.");
+    const first = await call("set_target_word", { word: "dog" });
     expect(first.started).toBe(false);
     expect(first.note).toMatch(/say their word once more/);
-    expect(first.note).not.toMatch(/said|shed/);
+    expect(first.note).not.toMatch(/frog|dog/);
     expect(coach.lesson.value).toBeNull();
-    buddy.childSpoke("Said.");
-    expect((await call("set_target_word", { word: "said" })).started).toBe(true);
-  });
-
-  it("takes the model's word the second time, or when the transcript names none", async () => {
-    buddy.childSpoke("I'm making that."); // a vague word is not held against it
-    expect((await call("set_target_word", { word: "cat" })).started).toBe(true);
-    coach.stopLesson();
-    buddy.childSpoke("I'm making hat.");
-    expect((await call("set_target_word", { word: "cat" })).started).toBe(false);
-    expect((await call("set_target_word", { word: "cat" })).started).toBe(true);
-    coach.stopLesson();
-    buddy.childSpoke("mmm a doggy one");
     expect((await call("set_target_word", { word: "dog" })).started).toBe(true);
   });
 
+  it("ignores a vague transcript, or one that names no word", async () => {
+    buddy.childSpoke("I'm making that.");
+    expect((await call("set_target_word", { word: "dog" })).started).toBe(true);
+    coach.stopLesson();
+    buddy.childSpoke("mmm a froggy one");
+    expect((await call("set_target_word", { word: "frog" })).started).toBe(true);
+  });
+
   it("logs attempts exactly like a typed lesson", async () => {
-    await call("set_target_word", { word: "cat" });
-    build("ct");
+    await call("set_target_word", { word: "dog" });
+    build("dg");
     settle();
-    expect(records).toEqual([{ childId: "kid", target: "cat", built: "ct", classification: "missing-vowel", rung: 0, solved: false }]);
+    expect(records).toEqual([{ childId: "kid", target: "dog", built: "dg", classification: "missing-vowel", rung: 0, solved: false }]);
   });
 });
 
 describe("get_board", () => {
   it("reads free play without judging", async () => {
-    coach.sync([{ key: 1, ids: ids("bad") }, { key: 2, ids: ids("ct") }]);
+    coach.sync([{ key: 1, ids: ids("bad") }, { key: 2, ids: ids("dg") }]);
     expect(await call("get_board")).toEqual({
       chosenWord: false,
       rows: [
         { row: 1, letters: "bad", realWord: true, latest: false },
-        { row: 2, letters: "ct", realWord: false, latest: true },
+        { row: 2, letters: "dg", realWord: false, latest: true },
       ],
     });
   });
 
   it("adds how a lesson build is going, without any letter of the answer", async () => {
-    await call("set_target_word", { word: "cat" });
-    build("ct");
+    await call("set_target_word", { word: "dog" });
+    build("dg");
     const board = await call("get_board");
     expect(board.rows).toEqual([
-      { row: 1, letters: "ct", realWord: false, latest: true, result: "missing-vowel", soundsRight: 2, soundsInWord: 3 },
+      { row: 1, letters: "dg", realWord: false, latest: true, result: "missing-vowel", soundsRight: 2, soundsInWord: 3 },
     ]);
-    expect(toldModel(board)).not.toMatch(/cat/);
+    expect(toldModel(board)).not.toMatch(/dog/);
   });
 
   it("is read-only", async () => {
-    build("ct");
+    build("dg");
     await call("get_board");
     expect(coach.card.value).toBeNull();
     expect(played).toEqual([]);
@@ -137,8 +132,8 @@ describe("get_board", () => {
 
 describe("give_hint", () => {
   beforeEach(async () => {
-    await call("set_target_word", { word: "cat" });
-    build("ct");
+    await call("set_target_word", { word: "dog" });
+    build("dg");
   });
   const speakThenAsk = async () => {
     vi.advanceTimersByTime(HINT_GAP_MS);
@@ -173,9 +168,9 @@ describe("give_hint", () => {
   it("reveals nothing before the last rung", async () => {
     const results = [];
     for (let i = 0; i < 3; i++) results.push(await speakThenAsk());
-    results.push(await call("get_board"), await call("celebrate"), await call("set_target_word", { word: "cat" }));
+    results.push(await call("get_board"), await call("celebrate"), await call("set_target_word", { word: "dog" }));
     for (const r of results) {
-      expect(toldModel(r), JSON.stringify(r)).not.toMatch(/\bcat\b|"c", ?"a", ?"t"/);
+      expect(toldModel(r), JSON.stringify(r)).not.toMatch(/\bcat\b|"d", ?"o", ?"g"/);
       expect(r.answerShown ?? false).toBe(false);
     }
     expect((await speakThenAsk()).answerShown).toBe(true);
@@ -183,7 +178,7 @@ describe("give_hint", () => {
 
   it("has no tool that returns the target's letters", async () => {
     expect(await call("get_target")).toBeUndefined();
-    expect(await call("spell_word", { word: "cat" })).toBeUndefined();
+    expect(await call("spell_word", { word: "dog" })).toBeUndefined();
     expect(await call("toString")).toBeUndefined();
   });
 
@@ -208,21 +203,21 @@ describe("give_hint", () => {
 describe("celebrate", () => {
   it("refuses until the chosen word is spelled", async () => {
     expect((await call("celebrate")).celebrated).toBe(false);
-    await call("set_target_word", { word: "cat" });
-    build("ct");
+    await call("set_target_word", { word: "dog" });
+    build("dg");
     settle();
     expect((await call("celebrate")).celebrated).toBe(false);
     expect(cheers).toEqual([]);
   });
 
   it("cheers a solved word once, whether the app or the buddy gets there first", async () => {
-    await call("set_target_word", { word: "cat" });
-    build("cat");
+    await call("set_target_word", { word: "dog" });
+    build("dog");
     settle();
     expect(buddy.noteFor(events.find((e) => e.type === "solved"))).toMatch(/SOLVED/);
     await call("celebrate");
     await call("celebrate");
-    expect(cheers).toEqual(["cat"]);
+    expect(cheers).toEqual(["dog"]);
   });
 });
 
@@ -233,11 +228,11 @@ describe("notes to the buddy", () => {
   };
 
   it("lets it ask what the child is making once per row", () => {
-    build("ct");
+    build("dg");
     expect(pause()).toMatch(/may ask once "What word are you making\?"/);
-    build("ctt");
+    build("dgg");
     expect(pause()).toBe("");
-    coach.sync([{ key: 1, ids: ids("ctt") }, { key: 2, ids: ids("bad") }]);
+    coach.sync([{ key: 1, ids: ids("dgg") }, { key: 2, ids: ids("bad") }]);
     expect(pause(2)).toMatch(/real word; never call it wrong/);
   });
 
@@ -245,15 +240,15 @@ describe("notes to the buddy", () => {
     buddy.childSpoke(said);
     build("bad");
     expect(pause()).toBe("");
-    await call("set_target_word", { word: "cat" });
-    build("ct");
+    await call("set_target_word", { word: "dog" });
+    build("dg");
     expect(pause()).toContain("sounds are right");
   });
 
   it("takes \"nothing\" as just playing, not as a word to spell", async () => {
     expect((await call("set_target_word", { word: "nothing" })).started).toBe(false);
     expect(coach.lesson.value).toBeNull();
-    build("ct");
+    build("dg");
     expect(pause()).toBe("");
   });
 
@@ -263,8 +258,8 @@ describe("notes to the buddy", () => {
   });
 
   it("in a lesson reports each new build once, with the sounds got and not the word", async () => {
-    await call("set_target_word", { word: "cat" });
-    build("ct");
+    await call("set_target_word", { word: "dog" });
+    build("dg");
     const note = pause();
     expect(note).toContain("2 of 3 sounds are right");
     expect(note).not.toMatch(/\bcat\b/);
@@ -272,8 +267,8 @@ describe("notes to the buddy", () => {
   });
 
   it("takes over the first clue: the game no longer offers it by itself", async () => {
-    await call("set_target_word", { word: "cat" });
-    build("ct");
+    await call("set_target_word", { word: "dog" });
+    build("dg");
     vi.advanceTimersByTime(AUTO_HELP_MS * 2);
     expect(coach.card.value).toBeNull();
     expect(events.some((e) => e.type === "pause")).toBe(true);
@@ -283,8 +278,8 @@ describe("notes to the buddy", () => {
     const alone = usePhonicsCoach({ play: () => {}, record: () => {}, getChildId: () => "kid" });
     const unlisten = alone.listen(() => {});
     unlisten();
-    alone.startLesson("kid", [{ word: "cat", picture: "" }]);
-    alone.sync([{ key: 1, ids: ids("ct") }]);
+    alone.startLesson("kid", [{ word: "dog", picture: "" }]);
+    alone.sync([{ key: 1, ids: ids("dg") }]);
     vi.advanceTimersByTime(AUTO_HELP_MS);
     expect(alone.card.value.hint.rung).toBe(1);
     alone.dispose();
@@ -292,24 +287,105 @@ describe("notes to the buddy", () => {
 });
 
 describe("spelling aloud", () => {
-  it.each(["c, a, t", "It's C-A-T!", "c a t", "c... a... t."])("catches %j", (said) => {
-    expect(spellsAloud(said, "cat")).toBe(true);
+  it.each(["d, o, g", "It's D-O-G!", "d o g", "d... o... g."])("catches %j", (said) => {
+    expect(spellsAloud(said, "dog")).toBe(true);
   });
 
-  it.each(["Great sounds!", "cat", "a cat sat", "I can't wait"])("ignores %j", (said) => {
-    expect(spellsAloud(said, "cat")).toBe(false);
+  it.each(["Great sounds!", "dog", "a dog sat", "I can't wait"])("ignores %j", (said) => {
+    expect(spellsAloud(said, "dog")).toBe(false);
   });
 
   it("silences only before the last rung, and only in a lesson", async () => {
-    expect(buddy.shouldSilence("c a t")).toBe(false);
-    await call("set_target_word", { word: "cat" });
-    build("ct");
-    expect(buddy.shouldSilence("It is c, a, t")).toBe(true);
+    expect(buddy.shouldSilence("d o g")).toBe(false);
+    await call("set_target_word", { word: "dog" });
+    build("dg");
+    expect(buddy.shouldSilence("It is d, o, g")).toBe(true);
     for (let i = 0; i < 4; i++) {
       vi.advanceTimersByTime(HINT_GAP_MS);
       buddy.childSpoke();
       await call("give_hint");
     }
-    expect(buddy.shouldSilence("c, a, t")).toBe(false);
+    expect(buddy.shouldSilence("d, o, g")).toBe(false);
+  });
+});
+
+describe("look-alike words: the child picks the picture", () => {
+  const heard = () => call("set_target_word", { word: "sad" });
+  const shown = () => coach.card.value.choices.map((c) => c.word);
+
+  it("shows and says each word, and sets nothing yet", async () => {
+    const result = await heard();
+    expect(result).toMatchObject({ started: false, choosing: true });
+    expect(coach.lesson.value).toBeNull();
+    expect(coach.card.value.hint.id).toBe("4.choices");
+    expect(shown()).toEqual(["sad", "said", "shed"]);
+    expect(coach.card.value.choices.every((c) => c.picture)).toBe(true);
+    expect(played.at(-1).map((s) => s.text)).toEqual(["Which one did you mean?", "sad", "said", "shed"]);
+    expect(JSON.stringify(result)).not.toMatch(/\b(said|shed|sad)\b/);
+  });
+
+  it("sets the word the child taps, and tells the buddy", async () => {
+    await heard();
+    coach.choose("said");
+    expect(coach.lesson.value).toMatchObject({ voice: true });
+    expect(coach.target.value.word).toBe("said");
+    expect(coach.card.value).toBeNull();
+    expect(buddy.noteFor(events.at(-1))).toContain('tapped their word: "said"');
+  });
+
+  it("survives the canvas changing, and gives no clue until they pick", async () => {
+    await heard();
+    build("sed");
+    expect(shown()).toContain("said");
+    expect((await call("give_hint")).given).toBe(false);
+    vi.advanceTimersByTime(AUTO_HELP_MS);
+    expect(buddy.noteFor({ type: "pause", key: 1 })).toBe("");
+  });
+
+  it("takes a spoken correction only when model and transcript agree", async () => {
+    await heard();
+    buddy.childSpoke("Said.");
+    expect((await call("set_target_word", { word: "said" })).started).toBe(true);
+    expect(coach.target.value.word).toBe("said");
+  });
+
+  it.each([
+    ["nothing new was said", null, "said"],
+    ["the transcript disagrees", "Sad.", "said"],
+    ["it is the same first guess again", "Sad.", "sad"],
+    ["the transcript names nothing", "mm hm", "said"],
+  ])("keeps the pictures up when %s", async (_, speech, model) => {
+    await heard();
+    if (speech) buddy.childSpoke(speech);
+    expect(await call("set_target_word", { word: model })).toMatchObject({ choosing: true });
+    expect(coach.lesson.value).toBeNull();
+    expect(shown()).toEqual(["sad", "said", "shed"]);
+  });
+
+  it("does not count speech from before the pictures", async () => {
+    buddy.childSpoke("Said.");
+    await call("set_target_word", { word: "sad" });
+    expect(await call("set_target_word", { word: "said" })).toMatchObject({ choosing: true });
+  });
+
+  it("puts the transcript's word beside the model's when they differ", async () => {
+    buddy.childSpoke("I'm making said");
+    await call("set_target_word", { word: "shed" });
+    expect(shown().slice(0, 2)).toEqual(["shed", "said"]);
+  });
+
+  it("moves on when the child names a different word altogether", async () => {
+    await heard();
+    buddy.childSpoke("Frog.");
+    expect((await call("set_target_word", { word: "frog" })).started).toBe(true);
+    expect(coach.card.value).toBeNull();
+  });
+
+  it("'something else' drops the pictures and asks again", async () => {
+    await heard();
+    coach.somethingElse();
+    expect(coach.card.value).toBeNull();
+    expect(coach.lesson.value).toBeNull();
+    expect(buddy.noteFor(events.at(-1))).toMatch(/say it again/);
   });
 });

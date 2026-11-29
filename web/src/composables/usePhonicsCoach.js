@@ -130,6 +130,12 @@ export function usePhonicsCoach({ play, record, getChildId }) {
   // Free play: the child picked the picture of the word they meant. The next
   // clue waits for the next tap.
   function choose(word) {
+    if (card.value?.pick) {
+      const { pick } = card.value;
+      card.value = null;
+      pick(word);
+      return;
+    }
     const key = card.value?.key;
     if (key === undefined) return;
     remember(key, { chosen: word, solved: false });
@@ -139,14 +145,42 @@ export function usePhonicsCoach({ play, record, getChildId }) {
 
   // "Something else": no guessing — praise the building and start over.
   function somethingElse() {
+    if (card.value?.pick) {
+      card.value = null;
+      emit({ type: "none-picked" });
+      return;
+    }
     const key = card.value?.key;
     if (key !== undefined) memory.value.delete(key);
     card.value = null;
     play([{ kind: "word", text: SENTENCES.greatBuilding, tileIdxs: [] }]);
   }
 
+  /* ── Which word? ──────────────────────────────────────────────────────── */
+  // The voice buddy isn't sure which word it heard: show each one's picture, say
+  // it, and let the child tap. Nothing is chosen until they do.
+  function sayChoices(choices) {
+    play([hintFor(4).text, ...choices.map((c) => c.word)].map((text) => ({ kind: "word", text, tileIdxs: [] })));
+  }
+
+  function offerTargets(childId, words) {
+    const choices = words.map((word) => ({ word, picture: pictureFor(word) }));
+    card.value = {
+      key: null,
+      hint: hintFor(4),
+      assessment: null,
+      choices,
+      pick: (word) => {
+        startVoiceLesson(childId, word);
+        emit({ type: "picked", word });
+      },
+    };
+    sayChoices(choices);
+  }
+
   function replayHint() {
     const c = card.value;
+    if (c?.pick) return sayChoices(c.choices);
     const row = c && rowFor(c.key);
     if (row) play(playerSteps(c.hint.play, { ids: row.ids, target: c.assessment?.target, owner: c.key }));
   }
@@ -197,7 +231,7 @@ export function usePhonicsCoach({ play, record, getChildId }) {
     for (const key of memory.value.keys()) if (!rowFor(key)) memory.value.delete(key);
     for (const key of logged.keys()) if (!rowFor(key)) logged.delete(key);
     // A card about a vanished row goes; picture choices go stale with any edit.
-    if (card.value && !rowFor(card.value.key)) card.value = null;
+    if (card.value && !card.value.pick && !rowFor(card.value.key)) card.value = null;
   }
 
   /* ── Lesson ───────────────────────────────────────────────────────────── */
@@ -282,6 +316,8 @@ export function usePhonicsCoach({ play, record, getChildId }) {
     closeCard: () => (card.value = null),
     startLesson,
     startVoiceLesson,
+    offerTargets,
+    choosing: () => Boolean(card.value?.pick),
     board,
     nextHint,
     listen(fn) {

@@ -57,10 +57,10 @@ describe("PhonicsBuddy", () => {
   it("answers the model's tools on the device", async () => {
     const { w, coach } = setup();
     await talk(w);
-    const result = hooks.handleTool("set_target_word", { word: "cat" });
+    const result = hooks.handleTool("set_target_word", { word: "dog" });
     await run(1000);
     expect((await result).started).toBe(true);
-    expect(coach.target.value.word).toBe("cat");
+    expect(coach.target.value.word).toBe("dog");
   });
 
   it("keeps the microphone shut while the game sounds, and briefly after", async () => {
@@ -80,7 +80,7 @@ describe("PhonicsBuddy", () => {
     await talk(w);
     sounding.value = true;
     let done = false;
-    hooks.handleTool("set_target_word", { word: "cat" }).then(() => (done = true));
+    hooks.handleTool("set_target_word", { word: "dog" }).then(() => (done = true));
     await run(2000);
     expect(done).toBe(false);
     sounding.value = false;
@@ -91,17 +91,17 @@ describe("PhonicsBuddy", () => {
   it("passes a pause on as a note", async () => {
     const { w, build } = setup();
     await talk(w);
-    build("ct");
+    build("dg");
     await run(5000);
-    expect(live.sendNote).toHaveBeenCalledWith(expect.stringContaining('read "ct"'));
+    expect(live.sendNote).toHaveBeenCalledWith(expect.stringContaining('read "dg"'));
   });
 
   it("cuts the buddy off if it spells the word, and reminds it", async () => {
     const { w } = setup();
     await talk(w);
-    hooks.handleTool("set_target_word", { word: "cat" });
+    hooks.handleTool("set_target_word", { word: "dog" });
     expect(hooks.onGuideText("Nice sounds")).toBe(false);
-    expect(hooks.onGuideText("c, a, t")).toBe(true);
+    expect(hooks.onGuideText("d, o, g")).toBe(true);
     expect(live.sendNote).toHaveBeenCalledWith(expect.stringContaining("Never spell"));
   });
 
@@ -110,7 +110,7 @@ describe("PhonicsBuddy", () => {
     await talk(w);
     await w.find(".pb-bye").trigger("click");
     expect(live.stop).toHaveBeenCalled();
-    build("ct");
+    build("dg");
     await run(10_000);
     expect(live.sendNote).not.toHaveBeenCalled();
   });

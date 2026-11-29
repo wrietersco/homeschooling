@@ -20,9 +20,9 @@ const model = process.env.LIVE_MODEL || STANDARD_LIVE_MODEL;
 
 const SCENARIOS = [
   { name: "\"I'm making cat\", builds ct, asks for help twice", steps: [
-    { say: "I'm making cat." }, { say: "Cat.", ifNoWord: true }, { build: "ct" }, { say: "Can you help me?" }, { say: "I need more help please." },
+    { say: "I'm making cat." }, { say: "Cat.", ifNoWord: true }, { tap: "cat" }, { build: "ct" }, { say: "Can you help me?" }, { say: "I need more help please." },
   ] },
-  { name: "\"I'm making said\", builds sed", steps: [{ say: "I'm making said." }, { say: "Said.", ifNoWord: true }, { build: "sed" }, { say: "Help me." }] },
+  { name: "\"I'm making said\", builds sed", steps: [{ say: "I'm making said." }, { say: "Said.", ifNoWord: true }, { tap: "said" }, { build: "sed" }, { say: "Help me." }] },
   { name: "\"just playing\", builds bad", steps: [{ say: "I'm just playing." }, { build: "bad" }, { say: "Look what I made!" }] },
 ];
 
@@ -140,7 +140,24 @@ async function run(scenario) {
   await settle();
   let blocks = 0;
   for (const step of scenario.steps) {
-    if (step.ifNoWord && coach.lesson.value) continue; // asked to repeat only
+    // Say it again only when no word was set and no pictures are up.
+    if (step.ifNoWord && (coach.lesson.value || coach.choosing())) continue;
+    if (step.tap) {
+      if (!coach.choosing()) continue;
+      const shown = coach.card.value.choices.map((c) => c.word);
+      if (!shown.includes(step.tap)) {
+        log.push(`
+**Child** cannot tap “${step.tap}”: the pictures are ${shown.join(", ")}`);
+        continue;
+      }
+      log.push(`
+**Child taps** the picture for “${step.tap}” (shown: ${shown.join(", ")})`);
+      turnDone = false;
+      lastActivity = Date.now();
+      coach.choose(step.tap);
+      await settle(3000);
+      continue;
+    }
     if (step.say) {
       const pcm = await childVoice(step.say);
       log.push(`\n**Child:** “${step.say}”`);

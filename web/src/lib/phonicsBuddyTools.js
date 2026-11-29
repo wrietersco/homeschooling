@@ -6,6 +6,7 @@
 //   • no answer from any tool before the last rung shows it;
 //   • a cheer only for a solved word;
 //   • if the buddy starts spelling the word aloud, it is cut off.
+import { confusableChoices } from "./phonicsConfusables";
 import { isTargetWord } from "./phonicsTargets";
 
 export const HELLO_NOTE = "(The child has just arrived in Sound Splash. Greet them in one short sentence.)";
@@ -55,6 +56,7 @@ export function createPhonicsBuddy({ coach, childId, quiet = async () => {}, che
   let noted = ""; // the last build reported in a lesson
   let lastSaid = ""; // the child's latest words, as transcribed
   let unsure = ""; // a word held back until the child says it again
+  let choice = null; // pictures on screen: { first, words, spokenSince }
 
   const lesson = () => coach.lesson.value;
   const word = () => coach.target.value?.word ?? "";
@@ -72,19 +74,37 @@ export function createPhonicsBuddy({ coach, childId, quiet = async () => {}, che
         return { started: false, note: "That word isn't in the game's list. Say you'll just listen and play along; don't mention a list." };
       }
       justPlaying = false;
-      // The model hears the audio and the transcript is made separately; when
-      // they disagree, ask once more rather than set the wrong word.
-      const transcript = wordHeard(lastSaid);
-      if (transcript && transcript !== spoken && unsure !== spoken && word() !== spoken) {
-        unsure = spoken;
-        return { started: false, note: "Not sure which word that was. Ask them kindly to say their word once more, without naming a word yourself, then call set_target_word again." };
-      }
-      unsure = "";
       if (word() !== spoken) {
+        // The model hears the audio and the transcript is made separately.
+        const transcript = wordHeard(lastSaid);
+        const pending = coach.choosing() ? choice : null;
+        if (pending?.words.includes(spoken)) {
+          // Said again: clear only if it is a different word from the first
+          // guess and the transcript, of speech since the pictures, agrees.
+          if (!(pending.spokenSince && transcript === spoken && spoken !== pending.first)) return choosingResult;
+        } else {
+          const disagree = transcript && transcript !== spoken;
+          const choices = confusableChoices(spoken).length
+            ? confusableChoices(spoken, { also: disagree ? [transcript] : [] })
+            : [];
+          // A word with look-alikes: the child taps its picture.
+          if (choices.length && (!disagree || choices.includes(transcript))) {
+            choice = { first: spoken, words: choices, spokenSince: false };
+            unsure = "";
+            await quiet();
+            coach.offerTargets(childId(), choices);
+            await quiet();
+            return choosingResult;
+          }
+          if (disagree && unsure !== spoken) {
+            unsure = spoken;
+            return { started: false, note: "Not sure which word that was. Ask them kindly to say their word once more, without naming a word yourself, then call set_target_word again." };
+          }
+        }
+        unsure = "";
+        choice = null;
         coach.startVoiceLesson(childId(), spoken);
-        cheered = "";
-        noted = "";
-        hintUsed = false;
+        newWord();
       }
       await quiet();
       if (lesson()?.solved) return solvedResult();
@@ -96,6 +116,7 @@ export function createPhonicsBuddy({ coach, childId, quiet = async () => {}, che
     },
 
     async give_hint() {
+      if (coach.choosing()) return { given: false, note: "First they pick their word: ask them to tap its picture." };
       if (hintUsed) return { given: false, note: "One clue at a time. Let the child try, or wait until they ask again." };
       await quiet();
       const card = coach.nextHint();
@@ -120,6 +141,16 @@ export function createPhonicsBuddy({ coach, childId, quiet = async () => {}, che
       return solvedResult();
     },
   };
+  function newWord() {
+    cheered = "";
+    noted = "";
+    hintUsed = false;
+  }
+  const choosingResult = {
+    started: false,
+    choosing: true,
+    note: "Pictures are on screen and the game read each one aloud. Ask them to tap their picture, or say their word again. Don't name the words yourself.",
+  };
   function solvedResult() {
     return { celebrated: true, solved: true, note: "The game is cheering. Say one happy sentence." };
   }
@@ -131,19 +162,30 @@ export function createPhonicsBuddy({ coach, childId, quiet = async () => {}, che
     // The child spoke: they may be asking for the next clue.
     childSpoke(said = "") {
       lastSaid = said;
+      if (choice) choice.spokenSince = true;
       if (saysJustPlaying(said)) justPlaying = true;
       if (Date.now() - hintAt >= HINT_GAP_MS) hintUsed = false;
     },
 
     // A coach event → the note to send the buddy, or "" for none.
     noteFor(event) {
+      if (event.type === "picked") {
+        choice = null;
+        justPlaying = false;
+        newWord();
+        return `(They tapped their word: "${event.word}". That is the word now, whatever you heard before. The game showed its picture and said it. Encourage them to build it; don't spell it.)`;
+      }
+      if (event.type === "none-picked") {
+        choice = null;
+        return "(None of the pictures was their word. Ask them kindly to say it again.)";
+      }
       if (event.type === "solved") {
         if (!lesson()) return "";
         cheered = word();
         cheer(word());
         return "(SOLVED: they spelled their word. The game is cheering. Say one happy sentence.)";
       }
-      if (event.type !== "pause") return "";
+      if (event.type !== "pause" || coach.choosing()) return "";
       const row = coach.board().find((r) => r.row === event.key);
       if (!row || row.letters.replace(/ /g, "").length < 2) return "";
       const reads = `their blocks read "${row.letters}"`;

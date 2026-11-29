@@ -15,6 +15,7 @@ export const STARTER_SETS = [
 const PICTURES = {
   bib: "🍼", cot: "🛌", cut: "✂️", dig: "⛏️", dot: "⚫", dug: "🕳️", fin: "🦈", sad: "😞",
   seed: "🌰", step: "🪜", son: "👦", sum: "➕", bake: "🧁",
+  bad: "👎", bin: "🗑️", caught: "🤲", shed: "🛖", that: "👉",
   ant: "🐜", arm: "💪", baby: "👶", bag: "👜", ball: "⚽", bat: "🦇", bath: "🛁", bear: "🐻",
   bed: "🛏️", bee: "🐝", bell: "🔔", bike: "🚲", bird: "🐦", boat: "⛵", bone: "🦴", book: "📖", boot: "👢",
   box: "📦", boy: "👦", bread: "🍞", brush: "🖌️", bug: "🐛", bus: "🚌", cake: "🍰", can: "🥫", cap: "🧢",
