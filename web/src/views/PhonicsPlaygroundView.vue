@@ -40,6 +40,7 @@ import { useRouter } from "vue-router";
 import { useSpeech } from "@/composables/useSpeech";
 import { getTtsVoiceCatalog } from "@/services/tts";
 import { rowSpeech, unitsForIds } from "@/lib/phonicsRules";
+import { playClipSequence } from "@/lib/phonicsClipSeq";
 import {
   GEMINI_TEACHER_VOICE,
   geminiVoicePref,
@@ -98,8 +99,11 @@ function playOne(id) {
   a.play().catch(() => {});
 }
 
+let cancelSeq = null;
 function stopSeq() {
   seqToken += 1;
+  if (cancelSeq) cancelSeq();
+  cancelSeq = null;
   activePulse.value = null;
 }
 
@@ -110,27 +114,12 @@ function stopSeq() {
 function playSeq(units, { gap = 220, onEach = null, onDone = null } = {}) {
   stopSeq();
   const my = seqToken;
-  let i = 0;
-  const step = () => {
-    if (my !== seqToken) return;
-    if (i >= units.length) {
-      if (onDone) onDone();
-      return;
-    }
-    const unit = units[i++];
-    if (onEach) onEach(unit);
-    const a = new Audio(clipUrl(unit.clip));
-    let advanced = false;
-    const next = () => {
-      if (advanced || my !== seqToken) return;
-      advanced = true;
-      setTimeout(step, gap);
-    };
-    a.onended = next;
-    a.onerror = next;
-    a.play().catch(next);
-  };
-  step();
+  cancelSeq = playClipSequence(units, {
+    createAudio: (unit) => new Audio(clipUrl(unit.clip)),
+    gap,
+    onEach: (u) => my === seqToken && onEach && onEach(u),
+    onDone: () => my === seqToken && onDone && onDone(),
+  });
 }
 
 /* ── Word voice (cog menu) ──────────────────────────────────────────────── */
@@ -906,7 +895,8 @@ onBeforeUnmount(() => {
         <button
           class="pp-blend"
           type="button"
-          title="Say the whole phrase"
+          title="Read the joined letters as a word"
+          aria-label="Read the joined letters as a word"
           @pointerdown.stop
           @click="playJoined(g.key, g.soundIds, { forceWord: true })"
         >
