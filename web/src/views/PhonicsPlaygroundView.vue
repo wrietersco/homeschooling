@@ -126,8 +126,10 @@ function playClip(id, { rate, trim }, done) {
   const a = new Audio(clipUrl(id));
   const audible = trim ? CLIP_SOUND_WINDOWS[SOUND_BY_ID[id].clip] : null;
   let cutTimer = 0;
+  let watchdog = 0;
   const silence = () => {
     clearTimeout(cutTimer);
+    clearTimeout(watchdog);
     a.onplaying = a.onended = a.onerror = null;
     a.pause();
   };
@@ -144,6 +146,9 @@ function playClip(id, { rate, trim }, done) {
     a.onplaying = () => (cutTimer = setTimeout(finish, ((end - start) / rate) * 1000));
   }
   a.play().catch(finish);
+  // A clip whose ended/error never fires must not freeze the chain — the word
+  // is spoken from the last clip's callback.
+  watchdog = setTimeout(finish, 2500);
   return silence;
 }
 
