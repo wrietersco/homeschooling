@@ -78,12 +78,14 @@ function candidateStems(w) {
   return out;
 }
 
-export function isLexiconWord(w) {
+// `known` (optional) is another set of base words — the curated phonics lists —
+// so "canes" is accepted from the curated "cane" even if the lexicon lacks it.
+export function isLexiconWord(w, known = null) {
   if (!stems || !w || w.length < 3 || blocked.has(w)) return false;
-  return stems.has(w) || derivesFromStem(w);
+  return stems.has(w) || derivesFromStem(w, known ? { has: (s) => stems.has(s) || known.has(s) } : stems);
 }
 
-// A regular inflection of a stem in the lexicon (also used to build the list).
+// A regular inflection of a stem in `set` (also used to build the list).
 export function derivesFromStem(w, set = stems) {
   if (!set) return false;
   for (const s of candidateStems(w)) {

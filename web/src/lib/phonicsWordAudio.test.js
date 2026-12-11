@@ -68,7 +68,7 @@ describe("createWordSpeaker", () => {
     const voice = { voiceURI: "device-1" };
     const { say, deviceSpeak, speak, playAudio } = setup({ pref: "device-1", voices: [voice] });
     say("said");
-    expect(deviceSpeak).toHaveBeenCalledWith("said", voice, null);
+    expect(deviceSpeak).toHaveBeenCalledWith("said", voice, null, 0.75);
     expect(speak).not.toHaveBeenCalled();
     expect(playAudio).not.toHaveBeenCalled();
   });
@@ -172,5 +172,53 @@ describe("createWordSpeaker: a word with no clip is always audible", () => {
     say("cat", { id: "w" });
     expect(playAudio).toHaveBeenCalled();
     expect(speak).not.toHaveBeenCalled();
+  });
+});
+
+describe("createWordSpeaker: normal, then slow", () => {
+  const make = (extra = {}) => {
+    const calls = { speak: vi.fn(), stop: vi.fn(), browserSpeak: vi.fn(), playAudio: vi.fn(), deviceSpeak: vi.fn() };
+    const say = createWordSpeaker({
+      ...calls, urlFor: (p) => `url:${p}`, getPref: () => "auto", getSystemVoices: () => [],
+      getManifests: () => [{ voice: "Leda", clips: { cat: "public/phonics-words/Leda/cat.wav" } }], ...extra,
+    });
+    return { say, ...calls };
+  };
+  const opts = (fn) => fn.mock.calls[0][2];
+
+  it("the first say is at a normal pace, the second slowed (same text, same TTS)", () => {
+    const a = make();
+    a.say("pine", { slow: false });
+    expect(opts(a.speak)).toMatchObject({ rate: 1, audioRate: 1, contentKind: "phonicsWord" });
+    const b = make();
+    b.say("pine", { slow: true });
+    expect(b.speak).toHaveBeenCalledWith("pine", "en", expect.objectContaining({ rate: 0.6, audioRate: 0.6, contentKind: "phonicsWord" }));
+  });
+
+  it("a recorded clip is replayed slowed for the second say", () => {
+    const { say, playAudio } = make();
+    say("cat", { slow: true });
+    expect(playAudio.mock.calls[0][1]).toMatchObject({ rate: 0.6 });
+  });
+
+  it("the device-voice fallback says it at rate 1, then 0.6", () => {
+    vi.useFakeTimers();
+    const n = make({ isSpeaking: () => false });
+    n.say("pine", { id: "w", slow: false });
+    vi.advanceTimersByTime(2600);
+    expect(n.browserSpeak.mock.calls[0][2]).toMatchObject({ rate: 1 });
+    const s = make({ isSpeaking: () => false });
+    s.say("pine", { id: "w", slow: true });
+    vi.advanceTimersByTime(2600);
+    expect(s.browserSpeak.mock.calls[0][2]).toMatchObject({ rate: 0.6 });
+    vi.useRealTimers();
+  });
+
+  it("a picked device voice speaks at rate 1, then 0.6", () => {
+    const voice = { voiceURI: "d" };
+    const { say, deviceSpeak } = make({ getPref: () => "d", getSystemVoices: () => [voice] });
+    say("pine", { slow: false });
+    say("pine", { slow: true });
+    expect(deviceSpeak.mock.calls.map((c) => c[3])).toEqual([1, 0.6]);
   });
 });

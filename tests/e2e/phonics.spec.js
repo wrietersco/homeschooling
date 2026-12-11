@@ -192,7 +192,7 @@ test("spacebar inserts one space block; blocks attach to it; the big speaker rea
     .toEqual(["cat", "sat"]);
 });
 
-test("row speaker is on every row; a non-word is never sent to a voice", async ({ page }) => {
+test("row speaker is on every row; a non-word is read exactly as built, not celebrated", async ({ page }) => {
   const canvas = await openPlayground(page);
   const synthRequests = [];
   await page.route("**/us-central1/synthesizeSpeech", (route) => {
@@ -209,10 +209,13 @@ test("row speaker is on every row; a non-word is never sent to a voice", async (
   await dragTo(page, blockByLetter(page, "q"), box.x + 220 + 58, cy);
   await expect(page.locator(".pp-row .pp-tile")).toHaveCount(2);
   await page.locator(".pp-blend").click({ force: true });
-  // x + q is no word: only the recorded sounds light up the tiles.
+  // x + q is no word: the recorded sounds light up the tiles, then the voice
+  // reads exactly the spelling built (never a corrected word).
   await expect(page.locator(".pp-tile.speaking")).not.toHaveCount(0);
-  await page.waitForTimeout(4000);
-  expect(synthRequests).toEqual([]);
+  await expect.poll(() => synthRequests.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const shown = (await page.locator(".pp-row .pp-tile-text").allInnerTexts()).join("").toLowerCase();
+  expect(shown.length).toBeGreaterThan(1);
+  expect(synthRequests.every((d) => d?.text === shown && d?.contentKind === "phonicsWord")).toBe(true);
   await expect(page.locator(".pp-banner")).toHaveCount(0);
 });
 

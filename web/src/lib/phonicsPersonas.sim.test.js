@@ -25,9 +25,10 @@ function playRow(ids) {
   const steps = playbackSteps(ids);
   return {
     heard: steps.map((s) =>
-      s.kind === "word" ? `say "${s.text}"` : `${s.pace}: ${s.units.map((u) => u.clip).join("-")}`),
-    // Everything handed to a speech voice (clip or TTS), in order.
-    spoken: steps.filter((s) => s.kind === "word").map((s) => s.text),
+      s.kind === "word" ? `say "${s.text}"${s.slow ? " slowly" : ""}` : `${s.pace}: ${s.units.map((u) => u.clip).join("-")}`),
+    // Everything handed to a voice (clip or TTS), in order — each word once
+    // (its slow repeat is the same text).
+    spoken: steps.filter((s) => s.kind === "word" && !s.slow).map((s) => s.text),
     heart: analyseRow(ids).some((s) => s.heart),
   };
 }
@@ -105,19 +106,15 @@ describe("phonics persona simulation", () => {
     for (const r of all.filter((x) => x.correct)) expect(r.spoken, r.built).toEqual([r.built]);
   });
 
-  it("never sends a non-word to a speech voice, mid-build included", () => {
-    expect(summary.nonWordsSpoken).toEqual([]);
-  });
-
-  it("plays only the sounds, slow then blended, for a non-word", () => {
-    expect(find("ct").heard).toEqual(["slow: c-t", "blend: c-t"]);
-    expect(find("stp").heard).toEqual(["slow: s-t-p", "blend: s-t-p"]);
-    expect(find("qeen").heard).toEqual(["slow: c-ee-n", "blend: c-ee-n"]);
+  it("reads a non-word exactly as built — the sounds, then the spelling, normal and slow", () => {
+    expect(find("ct").heard).toEqual(["slow: c-t", 'say "ct"', 'say "ct" slowly']);
+    expect(find("stp").heard).toEqual(["slow: s-t-p", 'say "stp"', 'say "stp" slowly']);
+    expect(find("qeen").heard).toEqual(["slow: c-ee-n", 'say "qeen"', 'say "qeen" slowly']);
   });
 
   it("says heart words whole, with a heart", () => {
     for (const w of ["said", "was", "friend", "because", "some"]) {
-      expect(find(w, w)).toMatchObject({ heard: [`say "${w}"`], heart: true });
+      expect(find(w, w)).toMatchObject({ heard: [`say "${w}"`, `say "${w}" slowly`], heart: true });
     }
   });
 

@@ -25,7 +25,7 @@ describe("with the lexicon", () => {
 
   it.each([
     "fate", "pine", "pins", "cats", "hats", "cake", "bike", "kite", "home", "tape", "ran", "rain",
-    "running", "stopped", "making", "babies", "boxes", "happier", "puppy", "jumped", "played", "sleeping",
+    "running", "stopped", "canes", "cane", "making", "babies", "boxes", "happier", "puppy", "jumped", "played", "sleeping",
   ])("%s is a word", (w) => {
     expect(isLexiconWord(w)).toBe(true);
     expect(wordForIds(row(w))).toBe(w);
@@ -47,22 +47,17 @@ describe("playback", () => {
     await loadLexicon();
   });
 
-  it.each(["fate", "pine", "pins"])("%s is sounded out, then said as a word", (w) => {
+  it.each(["fate", "pine", "pins", "canes"])("%s is sounded out, then said as a word, then slowly", (w) => {
     const steps = playbackSteps(row(w));
-    expect(steps.map((s) => s.kind)).toEqual(["sounds", "word"]);
-    expect(spoken(steps)).toEqual([w]);
+    expect(steps.map((s) => s.kind)).toEqual(["sounds", "word", "word"]);
+    expect(spoken(steps)).toEqual([w, w]);
   });
 
-  it("non-words stay sounds-only: slow, then blended", () => {
-    for (const w of ["tac", "pinz"]) {
-      const steps = playbackSteps(row(w));
-      expect(spoken(steps)).toEqual([]);
-      expect(steps.map((s) => s.pace)).toEqual(["slow", "blend"]);
-    }
+  it("non-words are read exactly as built too", () => {
+    for (const w of ["tac", "pinz"]) expect(spoken(playbackSteps(row(w)))).toEqual([w, w]);
   });
 
   it("every part of a phrase gets its own word", () => {
-    expect(spoken(playbackSteps(row("fate pins tac cat"), { soundOut: false }))).toEqual(["fate", "pins", "cat"]);
-    expect(spoken(playbackSteps(row("fate pins")))).toEqual(["fate", "pins"]);
+    expect(spoken(playbackSteps(row("fate pins tac cat"), { soundOut: false }))).toEqual(["fate", "pins", "tac", "cat"]);
   });
 });

@@ -12,7 +12,7 @@
 // do at rung 5, and at rung 3 when the slip IS the spelling (a tricky or
 // special spelling has to be seen).
 import { HEART_WORDS } from "./phonicsData";
-import { playbackSteps } from "./phonicsPlayback";
+import { honestSteps } from "./phonicsPlayback";
 import { SENTENCES, found, gotSounds, wordHas } from "./phonicsSentences";
 
 export function ladderFor({ lesson = false, chosen = false } = {}) {
@@ -175,7 +175,7 @@ export function hintFor(rung, assessment = null) {
 // A hint's sound script → steps for the step player (phonicsPlayback.js).
 export function playerSteps(play, { ids = [], target = "", owner } = {}) {
   return play.flatMap((p) => {
-    if (p.kind === "built") return playbackSteps(ids).map((s) => ({ ...s, owner }));
+    if (p.kind === "built") return honestSteps(ids).map((s) => ({ ...s, owner }));
     if (p.kind === "sound") return [{ kind: "sounds", pace: "slow", units: [{ clip: p.clip, tileIdxs: [] }] }];
     const text = p.kind === "target" ? target : p.text;
     return text ? [{ kind: "word", text, tileIdxs: [] }] : [];

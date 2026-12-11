@@ -163,7 +163,7 @@ function playClip(id, { rate, trim }, done) {
 // together, showing which blocks joined.
 const player = createStepPlayer({
   playClip,
-  sayWord: (text, onEnd) => sayWord(text, { id: "pp-word", onEnd }),
+  sayWord: (text, onEnd, opts) => sayWord(text, { id: "pp-word", onEnd, ...opts }),
   onHighlight: (pulse) => (activePulse.value = pulse),
 });
 
@@ -249,7 +249,7 @@ function setWordVoice(uri) {
 }
 
 // A picked device voice speaks directly through speechSynthesis.
-function deviceSpeak(text, voice, onEnd) {
+function deviceSpeak(text, voice, onEnd, rate = 0.75) {
   if (!("speechSynthesis" in window)) {
     onEnd?.();
     return;
@@ -258,7 +258,7 @@ function deviceSpeak(text, voice, onEnd) {
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice;
   u.lang = voice.lang;
-  u.rate = 0.75;
+  u.rate = rate;
   onUtteranceDone(u, () => onEnd?.());
   window.speechSynthesis.speak(u);
 }

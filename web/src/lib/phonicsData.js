@@ -378,5 +378,5 @@ export function spellingForIds(ids) {
 // has loaded) a row of sound ids spells, or "".
 export function wordForIds(ids) {
   const w = spellingForIds(ids);
-  return WORDS.has(w) || HEART_WORDS.has(w) || isLexiconWord(w) ? w : "";
+  return WORDS.has(w) || HEART_WORDS.has(w) || isLexiconWord(w, WORDS) ? w : "";
 }
