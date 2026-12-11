@@ -31,13 +31,13 @@ describe("with the lexicon", () => {
     expect(wordForIds(row(w))).toBe(w);
   });
 
-  it.each(["tac", "pinz", "mated s", "cates", "pinning s", "sed", "wuz", "fone", "qeen", "teachr", "freend", "ct", "xq", "hatss", "runing"])(
+  it.each(["tac", "pinz", "mated s", "cates", "pinning s", "sed", "wuz", "fone", "qeen", "teachr", "freend", "ct", "xq", "hatss", "jumpd"])(
     "%s is not a word",
     (w) => expect(isLexiconWord(w)).toBe(false),
   );
 
   it("keeps out words a children's game should not read", () => {
-    for (const w of ["sex", "porn", "damn", "shit", "naked", "kill"]) expect(isLexiconWord(w), w).toBe(false);
+    for (const w of ["sex", "porn", "damn", "shit", "naked", "kill", "beer", "drugs", "killing"]) expect(isLexiconWord(w), w).toBe(false);
   });
 });
 

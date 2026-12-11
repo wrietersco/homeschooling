@@ -23,6 +23,21 @@ export function setLexiconForTest(words) {
   loading = null;
 }
 
+// Not for a children's game: sexual, slurs, swearing, drugs/alcohol, weapons and
+// violence. Matched on the word and its regular inflections.
+const BLOCK_STEMS = `sex sexy sexual porn porno nude nudity anal anus penis vagina breast breasts rape rapist gay homo lesbian fetish erotic erotica orgy orgasm
+horny slut whore bitch bastard damn crap piss shit fuck dick cock cunt twat tit boob butt fart poop turd nigger faggot fag dyke kike spic wop gook coon dago
+beer wine drunk vodka whisky whiskey liquor booze cigar cigarette tobacco drug cocaine heroin marijuana weed dope opium
+gun rifle pistol bomb terror terrorist murder suicide kill killer gambling casino
+cum semen sperm abortion nazi hitler bdsm bondage kinky pimp hooker stripper naked lust condom lingerie thong tampon herpes aids syphilis
+screw jerk arse bugger bollocks wank blowjob handjob devil demon hell gonna wanna gotta`.split(/\s+/);
+const SUFFIX = ["", "s", "es", "ed", "d", "ing", "er", "ers", "ly", "y"];
+const blocked = new Set(BLOCK_STEMS.flatMap((s) => SUFFIX.map((x) => s + x)));
+for (const s of BLOCK_STEMS) if (s.endsWith("e")) blocked.add(s.slice(0, -1) + "ing");
+
+
+export const isBlockedWord = (w) => blocked.has(w);
+
 const VOWEL = /[aeiou]/;
 const isVowel = (c) => VOWEL.test(c);
 // consonant-vowel-consonant ending (not w/x/y): the final consonant doubles
@@ -64,10 +79,15 @@ function candidateStems(w) {
 }
 
 export function isLexiconWord(w) {
-  if (!stems || !w || w.length < 3) return false;
-  if (stems.has(w)) return true;
+  if (!stems || !w || w.length < 3 || blocked.has(w)) return false;
+  return stems.has(w) || derivesFromStem(w);
+}
+
+// A regular inflection of a stem in the lexicon (also used to build the list).
+export function derivesFromStem(w, set = stems) {
+  if (!set) return false;
   for (const s of candidateStems(w)) {
-    if (stems.has(s) && inflects(s, w)) return true;
+    if (set.has(s) && inflects(s, w)) return true;
   }
   return false;
 }
