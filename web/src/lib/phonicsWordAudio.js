@@ -36,25 +36,58 @@ export async function loadClipManifest(urlFor, manifestPath, fetchImpl = globalT
   }
 }
 
-// speak / playAudio come from useSpeech(); deviceSpeak(text, voice, onEnd)
-// drives a picked speechSynthesis voice. The getters are read per utterance, so
-// a settings change or a late-arriving manifest applies immediately.
+// speak / playAudio / stop / browserSpeak come from useSpeech(); deviceSpeak(text,
+// voice, onEnd) drives a picked speechSynthesis voice. The getters are read per
+// utterance, so a settings change or a late-arriving manifest applies
+// immediately.
+//
+// A word with no recorded clip goes to live TTS, which can take 10–30 s for a
+// cold server — a child would hear nothing. If the teacher voice has not begun
+// within `liveGraceMs` (isSpeaking(id)), the device voice says the word now; the
+// late synthesis is superseded (stop()) but stays cached for the next time.
+export const LIVE_GRACE_MS = 2500;
+
 export function createWordSpeaker({
   speak, playAudio, deviceSpeak, urlFor, getPref, getSystemVoices, getManifests = () => [],
+  stop = null, browserSpeak = null, isSpeaking = () => false, liveGraceMs = LIVE_GRACE_MS,
 }) {
-  return function sayWord(text, { id = null, onEnd = null } = {}) {
+  let graceTimer = 0;
+  const cancel = () => clearTimeout(graceTimer);
+
+  function sayWord(text, { id = null, onEnd = null } = {}) {
+    cancel();
     const pick = resolveWordVoice(getPref(), getSystemVoices());
     if (pick.kind === "device") {
       deviceSpeak(text, pick.voice, onEnd);
       return;
     }
     const voiceName = pick.kind === "gemini" ? pick.voiceName : GEMINI_TEACHER_VOICE;
-    const live = () =>
-      speak(text, "en", { id, onEnd, voiceName, rate: 0.75, provider: "gemini", contentKind: PHONICS_WORD_KIND });
+    const live = () => {
+      if (!stop || !browserSpeak) {
+        speak(text, "en", { id, onEnd, voiceName, rate: 0.75, provider: "gemini", contentKind: PHONICS_WORD_KIND });
+        return;
+      }
+      let done = false;
+      const end = () => {
+        if (done) return;
+        done = true;
+        cancel();
+        onEnd?.();
+      };
+      speak(text, "en", { id, onEnd: end, voiceName, rate: 0.75, provider: "gemini", contentKind: PHONICS_WORD_KIND });
+      graceTimer = setTimeout(() => {
+        if (done || isSpeaking(id)) return;
+        stop(); // supersede the slow synthesis (it still lands in the cache)
+        browserSpeak(text, "en", { id, rate: 0.75, onEnd: end });
+      }, liveGraceMs);
+    };
     // hasOwn: "constructor" and friends are not clips.
     const manifest = getManifests().find((m) => m?.voice === voiceName && Object.hasOwn(m.clips, text));
     const path = manifest?.clips[text];
     if (path) playAudio(urlFor(path), { id, onEnd, onError: live });
     else live();
-  };
+  }
+
+  sayWord.cancel = cancel;
+  return sayWord;
 }

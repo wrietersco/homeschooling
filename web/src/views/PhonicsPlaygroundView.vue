@@ -89,7 +89,12 @@ const PhonicsBuddy = defineAsyncComponent(() => import("@/components/phonics/Pho
 const router = useRouter();
 // lastError carries the most recent TTS failure (e.g. the daily AI-voice budget
 // being reached) so the settings panel can explain a silent voice fallback.
-const { speak, playAudio, stop: stopSpeech, lastError } = useSpeech();
+const { speak, playAudio, stop: stopSpeechNow, browserSpeak, speakingId, lastError } = useSpeech();
+// Stopping speech also drops a pending "device voice instead" timer (see sayWord).
+function stopSpeech() {
+  sayWord.cancel();
+  stopSpeechNow();
+}
 
 /* ── Voice-fallback toast ───────────────────────────────────────────────── */
 // When the AI voice can't play (daily budget reached, offline, …) the shared
@@ -277,6 +282,9 @@ const sayWord = createWordSpeaker({
   getPref: () => wordVoicePref.value,
   getSystemVoices: () => systemVoices.value,
   getManifests: () => clipManifests,
+  stop: stopSpeechNow,
+  browserSpeak,
+  isSpeaking: (id) => speakingId.value === id,
 });
 
 /* ── Landscape gate (portrait phones) ───────────────────────────────────── */

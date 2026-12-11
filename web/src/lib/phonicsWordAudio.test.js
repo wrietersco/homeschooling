@@ -102,3 +102,75 @@ describe("publicStorageUrl", () => {
       .toBe("http://localhost:9199/v0/b/bkt/o/x?alt=media");
   });
 });
+
+describe("createWordSpeaker: a word with no clip is always audible", () => {
+  const make = (extra = {}) => {
+    const calls = { speak: vi.fn(), stop: vi.fn(), browserSpeak: vi.fn(), playAudio: vi.fn() };
+    const say = createWordSpeaker({
+      speak: calls.speak,
+      playAudio: calls.playAudio,
+      deviceSpeak: vi.fn(),
+      urlFor: (p) => `url:${p}`,
+      getPref: () => "auto",
+      getSystemVoices: () => [],
+      getManifests: () => [{ voice: "Leda", clips: { cat: "public/phonics-words/Leda/cat.wav" } }],
+      stop: calls.stop,
+      browserSpeak: calls.browserSpeak,
+      ...extra,
+    });
+    return { say, ...calls };
+  };
+
+  it("asks live TTS for a word that has no manifest entry (pine)", () => {
+    const { say, speak, playAudio } = make();
+    say("pine", { id: "w" });
+    expect(playAudio).not.toHaveBeenCalled();
+    expect(speak).toHaveBeenCalledWith("pine", "en", expect.objectContaining({ provider: "gemini", contentKind: "phonicsWord", voiceName: "Leda" }));
+  });
+
+  it("falls to the device voice when the teacher voice is still not playing", () => {
+    vi.useFakeTimers();
+    const onEnd = vi.fn();
+    const { say, stop, browserSpeak } = make({ isSpeaking: () => false });
+    say("pine", { id: "w", onEnd });
+    vi.advanceTimersByTime(2499);
+    expect(browserSpeak).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(browserSpeak).toHaveBeenCalledWith("pine", "en", expect.objectContaining({ id: "w" }));
+    vi.useRealTimers();
+  });
+
+  it("leaves a teacher voice that has started alone", () => {
+    vi.useFakeTimers();
+    const { say, stop, browserSpeak } = make({ isSpeaking: () => true });
+    say("pine", { id: "w" });
+    vi.advanceTimersByTime(10000);
+    expect(stop).not.toHaveBeenCalled();
+    expect(browserSpeak).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("cancel() and a finished word both drop the pending fallback", () => {
+    vi.useFakeTimers();
+    const a = make();
+    a.say("pine", { id: "w" });
+    a.say.cancel();
+    vi.advanceTimersByTime(10000);
+    expect(a.browserSpeak).not.toHaveBeenCalled();
+
+    const b = make();
+    b.say("pine", { id: "w" });
+    b.speak.mock.calls[0][2].onEnd(); // synthesis played and ended
+    vi.advanceTimersByTime(10000);
+    expect(b.browserSpeak).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("a recorded word never touches TTS", () => {
+    const { say, speak, playAudio } = make();
+    say("cat", { id: "w" });
+    expect(playAudio).toHaveBeenCalled();
+    expect(speak).not.toHaveBeenCalled();
+  });
+});
