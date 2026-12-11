@@ -9,6 +9,8 @@
 // Drag & drop joins these sounds into words on the canvas; the whole-word voice
 // ("cat!") comes from the shared useSpeech() TTS composable.
 
+import { isLexiconWord } from "./phonicsLexicon.js";
+
 export const CLIP_BASE = "/audio/phonics/";
 
 // Where each recording is audible, [start, end] in seconds (5% of peak). The
@@ -372,8 +374,9 @@ export function spellingForIds(ids) {
   return ids.map((id) => SOUND_BY_ID[id]?.letters ?? "?").join("").toLowerCase();
 }
 
-// The real word (decodable or heart) a row of sound ids spells, or "".
+// The real word (curated, heart, or any common English word once the lexicon
+// has loaded) a row of sound ids spells, or "".
 export function wordForIds(ids) {
   const w = spellingForIds(ids);
-  return WORDS.has(w) || HEART_WORDS.has(w) ? w : "";
+  return WORDS.has(w) || HEART_WORDS.has(w) || isLexiconWord(w) ? w : "";
 }

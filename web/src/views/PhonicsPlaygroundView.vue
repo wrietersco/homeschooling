@@ -53,6 +53,7 @@ import { onUtteranceDone, useSpeech } from "@/composables/useSpeech";
 import { getTtsVoiceCatalog } from "@/services/tts";
 import { analyseRow } from "@/lib/phonicsRules";
 import { createStepPlayer, playbackSteps } from "@/lib/phonicsPlayback";
+import { loadLexicon } from "@/lib/phonicsLexicon";
 import { createSettleCelebrator } from "@/lib/phonicsCelebration";
 import {
   HINT_MANIFEST_PATH,
@@ -822,6 +823,7 @@ function speakAll() {
 /* ── Lifecycle ──────────────────────────────────────────────────────────── */
 onMounted(() => {
   preloadClips();
+  loadLexicon();
   Promise.all([WORD_MANIFEST_PATH, HINT_MANIFEST_PATH].map((path) => loadClipManifest(storageUrl, path))).then(
     (loaded) => (clipManifests = loaded),
   );
