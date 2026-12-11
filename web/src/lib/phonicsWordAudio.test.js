@@ -222,3 +222,50 @@ describe("createWordSpeaker: normal, then slow", () => {
     expect(deviceSpeak.mock.calls.map((c) => c[3])).toEqual([1, 0.6]);
   });
 });
+
+describe("createWordSpeaker: patience for a slow synthesis, and prefetch", () => {
+  const make = (extra = {}) => {
+    const calls = { speak: vi.fn(), stop: vi.fn(), browserSpeak: vi.fn(), playAudio: vi.fn(), deviceSpeak: vi.fn(), prefetch: vi.fn() };
+    const say = createWordSpeaker({
+      ...calls, urlFor: (p) => p, getPref: () => "auto", getSystemVoices: () => [],
+      getManifests: () => [{ voice: "Leda", clips: { cat: "public/phonics-words/Leda/cat.wav" } }], ...extra,
+    });
+    return { say, ...calls };
+  };
+
+  it("does not abandon the teacher voice at 2.5 s while the request is still in flight", () => {
+    vi.useFakeTimers();
+    const a = make({ isLoading: () => true });
+    a.say("canes", { id: "w" });
+    vi.advanceTimersByTime(11000);
+    expect(a.browserSpeak).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1500); // past the 12 s limit
+    expect(a.stop).toHaveBeenCalledTimes(1);
+    expect(a.browserSpeak).toHaveBeenCalledWith("canes", "en", expect.objectContaining({ rate: 0.75 }));
+    vi.useRealTimers();
+  });
+
+  it("steps in at 2.5 s when nothing is in flight or playing", () => {
+    vi.useFakeTimers();
+    const a = make({ isLoading: () => false, isSpeaking: () => false });
+    a.say("canes", { id: "w" });
+    vi.advanceTimersByTime(2600);
+    expect(a.browserSpeak).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("prefetch warms the TTS for an unrecorded word with the voice that will say it", () => {
+    const a = make();
+    a.say.prefetch("canes");
+    expect(a.prefetch).toHaveBeenCalledWith("canes", "en", { voiceName: "Leda", provider: "gemini", contentKind: "phonicsWord" });
+  });
+
+  it("prefetch skips recorded words and device voices", () => {
+    const a = make();
+    a.say.prefetch("cat");
+    expect(a.prefetch).not.toHaveBeenCalled();
+    const b = make({ getPref: () => "d", getSystemVoices: () => [{ voiceURI: "d" }] });
+    b.say.prefetch("canes");
+    expect(b.prefetch).not.toHaveBeenCalled();
+  });
+});

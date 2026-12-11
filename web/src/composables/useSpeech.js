@@ -86,6 +86,17 @@ const serverAudioCache = new Map();
 // it was tapped while its siblings worked. Transient failures now simply fall
 // back to the browser voice for that one tap and retry the server next time.
 let serverUnavailable = false;
+// One synthesis per (voice, text) at a time: a prefetch and the tap that follows
+// it share the same request.
+const pendingSynthesis = new Map();
+const speechKey = (text, lang, { voiceName = "", provider = "", model = "", contentKind = "" } = {}) =>
+  `${provider || ""}|${model || ""}|${voiceName || ""}|${lang}|${contentKind || ""}|${text}`;
+function requestSynthesis(key, args) {
+  if (!pendingSynthesis.has(key)) {
+    pendingSynthesis.set(key, synthesizeSpeech(args).finally(() => pendingSynthesis.delete(key)));
+  }
+  return pendingSynthesis.get(key);
+}
 
 function loadVoices() {
   if (!supported.value) return;
@@ -225,7 +236,7 @@ export function useSpeech() {
   // `isCurrent` turns false once a newer tap or stop() supersedes this request,
   // so a slow synthesis never plays over what the listener is doing now.
   async function serverSpeak(text, lang, { id = null, voiceName = "", provider = "", model = "", contentKind = "", onEnd = null, isCurrent = () => true, audioRate = 1 } = {}) {
-    const key = `${provider || ""}|${model || ""}|${voiceName || ""}|${lang}|${contentKind || ""}|${text}`;
+    const key = speechKey(text, lang, { voiceName, provider, model, contentKind });
     if (serverAudioCache.has(key)) {
       playAudio(serverAudioCache.get(key), { id, rate: audioRate, onError: () => browserSpeak(text, lang, { id, onEnd }), onEnd });
       return true;
@@ -234,7 +245,7 @@ export function useSpeech() {
     loadingId.value = id;  // drives the "preparing audio…" spinner on the button
     try {
       const t0 = (typeof performance !== "undefined" ? performance.now() : 0);
-      const res = await synthesizeSpeech({
+      const res = await requestSynthesis(key, {
         text,
         lang,
         voiceName: voiceName || undefined,
@@ -323,5 +334,21 @@ export function useSpeech() {
     next();
   }
 
-  return { supported, speakingId, loadingId, sequenceIndex, lastError, ttsLogs, speak, speakSequence, browserSpeak, playAudio, stop, hasVoiceFor };
+  // Start synthesizing now so a later speak() of the same text is instant (or
+  // joins the request already in flight). Silent: a failure just means the later
+  // speak() tries again.
+  function prefetch(text, lang = "en", { voiceName = "", provider = "", model = "", contentKind = "" } = {}) {
+    if (!text || serverUnavailable || !auth.currentUser) return;
+    const key = speechKey(text, lang, { voiceName, provider, model, contentKind });
+    if (serverAudioCache.has(key)) return;
+    requestSynthesis(key, {
+      text, lang,
+      voiceName: voiceName || undefined, provider: provider || undefined,
+      model: model || undefined, contentKind: contentKind || undefined,
+    })
+      .then((res) => { if (res?.url) serverAudioCache.set(key, res.url); })
+      .catch((e) => logTts(`✗ prefetch "${String(text).slice(0, 24)}": ${String(e?.message || e)}`));
+  }
+
+  return { supported, speakingId, loadingId, sequenceIndex, lastError, ttsLogs, prefetch, speak, speakSequence, browserSpeak, playAudio, stop, hasVoiceFor };
 }

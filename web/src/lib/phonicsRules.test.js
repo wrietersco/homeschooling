@@ -4,6 +4,7 @@
 // clipsForIds; their structure is asserted directly via pronounceIds.
 import { describe, expect, it } from "vitest";
 import { analyseRow, clipsForIds, pronounceIds } from "./phonicsRules";
+import { soundIdForLetter } from "./phonicsData";
 
 const clips = (...ids) => clipsForIds(ids);
 
@@ -270,5 +271,29 @@ describe("phonicsRules: analyseRow — phrase-aware reading of a row", () => {
 
   it("a row of only spaces holds nothing", () => {
     expect(analyseRow(["space", "space"])).toEqual([]);
+  });
+});
+
+describe("magic e before -s / -d (inflections of magic-e words)", () => {
+  const clipsOf = (text) => pronounceIds([...text].map((ch) => soundIdForLetter(ch))).filter((u) => !u.silent).map((u) => u.clip);
+  it.each([
+    ["canes", ["c", "ai", "n", "s"]],
+    ["cakes", ["c", "ai", "k", "s"]],
+    ["bikes", ["b", "igh", "k", "s"]],
+    ["homes", ["h", "oa", "m", "s"]],
+    ["kites", ["k", "igh", "t", "s"]],
+    ["tapes", ["t", "ai", "p", "s"]],
+    ["pines", ["p", "igh", "n", "s"]],
+    ["fates", ["f", "ai", "t", "s"]],
+    ["taped", ["t", "ai", "p", "d"]],
+    ["baked", ["b", "ai", "k", "d"]],
+  ])("%s keeps the long vowel and silent e", (w, expected) => expect(clipsOf(w)).toEqual(expected));
+
+  it("leaves words where the e is not a magic e alone", () => {
+    expect(clipsOf("pets")).toEqual(["p", "e", "t", "s"]); // e is not final-ish
+    expect(clipsOf("boxes")).not.toContain("oa"); // sibilant: e is a syllable
+    expect(clipsOf("faces")).not.toContain("ai");
+    expect(clipsOf("picked")).not.toContain("igh");
+    expect(clipsOf("ones")).not.toContain("oa"); // irregular base
   });
 });

@@ -239,6 +239,31 @@ export function pronounceIds(ids) {
       }
     }
 
+    // ── Magic e before an inflection: canes, bikes, taped, baked. V+C+e then a
+    //    final -s/-d lengthens the vowel just as in the bare word. Not when the
+    //    consonant is a digraph (ashes, picked), or sibilant before -s (faces,
+    //    boxes: the e is its own syllable), or for irregular bases (ones, does).
+    if (
+      single(t) && t.glyph === "e" && single(next) && (next.glyph === "s" || next.glyph === "d") &&
+      i === tokens.length - 2 && tokens.length >= 4
+    ) {
+      const base = word.slice(0, -1);
+      const prevUnit = units[units.length - 1];
+      const vowelUnit = units[units.length - 2];
+      const cons = prevUnit && prevUnit.tileIdxs.length === 1 ? tokens[prevUnit.tileIdxs[0]].glyph : "";
+      const lone = vowelUnit && vowelUnit.tileIdxs.length === 1 ? tokens[vowelUnit.tileIdxs[0]].glyph : "";
+      if (
+        cons && !VOWELS.includes(cons) && cons !== "y" && LONG_FOR[lone] && VOWELS.includes(lone) &&
+        !(next.glyph === "s" && "sxzcgj".includes(cons)) && !NO_MAGIC_E.has(base) && !HEART_WORDS.has(base)
+      ) {
+        units[units.length - 2] = { tileIdxs: vowelUnit.tileIdxs, clip: LONG_FOR[lone], label: `${lone} (magic e → long ${lone})` };
+        units.push({ tileIdxs: [i], clip: "e", label: "silent e (magic e)", silent: true });
+        consumed[i] = true;
+        i += 1;
+        continue;
+      }
+    }
+
     // ── Final e rules ─────────────────────────────────────────────────────
     if (isLast && single(t) && t.glyph === "e" && tokens.length >= 2) {
       const pushSilent = (label) => {

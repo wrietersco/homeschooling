@@ -102,7 +102,7 @@ export function createStepPlayer({ playClip, sayWord, onHighlight = () => {} }) 
       };
       if (step.kind === "word") {
         onHighlight({ owner: step.owner, idxs: step.tileIdxs });
-        sayWord(step.text, once(nextStep), { slow: Boolean(step.slow) });
+        sayWord(step.text, once(nextStep), { slow: step.slow });
         return;
       }
       const { rate, trim } = PACES[step.pace];

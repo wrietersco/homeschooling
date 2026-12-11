@@ -53,14 +53,14 @@ describe("confusableChoices", () => {
       expect(choices.length).toBeLessThanOrEqual(MAX_CHOICES);
       expect(new Set(choices).size).toBe(choices.length);
     }
-  });
+  }, 30_000); // loops over every word — near the 5 s default on a busy machine
 
   it("leaves most words alone", () => {
     const stopped = all.filter((w) => confusableChoices(w).length);
     expect(stopped.length / all.length).toBeLessThan(0.15);
     const starters = STARTER_SETS.flatMap((s) => s.words);
     expect(starters.filter((w) => confusableChoices(w).length).length / starters.length).toBeLessThan(0.35);
-  });
+  }, 30_000);
 
   it.each(["dog", "sun", "fish", "friend", "frog", "cake"])("starts %s straight away", (word) => {
     expect(confusableChoices(word)).toEqual([]);

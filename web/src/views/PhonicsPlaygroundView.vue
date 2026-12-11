@@ -52,7 +52,7 @@ import { useRouter } from "vue-router";
 import { onUtteranceDone, useSpeech } from "@/composables/useSpeech";
 import { getTtsVoiceCatalog } from "@/services/tts";
 import { analyseRow } from "@/lib/phonicsRules";
-import { createStepPlayer, playbackSteps } from "@/lib/phonicsPlayback";
+import { createStepPlayer, honestSteps, playbackSteps } from "@/lib/phonicsPlayback";
 import { loadLexicon } from "@/lib/phonicsLexicon";
 import { createSettleCelebrator } from "@/lib/phonicsCelebration";
 import {
@@ -89,7 +89,9 @@ const PhonicsBuddy = defineAsyncComponent(() => import("@/components/phonics/Pho
 const router = useRouter();
 // lastError carries the most recent TTS failure (e.g. the daily AI-voice budget
 // being reached) so the settings panel can explain a silent voice fallback.
-const { speak, playAudio, stop: stopSpeechNow, browserSpeak, speakingId, lastError } = useSpeech();
+const { speak, playAudio, stop: stopSpeechNow, browserSpeak, prefetch, speakingId, loadingId, lastError, ttsLogs } = useSpeech();
+// For diagnosis: window.__ppTts.value lists recent voice requests and failures.
+if (typeof window !== "undefined") window.__ppTts = ttsLogs;
 // Stopping speech also drops a pending "device voice instead" timer (see sayWord).
 function stopSpeech() {
   sayWord.cancel();
@@ -285,6 +287,8 @@ const sayWord = createWordSpeaker({
   stop: stopSpeechNow,
   browserSpeak,
   isSpeaking: (id) => speakingId.value === id,
+  isLoading: (id) => loadingId.value === id,
+  prefetch,
 });
 
 /* ── Landscape gate (portrait phones) ───────────────────────────────────── */
@@ -593,6 +597,9 @@ const confetti = ref([]); // flying paper bits: { key, x, y, tx, ty, rot, color 
 let bannerTimer = 0;
 
 // A row's playback steps, tagged with the row so its tiles can light up.
+// Start the voice synthesis for the words of a sequence now, so it is ready (or
+// well under way) by the time the sounds have played.
+const prefetchWords = (steps) => steps.forEach((s) => s.kind === "word" && sayWord.prefetch(s.text));
 const rowSteps = (g, options) => playbackSteps(g.soundIds, options).map((s) => ({ ...s, owner: g.key }));
 
 // Snap or row speaker: the row's sounds in sequence, then the word if it is
@@ -601,7 +608,11 @@ function playRow(key, { fromSpeaker = false } = {}) {
   const g = groups.value.find((x) => x.key === key);
   if (!g) return;
   stopSpeech();
-  player.play(rowSteps(g), fromSpeaker ? { slowGap: 110 } : {});
+  // The speaker sounds the row out and says its spelling (see playbackSteps);
+  // a snap only plays what the child is sure to want: sounds, and real words.
+  const steps = fromSpeaker ? rowSteps(g) : honestSteps(g.soundIds).map((s) => ({ ...s, owner: g.key }));
+  prefetchWords(steps);
+  player.play(steps, fromSpeaker ? { slowGap: 110 } : {});
   if (fromSpeaker) {
     celebrator.now(key);
     coach.settleNow(key);
@@ -825,6 +836,7 @@ function speakAll() {
   speakAllPulse.value = true;
   clearTimeout(speakAllTimer);
   speakAllTimer = setTimeout(() => (speakAllPulse.value = false), 1600);
+  prefetchWords(steps);
   player.play(steps);
 }
 

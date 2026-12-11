@@ -46,6 +46,9 @@ export async function loadClipManifest(urlFor, manifestPath, fetchImpl = globalT
 // within `liveGraceMs` (isSpeaking(id)), the device voice says the word now; the
 // late synthesis is superseded (stop()) but stays cached for the next time.
 export const LIVE_GRACE_MS = 2500;
+// A request that is still in flight (cold function, slow network) keeps the
+// teacher voice waiting this long before the device voice steps in.
+export const LIVE_MAX_WAIT_MS = 12000;
 // How the golden speaker says a word: normally, then slowed so the blend is
 // heard. (Hint sentences pass no `slow` and keep the gentle 0.75.)
 export const NORMAL_RATE = 1;
@@ -53,7 +56,8 @@ export const SLOW_RATE = 0.6;
 
 export function createWordSpeaker({
   speak, playAudio, deviceSpeak, urlFor, getPref, getSystemVoices, getManifests = () => [],
-  stop = null, browserSpeak = null, isSpeaking = () => false, liveGraceMs = LIVE_GRACE_MS,
+  stop = null, browserSpeak = null, isSpeaking = () => false, isLoading = () => false, prefetch = null,
+  liveGraceMs = LIVE_GRACE_MS, liveMaxWaitMs = LIVE_MAX_WAIT_MS,
 }) {
   let graceTimer = 0;
   const cancel = () => clearTimeout(graceTimer);
@@ -81,11 +85,18 @@ export function createWordSpeaker({
         onEnd?.();
       };
       speak(text, "en", { id, onEnd: end, voiceName, rate, audioRate, provider: "gemini", contentKind: PHONICS_WORD_KIND });
-      graceTimer = setTimeout(() => {
+      const startedAt = Date.now();
+      const check = () => {
         if (done || isSpeaking(id)) return;
+        // Still synthesizing: keep waiting for the teacher voice, up to a limit.
+        if (isLoading(id) && Date.now() - startedAt < liveMaxWaitMs) {
+          graceTimer = setTimeout(check, 250);
+          return;
+        }
         stop(); // supersede the slow synthesis (it still lands in the cache)
         browserSpeak(text, "en", { id, rate, onEnd: end });
-      }, liveGraceMs);
+      };
+      graceTimer = setTimeout(check, liveGraceMs);
     };
     // hasOwn: "constructor" and friends are not clips.
     const manifest = getManifests().find((m) => m?.voice === voiceName && Object.hasOwn(m.clips, text));
@@ -93,6 +104,17 @@ export function createWordSpeaker({
     if (path) playAudio(urlFor(path), { id, onEnd, onError: live, rate: audioRate });
     else live();
   }
+
+  // Warm the synthesis for a word about to be said (skipped when a recorded clip
+  // or a picked device voice will say it).
+  sayWord.prefetch = (text) => {
+    if (!prefetch) return;
+    const pick = resolveWordVoice(getPref(), getSystemVoices());
+    if (pick.kind === "device") return;
+    const voiceName = pick.kind === "gemini" ? pick.voiceName : GEMINI_TEACHER_VOICE;
+    if (getManifests().some((m) => m?.voice === voiceName && Object.hasOwn(m.clips, text))) return;
+    prefetch(text, "en", { voiceName, provider: "gemini", contentKind: PHONICS_WORD_KIND });
+  };
 
   sayWord.cancel = cancel;
   return sayWord;
