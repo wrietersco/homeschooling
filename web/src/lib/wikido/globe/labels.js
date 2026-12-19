@@ -2,7 +2,7 @@
 // names, and the rules that keep them readable for a child. Pure layout — text
 // is measured by a function passed in, so it all unit-tests without a canvas.
 // Labels are drawn on the map (render.js); none of them is tappable.
-import { projectSpot, DEG } from "./projection";
+import { latLngToVec3, projectSpot, projectVec, DEG } from "./projection";
 import { cities, continents, countries } from "../../../../../functions/lib/wikidoGazetteer.js";
 
 export const LABEL_STYLES = {
@@ -99,7 +99,7 @@ function candidates({ rel, ppd, borders }) {
     const rank = city.capital ? "capital" : city.rank || 3;
     if (ppd < CITY_MIN_PPD[rank]) continue;
     out.push({
-      kind: city.capital ? "capital" : "city", text: city.name, lat: city.lat, lng: city.lng, dot: true,
+      kind: city.capital ? "capital" : "city", id: city.id, text: city.name, lat: city.lat, lng: city.lng, dot: true,
       priority: { 1: 3, capital: 3.5, 2: 4, 3: 5 }[rank],
     });
   }
@@ -141,7 +141,7 @@ export function layoutLabels(view, { borders = null, pins = [], measure } = {}) 
       const found = spots.find(([x, y]) => free(at(x, y)));
       if (!found) continue;
       taken.push(dotBox, at(...found));
-      out.push({ kind: c.kind, text: c.text, x: found[0], y: found[1], dot: { x: p.x, y: p.y } });
+      out.push({ kind: c.kind, id: c.id, text: c.text, x: found[0], y: found[1], dot: { x: p.x, y: p.y } });
     } else {
       // area names may shift a little to step out of a pin's way
       const found = [0, style.height + 4, -style.height - 4].map((dy) => [p.x, p.y + dy]).find(([x, y]) => free(at(x, y)));
@@ -151,6 +151,50 @@ export function layoutLabels(view, { borders = null, pins = [], measure } = {}) 
     }
   }
   return out;
+}
+
+// A footprint smaller than this on screen would hide under the city's own dot.
+const MIN_FOOTPRINT_PX = 10;
+
+// The built-up shapes to draw under the names: one per labelled city (and per
+// pinned city) that has a footprint big enough to see. urban = { cityId: ring }.
+// Returns screen-space rings [{ id, points: [{ x, y }] }].
+export function layoutFootprints(view, labels, { urban = null, pins = [] } = {}) {
+  if (!urban) return [];
+  const { w, h, rot, r } = view;
+  const wanted = new Set(labels.map((l) => l.id).filter(Boolean));
+  const pinned = new Set(pins.map((p) => nameKey(p.label)).filter(Boolean));
+  if (pinned.size) for (const city of cities) if (pinned.has(nameKey(city.name))) wanted.add(city.id);
+  const out = [];
+  for (const id of wanted) {
+    const ring = urban[id];
+    if (!ring) continue;
+    const vecs = ring.map(([lng, lat]) => latLngToVec3(lat, lng, rot));
+    if (vecs.some((v) => v.z <= 0)) continue;
+    const points = vecs.map((v) => projectVec(v, w / 2, h / 2, r));
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) < MIN_FOOTPRINT_PX) continue;
+    out.push({ id, points });
+  }
+  return out;
+}
+
+// A soft filled shape with an outline, in the colour of the city's name.
+export function drawFootprints(g, footprints) {
+  g.save();
+  g.lineJoin = "round";
+  g.lineWidth = 1.5;
+  g.fillStyle = "rgba(122, 28, 72, 0.3)";
+  g.strokeStyle = "rgba(91, 15, 46, 0.85)";
+  for (const { points } of footprints) {
+    g.beginPath();
+    points.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
+  g.restore();
 }
 
 // Paint laid-out labels: a light halo keeps them legible on any land colour.

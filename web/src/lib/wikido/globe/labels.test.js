@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { boxesOverlap, countryAreas, layoutLabels, pinBox, LABEL_STYLES } from "./labels.js";
+import { boxesOverlap, countryAreas, layoutFootprints, layoutLabels, pinBox, LABEL_STYLES } from "./labels.js";
+import { CITY_FOOTPRINTS } from "./urban.js";
+import { cities } from "../../../../../functions/lib/wikidoGazetteer.js";
 import { continentAt, continentPieces, landByContinent, CONTINENT_STYLES } from "./continents.js";
 import { isHidden, ringVecs } from "./render.js";
 import { latLngToVec3 } from "./projection.js";
@@ -114,5 +116,31 @@ describe("globe outline rotation", () => {
       expect(v.y).toBeCloseTo(want.y, 9);
       expect(v.z).toBeCloseTo(want.z, 9);
     });
+  });
+});
+
+describe("globe city footprints", () => {
+  const near = view(31.5, 73, 3500);
+  const shapes = (v, extra = {}) => layoutFootprints(v, layoutLabels(v, { measure }), { urban: CITY_FOOTPRINTS, ...extra }).map((f) => f.id);
+
+  it("only holds shapes of real gazetteer cities, close to where they are", () => {
+    const byId = new Map(cities.map((c) => [c.id, c]));
+    expect(Object.keys(CITY_FOOTPRINTS).length).toBeGreaterThan(400);
+    const bad = Object.entries(CITY_FOOTPRINTS).filter(([id, ring]) => {
+      const c = byId.get(id);
+      return !c || ring.length < 4 || !ring.some(([lng, lat]) => Math.hypot(lng - c.lng, lat - c.lat) < 1.5);
+    });
+    expect(bad.map(([id]) => id)).toEqual([]);
+  });
+
+  it("draws the shapes of named cities once they are big enough to see", () => {
+    expect(shapes(near)).toContain("lahore-pk");
+    expect(shapes(view(22, 70, 340))).toEqual([]); // whole Earth
+    expect(shapes(view(31.5, 73, 700))).not.toContain("multan-pk"); // named, but a few pixels wide
+  });
+
+  it("draws a pinned city's shape although the pin replaces its name", () => {
+    const pins = [{ x: 600, y: 450, label: "Lahore" }];
+    expect(shapes(view(31.55, 74.34, 3500), { pins })).toContain("lahore-pk");
   });
 });

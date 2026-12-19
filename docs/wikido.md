@@ -468,7 +468,13 @@ planet through `web/src/lib/wikido/globe/render.js`; the stylized continents in
 Each continent has its own colour and outline. Continent, ocean, country and
 city names are drawn on the canvas by zoom level (`labels.js`): reference text
 only, never tappable, shown whether or not a place is enabled, never on top of
-each other or a pin, and left to the street tiles at the deepest zoom. A city's
+each other or a pin, and left to the street tiles at the deepest zoom.
+
+Named cities also get a built-up **footprint** where Natural Earth has one (about
+seven in ten), from its 1:50m *urban areas* file (public domain,
+[nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector),
+`geojson/ne_50m_urban_areas.geojson`), generated into `globe/urban.js` by
+`web/scripts/generate-globe-urban.mjs`. A city's
 optional `rank` (1–3) in the gazetteer says how early its name appears.
 
 The sequence children explore in is simply the hub's doorway order — the map's

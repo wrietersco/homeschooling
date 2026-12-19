@@ -7,7 +7,7 @@
 import { latLngToVec3, projectVec, horizonBlend, screenToLatLng, DEG } from "./projection";
 import { LANDMASSES } from "./land";
 import { CONTINENT_STYLES, landByContinent } from "./continents";
-import { drawLabels, layoutLabels } from "./labels";
+import { drawFootprints, drawLabels, layoutFootprints, layoutLabels } from "./labels";
 import {
   TILE_PX, getTile, latToTileY, lngToTileX, tileLat, tileLng, tileZoomFor,
 } from "./tiles";
@@ -376,13 +376,16 @@ function drawNames(g, view, opts) {
     g.font = font;
     return g.measureText(text).width;
   };
-  drawLabels(g, layoutLabels(view, { borders: opts.borders, pins: opts.pins, measure }));
+  const labels = layoutLabels(view, { borders: opts.borders, pins: opts.pins, measure });
+  drawFootprints(g, layoutFootprints(view, labels, { urban: opts.urban, pins: opts.pins })); // under the names
+  drawLabels(g, labels);
 }
 
 // One full frame. view = { w, h, rot, r }; opts:
 //   borders — COUNTRY_BORDERS (iso2 → polygon rings) or null (stylized land)
 //   rings   — [{ x, y, radius, opacity }] boundary rings under the pins
 //   pins    — [{ x, y, label }] tappable pins the names must keep clear of
+//   urban   — CITY_FOOTPRINTS (city id → ring) or null
 export function drawGlobe(g, view, opts = {}) {
   const { w, h, rot, r } = view;
   if (!g || !w || !h) return;

@@ -148,6 +148,7 @@ const wrapEl = ref(null);
 const canvasEl = ref(null);
 const size = ref({ w: 0, h: 0 });
 const borders = ref(null); // real country outlines — lazy-loaded below
+const urban = ref(null); // city footprints — lazy-loaded below
 let ctx = null;
 let needsDraw = true;
 let ro = null;
@@ -155,6 +156,14 @@ let raf = 0;
 
 // Country borders (Natural Earth, public domain) arrive in their own chunk;
 // the stylized land stands in until then, and the globe redraws on arrival.
+// city shapes: their own chunk too; names show without them until it lands
+import("@/lib/wikido/globe/urban.js")
+  .then((m) => {
+    urban.value = m.CITY_FOOTPRINTS;
+    needsDraw = true;
+  })
+  .catch(() => {});
+
 import("@/lib/wikido/globe/borders.js")
   .then((m) => {
     borders.value = m.COUNTRY_BORDERS;
@@ -206,7 +215,7 @@ function draw() {
     .filter((p) => p.spot.level !== "country" && p.spot.level !== "continent")
     .map((p) => ({ x: p.x, y: p.y, radius: Math.min(11 * Math.sqrt(zoom.value), 28), opacity: p.opacity }));
   drawGlobe(g, { w, h, rot: rot.value, r }, {
-    borders: borders.value, rings, pins: placed.value.map((p) => ({ x: p.x, y: p.y, label: p.spot.label })), dpr: window.devicePixelRatio || 1, onTile: () => { needsDraw = true; },
+    borders: borders.value, urban: urban.value, rings, pins: placed.value.map((p) => ({ x: p.x, y: p.y, label: p.spot.label })), dpr: window.devicePixelRatio || 1, onTile: () => { needsDraw = true; },
   });
 }
 
