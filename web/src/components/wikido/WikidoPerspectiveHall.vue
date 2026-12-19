@@ -173,7 +173,8 @@ const narrating = computed(() => String(speakingId.value || "").startsWith("hall
     </header>
 
     <!-- the ring (three.js) -->
-    <div v-show="mode === '3d'" ref="stageEl" class="hall-stage" aria-hidden="true"></div>
+    <!-- kept laid out (visibility, not display:none) so the ring is sized to the real screen -->
+    <div ref="stageEl" class="hall-stage" :style="{ visibility: mode === 'cards' ? 'hidden' : 'visible' }" aria-hidden="true"></div>
 
     <!-- no WebGL: a snap-scrolling row with the same tap → hear → ENTER flow -->
     <div v-if="mode === 'cards'" ref="rowEl" class="hall-row" role="listbox" aria-label="Perspectives">

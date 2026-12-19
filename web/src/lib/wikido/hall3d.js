@@ -32,7 +32,7 @@ const PANEL_W = 4.2;
 const PANEL_H = 3.15;
 const LOGICAL_W = 640; // panels are painted in a 640×480 design space...
 const LOGICAL_H = 480;
-const TIER_HI = 1.6; // ...and rasterised at 1.6× (1024×768) near the front
+const TIER_HI = 2; // ...and rasterised at 2× (1280×960) near the front, enough for a 2–3× phone
 const TIER_LO = 0.8; // or 0.8× (512×384) further out
 const POOL = 2 * VISIBLE + 3;
 const KEEP_TEXTURES = VISIBLE + 1; // textures further than this from the front are freed
@@ -240,8 +240,10 @@ const MOTE_FRAG = /* glsl */ `
   }`;
 
 export function createHall3d({ container, items, index = 0, reducedMotion = false, onFocus = () => {}, onTap = () => {} }) {
-  const width = () => container.clientWidth || 640;
-  const height = () => container.clientHeight || 420;
+  // The real size of the stage. Never fall back to a guessed size on a phone: a canvas
+  // sized for 640×420 and stretched over a tall screen is what made panels blurry.
+  const width = () => container.clientWidth || Math.round(container.getBoundingClientRect().width) || 1;
+  const height = () => container.clientHeight || Math.round(container.getBoundingClientRect().height) || 1;
 
   // ── renderer: antialiased, pixel ratio adapts to the device and to its speed ──
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -256,6 +258,14 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
   const canvas = renderer.domElement;
   canvas.style.cssText = "width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;";
   container.appendChild(canvas);
+  const startedAt = performance.now();
+  // The stage can be laid out after the hall is created (or change size on rotate, URL-bar
+  // show/hide, split view): re-fit the renderer and camera whenever the container changes.
+  let sizeRaf = 0;
+  const ro = typeof ResizeObserver === "function"
+    ? new ResizeObserver(() => { cancelAnimationFrame(sizeRaf); sizeRaf = requestAnimationFrame(() => hallApi.resize()); })
+    : null;
+  ro?.observe(container);
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(52, width() / height(), 0.1, 80);
@@ -656,11 +666,13 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
     renderer.render(scene, camera);
     dirty = false;
 
-    // adaptive quality: sustained slow frames → lower the pixel ratio a notch
-    if (!reducedMotion && rawDt > 0 && rawDt < 0.5) {
-      if (rawDt > 0.028) { slow++; fast = 0; } else { fast++; slow = Math.max(0, slow - 1); }
-      if (slow > 25 && pixelRatio > 1) {
-        pixelRatio = Math.max(1, pixelRatio - 0.25);
+    // adaptive quality: only sustained, real slowness (not the start-up intro) lowers the
+    // pixel ratio, and never below 1.5 on a high-density screen, so phones stay sharp
+    const floorPR = Math.min(devicePR, 2) >= 2 ? 1.5 : 1;
+    if (!reducedMotion && rawDt > 0 && rawDt < 0.5 && now - startedAt > 2000) {
+      if (rawDt > 0.033) { slow++; fast = 0; } else { fast++; slow = Math.max(0, slow - 1); }
+      if (slow > 60 && pixelRatio > floorPR) {
+        pixelRatio = Math.max(floorPR, pixelRatio - 0.25);
         renderer.setPixelRatio(pixelRatio);
         renderer.setSize(width(), height(), false);
         moteMat.uniforms.uPx.value = pixelRatio;
@@ -676,7 +688,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
   const onVis = () => { if (!document.hidden) kick(); };
   document.addEventListener("visibilitychange", onVis);
 
-  return {
+  const hallApi = {
     canvas,
     get index() { return nearest(); },
     get pixelRatio() { return pixelRatio; },
@@ -695,6 +707,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
       return new Promise((resolve) => { flyDone = resolve; setTimeout(resolve, 1200); });
     },
     resize() {
+      if (disposed) return;
       renderer.setSize(width(), height(), false);
       applyFov();
       kick();
@@ -711,6 +724,8 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(sizeRaf);
+      ro?.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("deviceorientation", tilt);
       canvas.removeEventListener("pointerdown", down);
@@ -727,4 +742,5 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
       canvas.remove();
     },
   };
+  return hallApi;
 }
