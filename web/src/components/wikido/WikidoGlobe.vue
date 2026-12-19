@@ -40,7 +40,7 @@ const props = defineProps({
 const emit = defineEmits(["enter", "navigate", "exit", "card", "intro", "camera"]);
 const share = inject(WIKIDO_SHARE, null);
 
-const { seen, markSeen, countSeen } = useWikidoProgress();
+const { seen, markSeen } = useWikidoProgress();
 const { stop } = useSpeech();
 
 // ── view state ────────────────────────────────────────────────────────────────
@@ -107,6 +107,7 @@ const doorOpen = (spot) => (isCross(spot) ? Boolean(props.topicDirectory?.[spot.
 function pick(spot) {
   selectedId.value = spot.id;
   markSeen(props.topic.id, `hotspot:${props.scene.id}:${spot.id}`);
+  progressTick.value++;
   // bring the chosen place to the front of the globe
   animateRotationTo({ lambda: +spot.lng, phi: +spot.lat });
 }
@@ -394,7 +395,15 @@ const zoomHint = computed(() => {
 });
 
 const narrated = computed(() => `${props.scene.title}. ${props.scene.narration}`);
-const discovered = computed(() => countSeen(props.topic.id));
+// The counter counts only the places on THIS globe — the same `spots` the total
+// uses — so "discovered" can never exceed the total. Stale keys (a place seen
+// before it was switched off, or a scene of another globe) are ignored.
+// localStorage is not reactive, so progressTick re-runs this after each tap.
+const progressTick = ref(0);
+const discovered = computed(() => {
+  void progressTick.value;
+  return spots.value.filter((s) => seen(props.topic.id, `hotspot:${props.scene.id}:${s.id}`)).length;
+});
 
 async function toggleFullscreen() {
   try {

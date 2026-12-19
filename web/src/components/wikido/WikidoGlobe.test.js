@@ -201,6 +201,24 @@ describe("WikidoGlobe — switched-off places and continents", () => {
     expect(w.find(".wd-progress").text()).toContain("/3");
   });
 
+  it("counts only this globe's enabled places, so discovered never exceeds the total", async () => {
+    // stale keys: a switched-off pin seen earlier, and a scene of another globe
+    localStorage.setItem("wikido.progress.v1", JSON.stringify({
+      "globe-fixture": { "hotspot:globe:pakistan": 1, "hotspot:globe:india": 1, "hotspot:pakistan:fact": 1 },
+    }));
+    const w = mountWith([off]);
+    expect(w.find(".wd-progress").text()).toContain("1/3");
+  });
+
+  it("the counter goes up when a place is tapped", async () => {
+    const w = mountWith([off]);
+    expect(w.find(".wd-progress").text()).toContain("0/3");
+    await facePakistan(w);
+    await spotLabel(w, "Pakistan").trigger("click");
+    await flushPromises();
+    expect(w.find(".wd-progress").text()).toContain("1/3");
+  });
+
   it("with a continent pin, countries wait for the first zoom-in", async () => {
     const w = mountWith([asia]);
     w.vm.rot = { lambda: 85, phi: 35 };
