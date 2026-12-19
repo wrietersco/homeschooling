@@ -174,6 +174,29 @@ describe("WikidoScene", () => {
     expect(w.find(".wd-progress").text()).toMatch(new RegExp(`\\d+/${total}`));
   });
 
+  it("counts only enabled topic places, so discovered never exceeds the total", async () => {
+    // a place switched off after being seen, and a scene that no longer exists
+    const off = { id: "retired", label: "Retired", blurb: "b", x: 10, y: 10, enabled: false, info: { title: "R", body: ["x"] } };
+    const topic = {
+      ...pack,
+      scenes: { ...pack.scenes, [rootScene.id]: { ...rootScene, hotspots: [...rootScene.hotspots, off] } },
+    };
+    const enabledTotal = Object.values(topic.scenes).reduce((n, sc) => n + sc.hotspots.filter((h) => h.enabled !== false).length, 0);
+    localStorage.setItem("wikido.progress.v1", JSON.stringify({
+      "living-things": {
+        [`hotspot:${rootScene.id}:retired`]: 1,
+        "hotspot:gone-scene:fact": 1,
+        [`hotspot:${rootScene.id}:${rootScene.hotspots[0].id}`]: 1,
+      },
+    }));
+    const w = mountScene({ pack: topic });
+    expect(w.find(".wd-progress").text()).toMatch(new RegExp(`\\b1/${enabledTotal}\\b`));
+    // tapping a new place moves the counter up, still never past the total
+    await w.findAll(".wd-hot")[1].trigger("click");
+    await flushPromises();
+    expect(w.find(".wd-progress").text()).toMatch(new RegExp(`\\b2/${enabledTotal}\\b`));
+  });
+
   it("keeps the pins at their picture percentages inside the artwork layer", () => {
     // the pins live inside the pannable layer, positioned by raw percentages —
     // so they stay glued to their object wherever the layer is panned

@@ -12,6 +12,7 @@ import SpeakButton from "@/components/SpeakButton.vue";
 import WikidoHotspot from "./WikidoHotspot.vue";
 import WikidoInfoCard from "./WikidoInfoCard.vue";
 import { useWikidoProgress } from "@/lib/wikido/progress";
+import { isSpotEnabled } from "../../../../functions/lib/wikidoGlobe.js";
 import { resolveWikidoAudioUrl } from "@/lib/wikido/audio";
 import { useCoverPlacement } from "@/composables/useCoverPlacement";
 import { useSpeech } from "@/composables/useSpeech";
@@ -34,7 +35,7 @@ const props = defineProps({
 const emit = defineEmits(["enter", "navigate", "exit", "card", "intro"]);
 const share = inject(WIKIDO_SHARE, null);
 
-const { seen, markSeen, countSeen } = useWikidoProgress();
+const { seen, markSeen } = useWikidoProgress();
 const { stop } = useSpeech();
 
 const isDev = import.meta.env.DEV;
@@ -131,8 +132,21 @@ function onMove(e) {
 
 const selected = computed(() => props.scene.hotspots.find((s) => s.id === selectedId.value) || null);
 const narrated = computed(() => `${props.scene.title}. ${props.scene.narration}`);
-const discovered = computed(() => countSeen(props.topic.id));
-const totalPlaces = computed(() => Object.values(props.topic.scenes).reduce((n, sc) => n + sc.hotspots.length, 0));
+// The counter counts only the enabled places of the WHOLE topic — the same set
+// the total uses — so "discovered" can never exceed the total. Stale keys (a
+// place seen before it was switched off, or a since-removed scene) are ignored.
+// localStorage is not reactive, so progressTick re-runs this after each tap.
+const progressTick = ref(0);
+const enabledPlaceKeys = computed(() =>
+  Object.values(props.topic.scenes).flatMap((sc) =>
+    (sc.hotspots || []).filter(isSpotEnabled).map((h) => `hotspot:${sc.id}:${h.id}`)
+  )
+);
+const discovered = computed(() => {
+  void progressTick.value;
+  return enabledPlaceKeys.value.filter((k) => seen(props.topic.id, k)).length;
+});
+const totalPlaces = computed(() => enabledPlaceKeys.value.length);
 
 watch(
   () => props.scene.id,
@@ -159,6 +173,7 @@ function toggleIntro() {
 function pick(spot) {
   selectedId.value = spot.id;
   markSeen(props.topic.id, `hotspot:${props.scene.id}:${spot.id}`);
+  progressTick.value++;
 }
 
 // ── cross-topic doorways ──────────────────────────────────────────────────────
