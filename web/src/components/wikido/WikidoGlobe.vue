@@ -206,7 +206,7 @@ function draw() {
     .filter((p) => p.spot.level !== "country" && p.spot.level !== "continent")
     .map((p) => ({ x: p.x, y: p.y, radius: Math.min(11 * Math.sqrt(zoom.value), 28), opacity: p.opacity }));
   drawGlobe(g, { w, h, rot: rot.value, r }, {
-    borders: borders.value, rings, dpr: window.devicePixelRatio || 1, onTile: () => { needsDraw = true; },
+    borders: borders.value, rings, pins: placed.value.map((p) => ({ x: p.x, y: p.y, label: p.spot.label })), dpr: window.devicePixelRatio || 1, onTile: () => { needsDraw = true; },
   });
 }
 
@@ -226,6 +226,9 @@ function frame(ts) {
   }
   raf = requestAnimationFrame(frame);
 }
+
+// names on the canvas step around the pins, so a change of pins repaints
+watch(placed, () => { needsDraw = true; });
 
 // ── rotation animation (a picked spot glides to the front) ────────────────────
 let anim = null;

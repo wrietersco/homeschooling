@@ -52,6 +52,11 @@ describe("wikido gazetteer", () => {
     expect(resolvePlaceQuery("the Netherlands")?.id).toBe("nl");
   });
 
+  it("knows the holy cities by both spellings", () => {
+    expect(resolvePlaceQuery("Makkah")).toMatchObject({ kind: "city", name: "Mecca" });
+    expect(resolvePlaceQuery("Madinah")).toMatchObject({ kind: "city", name: "Medina" });
+  });
+
   it("is case, accent and punctuation tolerant", () => {
     expect(resolvePlaceQuery("  PAKISTAN ")?.id).toBe("pk");
     expect(resolvePlaceQuery("São Paulo")?.country).toMatchObject({ id: "br" });

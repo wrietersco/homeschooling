@@ -1,10 +1,13 @@
 // Canvas rendering for the Wikido 3D globe — shared by the child explorer
 // (WikidoGlobe) and the superadmin studio editor (WikidoGlobeEditor), so both
-// draw the identical planet: ocean, graticule, country borders (real Natural
-// Earth outlines when the lazy borders dataset is loaded; a stylized fallback
-// until then), limb shading and the place pins' boundary rings.
+// draw the identical planet: ocean, graticule, continents in their own colours
+// with country borders (real Natural Earth outlines when the lazy borders
+// dataset is loaded; a stylized fallback until then), limb shading, the place
+// pins' boundary rings and the reference names (labels.js).
 import { latLngToVec3, projectVec, horizonBlend, screenToLatLng, DEG } from "./projection";
 import { LANDMASSES } from "./land";
+import { CONTINENT_STYLES, landByContinent } from "./continents";
+import { drawLabels, layoutLabels } from "./labels";
 import {
   TILE_PX, getTile, latToTileY, lngToTileX, tileLat, tileLng, tileZoomFor,
 } from "./tiles";
@@ -24,21 +27,32 @@ export function mix(a, b, t) {
   return { x: x / len, y: y / len, z: z / len };
 }
 
-// Build the vec3 ring for a lat/lng polyline. Consecutive longitudes are
-// unfolded ±360 so antimeridian-crossing rings stay whole.
-export function ringVecs(list, rot) {
-  const vecs = [];
-  let prevLng = null;
-  for (const [lng0, lat] of list) {
-    let lng = lng0;
-    if (prevLng !== null) {
-      while (lng - prevLng > 180) lng -= 360;
-      while (lng - prevLng < -180) lng += 360;
-    }
-    prevLng = lng;
-    vecs.push(latLngToVec3(lat, lng, rot));
+// The unrotated unit vectors of an outline, computed once: a spinning globe
+// re-walks some 27k border points every frame, and only the rotation changes.
+const baseCache = new WeakMap();
+function baseVecs(list) {
+  let base = baseCache.get(list);
+  if (!base) {
+    base = list.map(([lng, lat]) => latLngToVec3(lat, lng));
+    baseCache.set(list, base);
   }
-  return vecs;
+  return base;
+}
+
+// Build the vec3 ring for a lat/lng polyline in the camera frame (the same
+// result as latLngToVec3 per point, as two cheap rotations).
+export function ringVecs(list, rot) {
+  const lam = (Number(rot.lambda) || 0) * DEG;
+  const phi = (Number(rot.phi) || 0) * DEG;
+  const cl = Math.cos(lam);
+  const sl = Math.sin(lam);
+  const c = Math.cos(phi);
+  const s = Math.sin(phi);
+  return baseVecs(list).map((v) => {
+    const x = v.x * cl - v.z * sl;
+    const z = v.z * cl + v.x * sl;
+    return { x, y: v.y * c - z * s, z: v.y * s + z * c };
+  });
 }
 
 // Trace an open polyline, cutting at the horizon (visible→hidden edges leave
@@ -242,7 +256,9 @@ function drawDeep(g, view, opts, dpr) {
   g.strokeStyle = "rgba(23, 66, 40, 0.7)";
   g.lineWidth = 2;
   if (opts.borders) {
-    for (const polys of Object.values(opts.borders)) {
+    for (const [id, polys] of Object.entries(landByContinent(opts.borders))) {
+      g.fillStyle = CONTINENT_STYLES[id].fill;
+      g.strokeStyle = CONTINENT_STYLES[id].edge;
       for (const rings of polys) drawPolygonDeep(g, rings, cx, cy, r, rot, box);
     }
   } else {
@@ -252,6 +268,8 @@ function drawDeep(g, view, opts, dpr) {
   if (opts.tiles !== false) {
     const alpha = 1;
     drawTiles(g, { ...view, dpr }, alpha, opts.onTile);
+  } else {
+    drawNames(g, view, opts); // street tiles carry their own names
   }
 
   // pin marker rings keep a fixed, legible size at depth
@@ -265,17 +283,106 @@ function drawDeep(g, view, opts, dpr) {
   }
 }
 
-// Fill one polygon (outer ring + holes) as a single path — filled with
-// "evenodd" so enclaves (Lesotho in South Africa) read correctly.
-function fillPolygon(g, rings, cx, cy, r, rot) {
-  g.beginPath();
-  for (const ring of rings) strokeSegments(g, ringVecs(ring, rot), cx, cy, r);
-  g.closePath();
+// A circle on the sphere that holds a whole outline, so a polygon wholly on the
+// far side is skipped without projecting its points.
+const capCache = new WeakMap();
+function capOf(ring) {
+  let cap = capCache.get(ring);
+  if (cap) return cap;
+  const base = baseVecs(ring);
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (const v of base) {
+    x += v.x;
+    y += v.y;
+    z += v.z;
+  }
+  const len = Math.hypot(x, y, z);
+  if (len < 1e-6) {
+    cap = { centre: null };
+  } else {
+    const centre = { x: x / len, y: y / len, z: z / len };
+    let cos = 1;
+    for (const v of base) cos = Math.min(cos, v.x * centre.x + v.y * centre.y + v.z * centre.z);
+    // wider than a hemisphere: never skip it
+    cap = { centre: cos > 0 ? centre : null, sin: Math.sqrt(Math.max(0, 1 - cos * cos)) };
+  }
+  capCache.set(ring, cap);
+  return cap;
+}
+
+export function isHidden(ring, rot) {
+  const { centre, sin } = capOf(ring);
+  if (!centre) return false;
+  const lam = (Number(rot.lambda) || 0) * DEG;
+  const phi = (Number(rot.phi) || 0) * DEG;
+  const z = centre.z * Math.cos(lam) + centre.x * Math.sin(lam);
+  return centre.y * Math.sin(phi) + z * Math.cos(phi) < -sin;
+}
+
+// Land by continent: a dark outline first, then every polygon of that colour on
+// top of it, so only the continent's outer edge stays bold. Country borders are
+// thin lines over the fill and grow clearer as the child zooms in.
+function drawContinents(g, borders, cx, cy, r, rot, rel) {
+  const land = Object.entries(landByContinent(borders));
+  // each polygon (outer ring + holes) is projected once per frame and reused
+  const paths = new Map();
+  const pathOf = (rings) => {
+    let path = paths.get(rings);
+    if (path === undefined) {
+      path = null;
+      if (!isHidden(rings[0], rot)) {
+        path = new Path2D();
+        for (const ring of rings) strokeSegments(path, ringVecs(ring, rot), cx, cy, r);
+      }
+      paths.set(rings, path);
+    }
+    return path;
+  };
+  const merged = (polys) => {
+    const all = new Path2D();
+    for (const rings of polys) {
+      const path = pathOf(rings);
+      if (path) all.addPath(path);
+    }
+    return all;
+  };
+
+  g.lineJoin = "round";
+  g.lineWidth = 3.5;
+  for (const [id, polys] of land) {
+    g.strokeStyle = CONTINENT_STYLES[id].edge;
+    g.stroke(merged(polys));
+  }
+  for (const [id, polys] of land) {
+    g.fillStyle = CONTINENT_STYLES[id].fill;
+    for (const rings of polys) {
+      const path = pathOf(rings);
+      if (path) g.fill(path, "evenodd"); // evenodd: enclaves read correctly
+    }
+  }
+  // borders come from the original outlines: no line along the Urals
+  g.strokeStyle = `rgba(48, 24, 40, ${rel < 0.5 ? 0.28 : 0.6})`;
+  g.lineWidth = rel < 0.9 ? 0.7 : 1.2;
+  g.stroke(merged(Object.values(borders).flat()));
+}
+
+// The reference names: continents, oceans, countries and cities, never on top
+// of each other or of the tappable pins (opts.pins = [{ x, y, label }]).
+function drawNames(g, view, opts) {
+  if (opts.labels === false) return;
+  const measure = (text, font) => {
+    g.font = font;
+    return g.measureText(text).width;
+  };
+  drawLabels(g, layoutLabels(view, { borders: opts.borders, pins: opts.pins, measure }));
 }
 
 // One full frame. view = { w, h, rot, r }; opts:
 //   borders — COUNTRY_BORDERS (iso2 → polygon rings) or null (stylized land)
 //   rings   — [{ x, y, radius, opacity }] boundary rings under the pins
+//   pins    — [{ x, y, label }] tappable pins the names must keep clear of
 export function drawGlobe(g, view, opts = {}) {
   const { w, h, rot, r } = view;
   if (!g || !w || !h) return;
@@ -327,21 +434,12 @@ export function drawGlobe(g, view, opts = {}) {
   }
   g.stroke();
 
-  // land: real country polygons when the borders dataset is loaded — each
-  // polygon fills with even-odd (enclaves) and its rings stroke as the
-  // political borders; otherwise the stylized continents stand in.
-  g.fillStyle = "#7FC98F";
+  // land: real country polygons when the borders dataset is loaded; otherwise
+  // the stylized continents stand in.
   if (opts.borders) {
-    g.strokeStyle = "rgba(23, 66, 40, 0.55)";
-    g.lineWidth = 1;
-    for (const polys of Object.values(opts.borders)) {
-      for (const rings of polys) {
-        fillPolygon(g, rings, cx, cy, r, rot);
-        g.fill("evenodd");
-        g.stroke();
-      }
-    }
+    drawContinents(g, opts.borders, cx, cy, r, rot, r / Math.min(w, h));
   } else {
+    g.fillStyle = "#7FC98F";
     g.strokeStyle = "rgba(20, 60, 40, 0.35)";
     g.lineWidth = 1;
     for (const land of LANDMASSES) {
@@ -379,4 +477,6 @@ export function drawGlobe(g, view, opts = {}) {
   g.beginPath();
   g.arc(cx, cy, r, 0, Math.PI * 2);
   g.stroke();
+
+  drawNames(g, view, opts); // last, so no shading dims a name
 }

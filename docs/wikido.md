@@ -41,7 +41,8 @@ Living Things (topic)
 | Gazetteer — countries, capitals, major cities + place resolver | `functions/lib/wikidoGazetteer.js` |
 | Globe math (projection, inverse pin-drag, zoom LOD) | `web/src/lib/wikido/globe/projection.js` |
 | Shared planet renderer (borders, land, rings) | `web/src/lib/wikido/globe/render.js` + `land.js` + generated `borders.js` |
-| Border codegen (Natural Earth 110m → ISO2) | `web/scripts/generate-globe-borders.mjs` |
+| Continent colours and reference names (continents, oceans, countries, cities) | `web/src/lib/wikido/globe/continents.js` + `labels.js` |
+| Border codegen (Natural Earth 50m, simplified → ISO2) | `web/scripts/generate-globe-borders.mjs` |
 | 3D globe explorer | `web/src/components/wikido/WikidoGlobe.vue` |
 | Studio globe editor (borders + draggable pins) | `web/src/components/platform/WikidoGlobeEditor.vue` |
 
@@ -455,7 +456,7 @@ The bundled **Our Amazing Earth** shell ships with the **United Kingdom** added
 this way (switched off, no scenes).
 
 The planet itself is drawn from **real geography**: country borders come from
-Natural Earth 110m (public domain), generated into
+Natural Earth 50m (public domain, simplified), generated into
 `web/src/lib/wikido/globe/borders.js` by
 `web/scripts/generate-globe-borders.mjs` (re-run it after editing the
 gazetteer). Countries fill the land and stroke their political borders —
@@ -463,6 +464,12 @@ enclaves included — and city/landmark pins wear a boundary ring while their
 layer is active. Both the child explorer and the studio editor render the same
 planet through `web/src/lib/wikido/globe/render.js`; the stylized continents in
 `land.js` stand in only until the borders chunk loads.
+
+Each continent has its own colour and outline. Continent, ocean, country and
+city names are drawn on the canvas by zoom level (`labels.js`): reference text
+only, never tappable, shown whether or not a place is enabled, never on top of
+each other or a pin, and left to the street tiles at the deepest zoom. A city's
+optional `rank` (1–3) in the gazetteer says how early its name appears.
 
 The sequence children explore in is simply the hub's doorway order — the map's
 reorder controls and the spot ↑/↓ buttons set it, as in picture worlds.
