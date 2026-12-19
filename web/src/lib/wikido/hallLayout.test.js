@@ -13,7 +13,7 @@ describe("portrait panels", () => {
     expect(designSize(false)).toEqual({ W: 640, H: 480 });
   });
 
-  it("sizes the focused panel to about 72% of the screen width, 3:4, and caps it on short screens", () => {
+  it("sizes the focused panel to about 70% of the screen width, 3:4, and caps it on short screens", () => {
     for (const aspect of [368 / 812, 390 / 844, 430 / 932]) {
       const vfov = 92;
       const { w, h } = portraitPanelSize({ aspect, vfovDeg: vfov });
@@ -21,13 +21,13 @@ describe("portrait panels", () => {
       // on-screen share of the width: world width × focus scale over the visible width
       const dist = 9 * 0.96;
       const visibleW = 2 * dist * Math.tan((vfov * Math.PI) / 360) * aspect;
-      expect((w * 1.1) / visibleW).toBeCloseTo(0.72, 2);
+      expect((w * 1.1) / visibleW).toBeCloseTo(0.70, 2);
     }
     // 360×640: the height cap wins, so the panel is narrower than 78% of the width
     const short = portraitPanelSize({ aspect: 360 / 640, vfovDeg: 89 });
     const dist = 9 * 0.96;
     const visibleW = 2 * dist * Math.tan((89 * Math.PI) / 360) * (360 / 640);
-    expect((short.w * 1.1) / visibleW).toBeLessThan(0.72);
+    expect((short.w * 1.1) / visibleW).toBeLessThan(0.70);
     expect((short.w * 1.1) / visibleW).toBeGreaterThan(0.6);
   });
 

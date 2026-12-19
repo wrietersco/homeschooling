@@ -59,7 +59,7 @@ export function designSize(portrait) {
 // the focused panel gets in panelPose; `focusBack` is how far in front of the ring it stands.
 // On short screens the panel is also capped so its height stays within `maxHeight` of the
 // stage (the ENTER box and the caption need the room below it).
-export function portraitPanelSize({ aspect, vfovDeg, radius = 9, fill = 0.72, maxHeight = 0.52, focusScale = 1.1, focusBack = 0.96 } = {}) {
+export function portraitPanelSize({ aspect, vfovDeg, radius = 9, fill = 0.70, maxHeight = 0.5, focusScale = 1.1, focusBack = 0.96 } = {}) {
   const tanHalfH = Math.tan((vfovDeg * Math.PI) / 360) * aspect; // horizontal half-angle, tangent
   const dist = radius * focusBack;
   const share = Math.min(fill, (maxHeight * 0.75) / aspect); // panel height = 4/3 × width × aspect of the screen

@@ -554,9 +554,13 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
     canvas.style.cursor = "grabbing";
   }
   function move(e) {
-    const r = canvas.getBoundingClientRect();
-    look.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
-    look.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    // parallax follows a mouse only: a touch drag must not shift the view, and portrait
+    // screens stay centred (the front panel is the thing to look at)
+    if (!portrait && e.pointerType !== "touch") {
+      const r = canvas.getBoundingClientRect();
+      look.tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+      look.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
+    }
     if (!drag || e.pointerId !== drag.id) { kick(); return; }
     const dx = e.clientX - drag.startX;
     if (Math.abs(dx) > 6 || Math.abs(e.clientY - drag.startY) > 10) drag.moved = true;
@@ -574,6 +578,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
+    if (e.pointerType === "touch") { look.tx = 0; look.ty = 0; } // a finger lifted: back to centre
     canvas.style.cursor = "grab";
     try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     if (!d.moved && performance.now() - d.t < 450) { tap(e); return; }
@@ -608,7 +613,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
     kick();
   }
   function tilt(e) { // phones/tablets: tilt the device to look around a little
-    if (e.gamma == null || drag) return;
+    if (portrait || e.gamma == null || drag) return;
     look.tx = Math.max(-1, Math.min(1, e.gamma / 25));
     look.ty = Math.max(-1, Math.min(1, ((e.beta ?? 45) - 45) / 30));
     kick();
@@ -707,6 +712,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
     if (pulseT < 1) { pulseT = Math.min(1, pulseT + dt / 1.1); moving = true; }
 
     // pointer / tilt parallax, and a slow lens-colour crossfade for the light
+    if (portrait) { look.tx = 0; look.ty = 0; } // portrait screens stay centred
     const ease = Math.min(1, dt * 4);
     look.x += (look.tx - look.x) * ease;
     look.y += (look.ty - look.y) * ease;
