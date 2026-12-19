@@ -25,13 +25,11 @@ import {
   SRGBColorSpace, LinearMipmapLinearFilter, LinearFilter, Points, BufferGeometry, Float32BufferAttribute,
   RingGeometry, Raycaster, Vector2, AdditiveBlending, DoubleSide, ShaderMaterial, Color, PointsMaterial,
 } from "three";
-import { VISIBLE, STEP_DEG, panelPose, ringOffset, wrapIndex, corsImageUrl } from "./hallLayout.js";
+import { VISIBLE, STEP_DEG, panelPose, ringOffset, wrapIndex, corsImageUrl, isPortrait, designSize, portraitPanelSize, portraitStepDeg } from "./hallLayout.js";
 
 const RADIUS = 9;
 const PANEL_W = 4.2;
 const PANEL_H = 3.15;
-const LOGICAL_W = 640; // panels are painted in a 640×480 design space...
-const LOGICAL_H = 480;
 const TIER_HI = 2; // ...and rasterised at 2× (1280×960) near the front, enough for a 2–3× phone
 const TIER_LO = 0.8; // or 0.8× (512×384) further out
 const POOL = 2 * VISIBLE + 3;
@@ -67,14 +65,33 @@ function wrapText(ctx, text, maxWidth, maxLines) {
   return lines;
 }
 
-// Paint one hologram panel into a canvas of any size (design space 640×480):
-// artwork (when it has loaded) under a glassy frame, corner brackets, the
-// perspective's name and a one-line teaser. Animated glow is added by the shader.
-function paintPanel(canvas, item, image) {
+// Fit `text` into at most `maxLines` lines of `maxW`, starting at the largest size and
+// shrinking until it fits, so long titles get smaller instead of being squeezed or clipped.
+function fitText(ctx, text, maxW, maxLines, sizes, weight, family) {
+  let px = sizes[sizes.length - 1];
+  let lines = [];
+  for (const s of sizes) {
+    px = s;
+    ctx.font = `${weight} ${s}px ${family}`;
+    lines = wrapText(ctx, text, maxW, Infinity);
+    if (lines.length <= maxLines) return { px, lines };
+  }
+  // still too long at the smallest size: keep the first lines and end the last with an ellipsis
+  lines = lines.slice(0, maxLines);
+  let last = lines[maxLines - 1] || "";
+  while (last && ctx.measureText(`${last}…`).width > maxW) last = last.slice(0, -1);
+  lines[maxLines - 1] = `${last.trimEnd()}…`;
+  return { px, lines };
+}
+
+// Paint one hologram panel into a canvas of any size, in design space W×H (640×480 when
+// landscape, 480×640 when portrait): artwork (when it has loaded) under a glassy frame,
+// corner brackets, the perspective's name and a teaser. Animated glow is added by the shader.
+function paintPanel(canvas, item, image, W, H) {
   const ctx = canvas.getContext("2d");
-  const k = canvas.width / LOGICAL_W;
-  const W = LOGICAL_W;
-  const H = LOGICAL_H;
+  const portrait = H > W;
+  const k = canvas.width / W;
+  const FAMILY = "system-ui, 'Segoe UI', sans-serif";
   ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
@@ -90,32 +107,34 @@ function paintPanel(canvas, item, image) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
   if (image && image.width) {
-    // cover-fit, never stretched
+    // cover-fit, never stretched: a portrait panel crops the middle of a landscape picture
     const s = Math.max((W - pad * 2) / image.width, (H - pad * 2) / image.height);
     const dw = image.width * s;
     const dh = image.height * s;
     ctx.drawImage(image, (W - dw) / 2, (H - dh) / 2, dw, dh);
   } else {
-    ctx.font = "150px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif";
+    ctx.font = `${Math.round(Math.min(W, H) * 0.3)}px system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.globalAlpha = 0.5;
-    ctx.fillText(item.emoji || "🔭", W / 2, H / 2 - 30);
+    ctx.fillText(item.emoji || "🔭", W / 2, H / 2 - (portrait ? 60 : 30));
     ctx.globalAlpha = 1;
   }
   // a darker band behind the words, a faint blue wash on top
   const tint = ctx.createLinearGradient(0, 0, 0, H);
   tint.addColorStop(0, "rgba(56,189,248,.14)");
-  tint.addColorStop(0.45, "rgba(10,18,48,0)");
+  tint.addColorStop(portrait ? 0.5 : 0.45, "rgba(10,18,48,0)");
   tint.addColorStop(1, "rgba(6,10,30,.9)");
   ctx.fillStyle = tint;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
 
-  // name chip, top-left
-  ctx.font = "700 28px system-ui, 'Segoe UI', sans-serif";
-  const chip = `${item.emoji || ""}  ${item.title || ""}`.trim();
-  const cw = Math.min(W - 70, ctx.measureText(chip).width + 44);
+  // name chip, top-left: one line, shrunk if the name is long
+  const chipText = `${item.emoji || ""}  ${item.title || ""}`.trim();
+  const chipFit = fitText(ctx, chipText, W - 70 - 44 - 6, 1, [28, 26, 24, 22, 20], "700", FAMILY);
+  ctx.font = `700 ${chipFit.px}px ${FAMILY}`;
+  const chipLabel = chipFit.lines[0] || "";
+  const cw = Math.min(W - 70, ctx.measureText(chipLabel).width + 44);
   ctx.fillStyle = "rgba(8,14,40,.8)";
   roundRect(ctx, 34, 34, cw, 52, 26);
   ctx.fill();
@@ -125,20 +144,32 @@ function paintPanel(canvas, item, image) {
   ctx.fillStyle = "#f0f9ff";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(chip, 56, 61, cw - 34);
+  ctx.fillText(chipLabel, 56, 61);
 
-  // big title + teaser, bottom
+  // big title + teaser, bottom, wrapped to as many lines as the panel allows
+  const L = portrait
+    ? { title: [68, 62, 56, 50, 44, 40], titleLines: 2, teaser: [30, 28, 26, 24, 22], teaserLines: 3, maxW: W - 96, x: 40, gap: 58 }
+    : { title: [50, 44, 40, 36], titleLines: 1, teaser: [24, 22, 20], teaserLines: 2, maxW: W - 90, x: 40, gap: 52 };
+  const tf = fitText(ctx, item.title || "", L.maxW, L.titleLines, L.title, "800", FAMILY);
+  const sf = fitText(ctx, item.sub || "", L.maxW - 4, L.teaserLines, L.teaser, "500", FAMILY);
+  const sLH = sf.px * 1.3;
+  const lastTeaserBase = H - L.gap;
+  const firstTeaserBase = lastTeaserBase - (sf.lines.length - 1) * sLH;
+  const teaserTop = sf.lines.length ? firstTeaserBase - 0.75 * sf.px : H - L.gap;
+  const titleLast = teaserTop - 14 - 0.22 * tf.px;
+  const titleLH = tf.px * 1.08;
+
   ctx.textBaseline = "alphabetic";
-  ctx.font = "800 50px system-ui, 'Segoe UI', sans-serif";
+  ctx.textAlign = "left";
+  ctx.font = `800 ${tf.px}px ${FAMILY}`;
   ctx.fillStyle = "#ffffff";
   ctx.shadowColor = c;
   ctx.shadowBlur = 16;
-  const titleLines = wrapText(ctx, item.title, W - 90, 1);
-  ctx.fillText(titleLines[0] || "", 40, H - 90, W - 80);
+  tf.lines.forEach((l, i) => ctx.fillText(l, L.x, titleLast - (tf.lines.length - 1 - i) * titleLH));
   ctx.shadowBlur = 0;
-  ctx.font = "500 24px system-ui, 'Segoe UI', sans-serif";
+  ctx.font = `500 ${sf.px}px ${FAMILY}`;
   ctx.fillStyle = "rgba(224,242,254,.94)";
-  wrapText(ctx, item.sub, W - 90, 2).forEach((l, i) => ctx.fillText(l, 42, H - 52 + i * 29, W - 80));
+  sf.lines.forEach((l, i) => ctx.fillText(l, L.x + 2, firstTeaserBase + i * sLH));
 
   // glowing border + corner brackets
   ctx.shadowColor = c;
@@ -150,13 +181,13 @@ function paintPanel(canvas, item, image) {
   ctx.shadowBlur = 0;
   ctx.strokeStyle = "#e0f2fe";
   ctx.lineWidth = 5;
-  const L = 34;
+  const B = 34;
   const m = pad + 8;
   for (const [x, y, sx, sy] of [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]]) {
     ctx.beginPath();
-    ctx.moveTo(x, y + sy * L);
+    ctx.moveTo(x, y + sy * B);
     ctx.lineTo(x, y);
-    ctx.lineTo(x + sx * L, y);
+    ctx.lineTo(x + sx * B, y);
     ctx.stroke();
   }
 }
@@ -271,15 +302,52 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
   const camera = new PerspectiveCamera(52, width() / height(), 0.1, 80);
   camera.position.set(0, 0, 0);
   let baseFov = 52;
-  // a tall phone screen gets a wider lens so the neighbouring panels still show
-  function applyFov() {
+  // Panels follow the screen: 4:3 landscape on desktop and tablets, 3:4 portrait when the
+  // screen is taller than wide (phones held upright). A tall screen also gets a wider lens
+  // so the neighbouring panels still peek in at the edges.
+  let portrait = false;
+  let dims = designSize(false); // design-space size the artwork is painted in
+  let stepDeg = STEP_DEG; // angle between neighbouring panels on the ring
+  let geo = null; // the curved panel shape; rebuilt when the stage shape changes
+  const meshes = []; // every pool mesh, so a new shape can be handed to all of them
+  function panelGeometry(w, h) {
+    const g = new PlaneGeometry(w, h, 28, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) / (w / 2);
+      p.setZ(i, 0.55 * u * u); // edges swing toward the viewer, like the panels in a cockpit
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+  // Fit the camera and panel shape to the stage. `first` is the call that builds the hall.
+  function applyLayout(first = false) {
     const aspect = width() / height();
     camera.aspect = aspect;
     baseFov = aspect >= 1.2 ? 52 : Math.min(92, 52 + (1.2 - aspect) * 58);
     camera.fov = baseFov;
+    const nowPortrait = isPortrait(aspect);
+    if (first || nowPortrait !== portrait) {
+      // the paint shape changed (landscape ↔ portrait): repaint every panel on next use
+      const changed = nowPortrait !== portrait;
+      portrait = nowPortrait;
+      dims = designSize(portrait);
+      if (changed && !first) clearPanels();
+    }
+    const size = portrait ? portraitPanelSize({ aspect, vfovDeg: baseFov }) : { w: PANEL_W, h: PANEL_H };
+    if (!geo || Math.abs(geo.parameters.width - size.w) > 0.01 || Math.abs(geo.parameters.height - size.h) > 0.01) {
+      const fresh = panelGeometry(size.w, size.h);
+      if (geo) geo.dispose();
+      geo = fresh;
+      disposables.push(geo);
+      for (const m of meshes) m.geometry = geo;
+    }
+    stepDeg = portrait ? portraitStepDeg(size.w, { radius: RADIUS }) : STEP_DEG;
+    // portrait: the view sits a little higher so the ENTER box has room below the panel
+    camera.clearViewOffset();
+    if (portrait) camera.setViewOffset(width(), height(), 0, height() * 0.06, width(), height());
     camera.updateProjectionMatrix();
   }
-  applyFov();
 
   const tint = new Color(items[index]?.color || "#38bdf8"); // follows the focused lens colour
   const tintTo = new Color(tint);
@@ -359,16 +427,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
   let pulseT = 1;
 
   // ── panels: a small reusable pool of curved planes with the hologram shader ──
-  const geo = new PlaneGeometry(PANEL_W, PANEL_H, 28, 1);
-  {
-    const p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const u = p.getX(i) / (PANEL_W / 2);
-      p.setZ(i, 0.55 * u * u); // edges swing toward the viewer, like the panels in a cockpit
-    }
-    geo.computeVertexNormals();
-  }
-  disposables.push(geo);
+  applyLayout(true);
   const blank = new CanvasTexture(document.createElement("canvas"));
   disposables.push(blank);
   const pool = [];
@@ -383,6 +442,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
     const mesh = new Mesh(geo, mat);
     mesh.visible = false;
     scene.add(mesh);
+    meshes.push(mesh);
     pool.push({ mesh, mat, item: -1, alpha: 0 });
     disposables.push(mat);
   }
@@ -394,11 +454,12 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
   function makeTexture(e, tier) {
     if (e.tex) e.tex.dispose();
     const cv = document.createElement("canvas");
-    cv.width = Math.round(LOGICAL_W * tier);
-    cv.height = Math.round(LOGICAL_H * tier);
+    cv.width = Math.round(dims.W * tier);
+    cv.height = Math.round(dims.H * tier);
     e.canvas = cv;
     e.tier = tier;
-    paintPanel(cv, e.item, e.image);
+    e.dims = dims;
+    paintPanel(cv, e.item, e.image, dims.W, dims.H);
     const tex = new CanvasTexture(cv);
     tex.colorSpace = SRGBColorSpace;
     tex.generateMipmaps = true;
@@ -414,7 +475,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
     img.onload = () => {
       if (e.dead) return;
       e.image = img;
-      paintPanel(e.canvas, e.item, img);
+      paintPanel(e.canvas, e.item, img, e.dims.W, e.dims.H);
       e.tex.needsUpdate = true;
       dirty = true;
     };
@@ -434,6 +495,13 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
       makeTexture(e, near ? TIER_HI : TIER_LO);
     }
     return e;
+  }
+  // drop every painted panel (the shape of the paint changed): they are repainted on next use
+  function clearPanels() {
+    for (const e of cache.values()) { e.dead = true; e.tex.dispose(); }
+    cache.clear();
+    for (const p of pool) p.item = -1;
+    dirty = true;
   }
   function freeFar(pos) {
     for (const [i, e] of cache) {
@@ -587,7 +655,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
       const u = p.mat.uniforms;
       const tex = textureFor(w.i, w.d).tex;
       if (u.map.value !== tex) u.map.value = tex;
-      const pose = panelPose(w.d, { stepDeg: STEP_DEG, radius: RADIUS });
+      const pose = panelPose(w.d, { stepDeg, radius: RADIUS });
       const a = Math.abs(w.d);
       // entrance: panels fly in from a wider, lower, tilted ring, nearest first
       const e = reducedMotion ? 1 : easeOutCubic(clamp01(intro * 2.2 - a * 0.16));
@@ -709,7 +777,7 @@ export function createHall3d({ container, items, index = 0, reducedMotion = fals
     resize() {
       if (disposed) return;
       renderer.setSize(width(), height(), false);
-      applyFov();
+      applyLayout();
       kick();
     },
     setItems(next) {

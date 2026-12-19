@@ -1,5 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { ringOffset, visiblePanels, panelPose, settleIndex, stepsTo, wrapIndex, panelCaption, corsImageUrl, VISIBLE } from "./hallLayout";
+import { ringOffset, visiblePanels, panelPose, settleIndex, stepsTo, wrapIndex, panelCaption, corsImageUrl, VISIBLE, isPortrait, designSize, portraitPanelSize, portraitStepDeg } from "./hallLayout";
+
+describe("portrait panels", () => {
+  it("is portrait only when the screen is taller than wide", () => {
+    expect(isPortrait(368 / 812)).toBe(true);
+    expect(isPortrait(1)).toBe(false);
+    expect(isPortrait(16 / 9)).toBe(false);
+  });
+
+  it("paints 3:4 when portrait and 4:3 otherwise", () => {
+    expect(designSize(true)).toEqual({ W: 480, H: 640 });
+    expect(designSize(false)).toEqual({ W: 640, H: 480 });
+  });
+
+  it("sizes the focused panel to about 72% of the screen width, 3:4, and caps it on short screens", () => {
+    for (const aspect of [368 / 812, 390 / 844, 430 / 932]) {
+      const vfov = 92;
+      const { w, h } = portraitPanelSize({ aspect, vfovDeg: vfov });
+      expect(h / w).toBeCloseTo(4 / 3);
+      // on-screen share of the width: world width × focus scale over the visible width
+      const dist = 9 * 0.96;
+      const visibleW = 2 * dist * Math.tan((vfov * Math.PI) / 360) * aspect;
+      expect((w * 1.1) / visibleW).toBeCloseTo(0.72, 2);
+    }
+    // 360×640: the height cap wins, so the panel is narrower than 78% of the width
+    const short = portraitPanelSize({ aspect: 360 / 640, vfovDeg: 89 });
+    const dist = 9 * 0.96;
+    const visibleW = 2 * dist * Math.tan((89 * Math.PI) / 360) * (360 / 640);
+    expect((short.w * 1.1) / visibleW).toBeLessThan(0.72);
+    expect((short.w * 1.1) / visibleW).toBeGreaterThan(0.6);
+  });
+
+  it("spaces the ring so the focused panel does not cover its neighbours", () => {
+    const { w } = portraitPanelSize({ aspect: 368 / 812, vfovDeg: 92 });
+    const step = portraitStepDeg(w);
+    expect(step).toBeGreaterThan(27);
+    // neighbour centre sits beyond the focused panel's edge (both halves, plus the gap)
+    const gapAtRing = 9 * Math.sin((step * Math.PI) / 180) - (w * 1.1) / 2 - (w * 0.92) / 2;
+    expect(gapAtRing).toBeGreaterThanOrEqual(0.04);
+    expect(portraitStepDeg(1)).toBe(27); // small panels keep the landscape step
+  });
+});
 
 describe("hall layout", () => {
   it("wraps offsets round the ring", () => {

@@ -338,6 +338,11 @@ const narrating = computed(() => String(speakingId.value || "").startsWith("hall
   .hall-arrow { display: none; }
   .hall-name { font-size: 1.25rem; }
 }
+/* no WebGL on a narrow screen: the cards are portrait (3:4) like the 3D panels */
+@media (max-width: 700px) {
+  .hall-row { padding: 0 calc(50% - 31vw); }
+  .hall-card { flex: none; width: 62vw; max-width: 280px; height: auto; aspect-ratio: 3 / 4; }
+}
 @media (prefers-reduced-motion: reduce) {
   .hall, .hall-enter, .hall-enter::after, .hall-armed, .hall-wave.on i { animation: none; }
   .hall-card { transition: none; }

@@ -46,6 +46,34 @@ export function panelPose(d, { stepDeg = STEP_DEG, radius = 9, visible = VISIBLE
   };
 }
 
+// Tall screens (phones held upright) get portrait panels; landscape screens keep 4:3.
+export const isPortrait = (aspect) => aspect < 1;
+
+// Design-space size the artwork and text are painted in (pixels, before any tier scale).
+export function designSize(portrait) {
+  return portrait ? { W: 480, H: 640 } : { W: 640, H: 480 };
+}
+
+// World size (width, height) of a portrait panel, 3:4, chosen so the focused panel fills
+// `fill` of the screen width at its resting distance. `focusScale` is the extra scale
+// the focused panel gets in panelPose; `focusBack` is how far in front of the ring it stands.
+// On short screens the panel is also capped so its height stays within `maxHeight` of the
+// stage (the ENTER box and the caption need the room below it).
+export function portraitPanelSize({ aspect, vfovDeg, radius = 9, fill = 0.72, maxHeight = 0.52, focusScale = 1.1, focusBack = 0.96 } = {}) {
+  const tanHalfH = Math.tan((vfovDeg * Math.PI) / 360) * aspect; // horizontal half-angle, tangent
+  const dist = radius * focusBack;
+  const share = Math.min(fill, (maxHeight * 0.75) / aspect); // panel height = 4/3 × width × aspect of the screen
+  const w = Math.max(2.4, Math.min(9, (share * 2 * dist * tanHalfH) / focusScale));
+  return { w, h: (w * 4) / 3 };
+}
+
+// Ring step for portrait panels: wide enough that the focused panel never covers its
+// neighbours, so their inner edges just peek in at the sides of the screen.
+export function portraitStepDeg(panelW, { radius = 9, focusScale = 1.1, sideScale = 0.92, gap = 0.05 } = {}) {
+  const need = (panelW * (focusScale + sideScale)) / 2 + gap; // focused half-width + neighbour half-width + gap
+  return Math.max(STEP_DEG, (Math.asin(Math.min(1, need / radius)) * 180) / Math.PI);
+}
+
 // Clamp or wrap a target index onto the ring.
 export const wrapIndex = (i, n) => (n > 0 ? ((i % n) + n) % n : 0);
 
