@@ -36,7 +36,7 @@ const mmOpacity = page =>
     return p ? parseFloat(p.style.opacity || "0") : -1;
   });
 
-test("any ruler size fits the canvas like the 100 cm one", async ({ page }) => {
+test("small rulers fill the canvas; longer than 100 cm just gets longer", async ({ page }) => {
   await startGame(page);
   const vp = page.viewportSize();
 
@@ -49,7 +49,13 @@ test("any ruler size fits the canvas like the 100 cm one", async ({ page }) => {
     expect(box.width, `${size} cm ruler should fill a good part of the width`)
       .toBeGreaterThan(vp.width * 0.3);
     expect(box.x).toBeGreaterThanOrEqual(-2);
-    expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 2);
+    if (size === "500") {
+      expect(box.width, "500 cm is not squeezed into the screen").toBeGreaterThan(vp.width * 1.5);
+      await page.click("#tFit"); // Fit still shows the whole thing
+      await page.waitForTimeout(900);
+      const all = await page.locator(".scale .body").first().boundingBox();
+      expect(all.x + all.width).toBeLessThanOrEqual(vp.width + 2);
+    } else expect(box.x + box.width).toBeLessThanOrEqual(vp.width + 2);
   }
 });
 

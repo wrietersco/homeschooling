@@ -90,12 +90,16 @@ const snip  = () => { tone(1500, 900, .06, 'square', .10); tone(1500, 900, .06, 
 const chime = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .32, 'sine', .14, i * .08));
 
 /* ---------- constants & state ---------- */
-const ROOTW = 620;  // world px the ROOT ruler always spans, whatever its length in cm
+// Up to 100 cm the root fills the canvas (a 1 cm ruler is drawn as big as a 100 cm
+// one). Beyond that the spacing stays at 6 px/cm and the ruler just gets longer —
+// the canvas is huge, so it is never squeezed to fit.
+const rootCM = len => len >= 100 ? 6 : ROOTW / Math.max(len, .25);
+const ROOTW = 620;  // world px a ROOT ruler under 100 cm is stretched to
 let   CM    = 6;    // pixels per cm — adapts to the root ruler (100 cm → 6, 1 cm → 620)
 const RH = 64;      // ruler height
 const VGAP = 96;    // vertical gap between a scale and its pieces row
 const SNAP_Y = (RH + VGAP) / 2;  // vertical magnet lattice for dragged pieces
-const MINK = .22, MAXK = 400;   // zoom limits: from far above to deep inside one millimetre
+const MINK = .1, MAXK = 400;    // zoom limits: from far above to deep inside one millimetre
 const isMobile = () => matchMedia('(max-width:700px)').matches;
 
 const defs = $('#defs');
@@ -290,7 +294,9 @@ function updateNums() {
       if (!shown) s.lenEl.style.display = 'none';
       else {
         s.lenEl.style.display = '';
-        s.lenEl.setAttribute('x', (s.x + s.len * CM / 2) * k + tx);
+        const a = s.x * k + tx, b = (s.x + s.len * CM) * k + tx;
+        const l = Math.max(a, 0), r = Math.min(b, innerWidth);
+        s.lenEl.setAttribute('x', r - l > 80 ? (l + r) / 2 : (a + b) / 2);
         s.lenEl.setAttribute('y', clamp(top - clamp(12 * k, 10, 26), 16, innerHeight - 16));
       }
     }
@@ -403,7 +409,10 @@ function tweenView(target, dur = 700) {
     applyView();
   }, () => viewTw = null, easeInOutCubic);
 }
-function fitTarget() {
+// The automatic fit never zooms out further than a 100 cm ruler needs: longer
+// boards run off the side (pan along them), with `focusX` kept in view.
+// `whole` (the Fit button) shows everything.
+function fitTarget(whole, focusX) {
   if (!scales.length) return null;
   let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
   scales.forEach(s => {
@@ -419,14 +428,22 @@ function fitTarget() {
   const bookHid = document.body.classList.contains('bookOff');
   const availW = m || bookHid ? innerWidth - 28 : Math.max(innerWidth - 370, 320);
   const availH = m ? innerHeight - 250 : innerHeight - 280;
-  const k = clamp(Math.min(availW / bw, availH / bh), .22, 2.2);
+  const fitW = whole ? bw : Math.min(bw, 100 * 6 + 150);
+  // the Fit button also keeps a long ruler clear of the zoom buttons on the left
+  const k = clamp(Math.min((availW - (whole && !m ? 120 : 0)) / fitW, availH / bh), MINK, 2.2);
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  const mid = m || bookHid ? innerWidth / 2 : availW / 2 + 24;
+  let tx = mid - cx * k;
+  if (bw * k > availW + 1) { // too long for the screen: stay within its two ends
+    const left = mid - availW / 2 - minX * k, right = mid + availW / 2 - maxX * k;
+    tx = focusX == null ? left : clamp(mid - focusX * k, right, left);
+  }
   return {
-    tx: (m || bookHid ? innerWidth / 2 : availW / 2 + 24) - cx * k,
+    tx,
     ty: (m ? 108 + availH / 2 : 90 + (innerHeight - 170) / 2) - cy * k, k };
 }
-function fitView(animate = true, dur = 750) {
-  const target = fitTarget();
+function fitView(animate = true, dur = 750, whole = false, focusX) {
+  const target = fitTarget(whole, focusX);
   if (!target) return;
   if (animate) tweenView(target, dur); else { view = target; applyView(); }
 }
@@ -639,13 +656,11 @@ function setSize(s, v) {
   const from = s.len, isRoot = s.parentId == null;
   tween(650, e => {
     s.len = from + (v - from) * e;
-    // the root always spans ROOTW world px: a 1 cm ruler is drawn as big as a
-    // 100 cm one — only its graduations get finer or coarser
-    if (isRoot) CM = ROOTW / Math.max(s.len, .25);
+    if (isRoot) CM = rootCM(s.len);
     rerender(true); layout(); reposition(false);
   }, () => {
     s.len = v;
-    if (isRoot) CM = ROOTW / v;
+    if (isRoot) CM = rootCM(v);
     rerender(false); layout(); reposition(true); fitView(); urlSync();
   }, easeOutCubic);
   popS(); layout(); reposition(false);
@@ -687,6 +702,8 @@ function startPreview(s, n) {
   startConfirmLoop();
   blip();
   setHint('Look at the lines! Tap the green ✔ to cut!');
+  // a long ruler runs off the screen: step back so every cut line can be seen
+  if (w * view.k > innerWidth - (isMobile() ? 28 : 370)) fitView(true, 500, true);
 }
 function positionConfirm() {
   const st = preview || splitPreview;
@@ -715,7 +732,7 @@ function cancelPreview() {
   $('#confirmBar').hidden = true;
   setHint('Tap a ruler to pick it up! 🖐');
 }
-$('#btnNo').addEventListener('click', () => { blip(); cancelPreview(); });
+$('#btnNo').addEventListener('click', () => { blip(); cancelPreview(); fitView(true, 500); });
 $('#btnYes').addEventListener('click', () => { if (splitPreview) confirmSplit(); else confirmCut(); });
 
 function confirmCut() {
@@ -757,7 +774,7 @@ function confirmCut() {
   confettiAt((s.x + s.len * CM / 2) * view.k + view.tx, (s.y + RH / 2) * view.k + view.ty);
   chime();
   addCard({ L, n, q });
-  fitView(true, 780);
+  fitView(true, 780, false, s.x + Math.min(s.len * CM, 400) / 2);
   let msg;
   if (s.rows.length === 1)
     msg = whole !== n ? `${whole} pieces of ${fmt(q)} cm + one part of ${fmt(partLen)} cm! 🎉`
@@ -836,7 +853,7 @@ function confirmSplit() {
   confettiAt((s.x + a * CM) * view.k + view.tx, (s.y + RH / 2) * view.k + view.ty);
   chime();
   addSplitCard({ L, a, b });
-  fitView(true, 780);
+  fitView(true, 780, false, s.x + a * CM);
   setHint(`${fmt(a)} + ${fmt(b)} = ${fmt(L)} cm! Hold another ruler to split it too! ✂️`);
 }
 
@@ -1256,7 +1273,7 @@ function setHint(text) {
 }
 
 /* ---------- fit / sound / reset ---------- */
-$('#tFit').addEventListener('click', () => { fitView(true, 600); blip(); });
+$('#tFit').addEventListener('click', () => { fitView(true, 600, true); blip(); });
 $('#tSound').addEventListener('click', e => {
   muted = !muted;
   e.currentTarget.innerHTML = (muted ? '🔇' : '🔊') + '<span>Sound</span>';
@@ -1296,7 +1313,7 @@ function doReset() {
 
 /* ---------- world init & intro ---------- */
 function initWorld(drop, len = 100) {
-  CM = len === 100 ? 6 : ROOTW / Math.max(len, .25); // 100 cm ruler → the classic 6 px/cm canvas
+  CM = rootCM(len);
   const root = makeScale(len, MAIN_COLOR);
   root.x = -len * CM / 2; root.y = 0;
   layout(); reposition(false);
