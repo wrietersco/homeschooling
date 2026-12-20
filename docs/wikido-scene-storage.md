@@ -47,6 +47,8 @@ Not done yet. Each step needs the owner's approval. Choose a time away from the 
    firebase deploy --only "functions:generateWikidoTopic,functions:createWikidoGlobeTopic,functions:generateWikidoGlobeScene,functions:addWikidoChildScene,functions:suggestWikidoScenes,functions:planWikidoOutline,functions:generateWikidoSceneImage,functions:generateWikidoImages,functions:adjustWikidoSpots,functions:adjustWikidoAllSpots,functions:saveWikidoTopic,functions:setWikidoTopicStatus,functions:deleteWikidoTopic,functions:attachWikidoAudio,functions:generateWikidoAudios,functions:generateWikidoKokoroAudios,functions:generateWikidoSpotDetails,functions:planWikidoDepth,functions:planWikidoRelinks,functions:reorderWikidoTopics,functions:writeWikidoPerspective,functions:requestWikidoKokoroJob,functions:stopWikidoKokoroJob,functions:getWikidoKokoroJob,functions:wikidoKokoroWorker,functions:generateWikidoMusic,functions:removeWikidoMusic"
    ```
 
+   Check that it exits cleanly. A large deploy can hit Cloud Run 429 errors and leave functions on the old code; redeploy any that failed.
+
 6. App:
 
    ```powershell
