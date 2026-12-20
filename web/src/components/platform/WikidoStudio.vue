@@ -40,6 +40,7 @@ import WikidoAddSceneWizard from "@/components/platform/WikidoAddSceneWizard.vue
 import WikidoPlaceChecklist from "@/components/platform/WikidoPlaceChecklist.vue";
 import { placeChecklist, friendlyError } from "@/lib/wikido/placeWizard";
 import { globeDirectory, buildPlaceholderGlobeSpot } from "../../../../functions/lib/wikidoGlobe.js";
+import { buildChanges } from "../../../../functions/lib/wikidoMerge.js";
 import { mergeVisuals } from "../../../../functions/lib/wikidoSpotArt.js";
 import WikidoArtworkPlan from "./WikidoArtworkPlan.vue";
 import { withKeys, countOutline, removeOutlineNode, runOutline, summarizeRun, retryFailedItems } from "@/lib/wikido/outlineBuild";
@@ -198,15 +199,16 @@ function clipParts(clipId) {
 }
 function applyClipUrl(clipId, url, engine) {
   const { sceneId, hotspotId } = clipParts(clipId);
-  const scene = form.value?.scenes?.[sceneId];
-  if (!scene) return;
-  if (hotspotId) {
-    const spot = scene.hotspots?.find((h) => h.id === hotspotId);
-    if (spot) { spot.audio = url; if (engine) spot.audioEngine = engine; }
-  } else {
-    scene.audio = url;
-    if (engine) scene.audioEngine = engine;
-  }
+  if (!form.value?.scenes?.[sceneId]) return;
+  // the server has stored this recording already
+  adopt((f) => {
+    const scene = f.scenes?.[sceneId];
+    if (!scene) return;
+    const target = hotspotId ? scene.hotspots?.find((h) => h.id === hotspotId) : scene;
+    if (!target) return;
+    target.audio = url;
+    if (engine) target.audioEngine = engine;
+  });
 }
 
 // One chunk through the local bridge: synthesize, then attach each MP3 through
@@ -282,7 +284,6 @@ async function generateVoiceovers({ auto = false } = {}) {
       }
     }
     if (!auto) message.value = `Voiceovers attached: ${voProgress.value.done}/${items.length}${failedIds.length ? ` · failed: ${failedIds.join(", ")}` : ""}.`;
-    snapshot();
     return { recorded, failed: failedIds };
   } catch (e) {
     if (!auto) error.value = e?.message?.replace("internal: ", "") || "Voiceover generation failed.";
@@ -350,7 +351,6 @@ async function generatePremiumAudios() {
       if (res.failed || res.stoppedEarly) break;
     }
     message.value = `Premium audios attached: ${premProgress.value.done}/${items.length}${failed.length ? ` · failed: ${failed.join(", ")}` : ""}.`;
-    snapshot();
   } catch (e) {
     error.value = e?.message?.replace(/^(internal|failed-precondition|invalid-argument): /, "") || "Audio generation failed.";
   } finally {
@@ -424,7 +424,6 @@ async function generateScopedAudios({ hotspotId = "" } = {}) {
       (failed.length ? ` · failed: ${failed.join(", ")}` : "") +
       (stoppedEarly ? " — the shared speech pool ran dry; run again for the rest" : "") +
       ".";
-    snapshot();
   } catch (e) {
     error.value = e?.message?.replace(/^(internal|failed-precondition|invalid-argument): /, "") || "Recording failed.";
   } finally {
@@ -815,6 +814,12 @@ watch(autoLenses, (on) => { try { localStorage.setItem(LENS_AUTO_KEY, on ? "1" :
 function patchLens(topicId, apply) {
   lensPatches.record(topicId, apply);
   if (selectedId.value !== topicId || !form.value) return;
+  adopt(apply);
+}
+// Something the server has already stored goes into the form and into the
+// baseline it is compared with, so the next save sends only the curator's edits
+// (including any typed while a long server step was running).
+function adopt(apply) {
   apply(form.value);
   if (originalJson.value) {
     const snap = JSON.parse(originalJson.value);
@@ -1398,7 +1403,11 @@ async function saveNow() {
   message.value = "";
   const restoreScene = selectedSceneId.value;
   try {
-    const res = await saveWikidoTopic({ topicId: selectedId.value, pack: form.value });
+    // only what changed since loading, so work saved elsewhere meanwhile is kept.
+    // A bundled world has no stored copy yet (no baseline): it goes up whole.
+    const res = await saveWikidoTopic(originalJson.value
+      ? { topicId: selectedId.value, changes: buildChanges(JSON.parse(originalJson.value), form.value) }
+      : { topicId: selectedId.value, pack: form.value });
     const saveMessage = `Saved — ${res.discoveryCount} discoveries.${res.repairs?.length ? " " + res.repairs.join(" ") : ""}`;
     snapshot();
     // adopt the server-normalized doc (missing ids repaired, etc.) — otherwise
@@ -1409,7 +1418,7 @@ async function saveNow() {
     message.value = saveMessage;
     return true;
   } catch (e) {
-    const msg = e?.message?.replace("invalid-argument: ", "") || "Save failed.";
+    const msg = e?.message?.replace(/^(invalid-argument|aborted|failed-precondition): /, "") || "Save failed.";
     // a save blocked by an unreachable scene is exactly what the re-link agent fixes
     error.value = /unreachable from root/i.test(msg)
       ? `${msg} — press “✦ Re-link misplaced scenes” and it will be linked under its proper scene.`
@@ -1433,14 +1442,15 @@ async function generateAllImages() {
     const docs = await fetchAllWikidoTopicsAdmin();
     const doc = docs.find((t) => t.id === selectedId.value);
     if (doc) {
-      for (const [sid, s] of Object.entries(doc.scenes || {})) {
-        if (!form.value.scenes[sid]) continue;
-        form.value.scenes[sid].image.src = s.image?.src || "";
-        form.value.scenes[sid].hotspots = (s.hotspots || []).map((h) => ({ ...h }));
-      }
+      adopt((f) => {
+        for (const [sid, s] of Object.entries(doc.scenes || {})) {
+          if (!f.scenes[sid]) continue;
+          f.scenes[sid].image.src = s.image?.src || "";
+          f.scenes[sid].hotspots = (s.hotspots || []).map((h) => ({ ...h }));
+        }
+      });
     }
     message.value = `Artwork: ${res.generated} generated, ${res.failed} failed.`;
-    snapshot();
   } catch (e) {
     error.value = e?.message?.replace("internal: ", "") || "Artwork generation failed.";
   } finally {
@@ -1455,13 +1465,13 @@ async function regenerateSceneImage(sceneId) {
   error.value = "";
   try {
     const res = await generateWikidoSceneImage({ topicId: selectedId.value, sceneId });
-    const scene = form.value.scenes[sceneId];
-    if (scene) {
+    adopt((f) => {
+      const scene = f.scenes[sceneId];
+      if (!scene) return;
       scene.image.src = res.url;
       mergeVisuals(scene, res.visuals); // subjects the agent chose for abstract spots; spots stay where they were
-    }
+    });
     message.value = "Artwork updated — each spot was painted where it sits. Use ✦ Auto-adjust spots to fine-tune.";
-    snapshot();
   } catch (e) {
     error.value = e?.message?.replace("internal: ", "") || "Artwork generation failed.";
   } finally {
@@ -1903,8 +1913,9 @@ async function autoAdjustSpots() {
   error.value = "";
   try {
     const res = await adjustWikidoSpots({ topicId: selectedId.value, sceneId: selectedSceneId.value });
-    const moved = moveSpotsTo(form.value.scenes[selectedSceneId.value], res.placements);
-    snapshot(); // the callable already persisted the same coordinates
+    const sceneId = selectedSceneId.value;
+    let moved = 0;
+    adopt((f) => { moved = moveSpotsTo(f.scenes[sceneId], res.placements); }); // already persisted by the callable
     placement.value = moved
       ? `Auto-adjusted ${moved} of ${res.total} ${res.total === 1 ? "spot" : "spots"} — drag to fine-tune, then save.`
       : "The agent couldn’t place these spots on this picture — positions are unchanged.";
@@ -1935,11 +1946,13 @@ async function autoAdjustAllSpots() {
     const docs = await fetchAllWikidoTopicsAdmin();
     const doc = docs.find((t) => t.id === selectedId.value);
     if (doc) {
-      for (const [sid, s] of Object.entries(doc.scenes || {})) {
-        if (form.value.scenes[sid]) form.value.scenes[sid].hotspots = (s.hotspots || []).map((h) => ({ ...h }));
-      }
+      // the callable already persisted these
+      adopt((f) => {
+        for (const [sid, s] of Object.entries(doc.scenes || {})) {
+          if (f.scenes[sid]) f.scenes[sid].hotspots = (s.hotspots || []).map((h) => ({ ...h }));
+        }
+      });
     }
-    snapshot(); // the callable already persisted the same coordinates
     const moved = (res.results || []).reduce((n, r) => n + (r.placed || 0), 0);
     if (!res.adjusted && !res.failed) {
       message.value = "No scenes have generated artwork yet — paint them first, then auto-adjust.";

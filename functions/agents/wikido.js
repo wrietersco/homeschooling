@@ -62,9 +62,12 @@ import { getKokoroEngine } from "../lib/wikidoKokoro.js";
 import { generateReviewedTopic } from "../lib/wikidoGeneration.js";
 import { validatePackCrossTopicDoorways } from "../lib/wikidoHierarchy.js";
 import { repairWikidoEdits } from "../lib/wikidoEdits.js";
+import { mergeChanges } from "../lib/wikidoMerge.js";
+import {
+  COLLECTION, isSplit, withoutUndefined, readTopic, createTopic, mutateTopic, mutateScene, deleteTopic, knownWorlds,
+} from "../lib/wikidoStore.js";
 import { bundledWikidoWorlds } from "../lib/wikidoBundledWorlds.js";
 
-const COLLECTION = "wikidoTopics";
 
 // The platform's configured image model (AI configuration → image). Scenes need
 // a Gemini model (16:9 + reference picture), so an OpenAI / Imagen choice made
@@ -93,19 +96,24 @@ function topicsCol() {
   return getFirestore().collection(COLLECTION);
 }
 
-// Firestore rejects undefined values — strip them from any write payload.
-export function withoutUndefined(value) {
-  if (Array.isArray(value)) return value.map((v) => withoutUndefined(v)).filter((v) => v !== undefined);
-  if (value && typeof value === "object") {
-    const out = {};
-    for (const [k, v] of Object.entries(value)) {
-      if (v === undefined) continue;
-      out[k] = withoutUndefined(v);
-    }
-    return out;
-  }
-  return value;
+const GONE = "That topic no longer exists.";
+
+// the whole world, whichever layout it is stored in
+async function loadPack(topicId) {
+  const found = await readTopic(getFirestore(), topicId);
+  if (!found) throw new HttpsError("not-found", GONE);
+  return found.pack;
 }
+
+// change a world inside one transaction (see lib/wikidoStore.js)
+function changeTopic(topicId, mutator) {
+  return mutateTopic(getFirestore(), topicId, (pack) => {
+    if (!pack) throw new HttpsError("not-found", GONE);
+    return mutator(pack);
+  });
+}
+
+export { withoutUndefined };
 
 // Image model call pinned to a 16:9 canvas (the platform's storybook helper is
 // 1:1 — scenes need widescreen). Same endpoint + retry posture as imageGen.
@@ -186,14 +194,12 @@ export const generateWikidoTopic = onCall(
     normalized.id = id;
 
     const now = Date.now();
-    await topicsCol().doc(id).set({
+    await createTopic(db, id, {
       ...normalized,
       status: "draft",
       origin: "studio",
-      discoveryCount: countDiscoveries(normalized),
       createdBy: uid,
       createdAt: now,
-      updatedAt: now,
     });
     return { id, title: normalized.title, scenes: Object.keys(normalized.scenes).length, discoveries: countDiscoveries(normalized), fixes };
   }
@@ -234,7 +240,7 @@ export const createWikidoGlobeTopic = onCall(
     const id = uniquePackId(shell.title, existing.docs.map((d) => d.id));
     const hubId = "globe";
     const now = Date.now();
-    await topicsCol().doc(id).set(withoutUndefined({
+    await createTopic(getFirestore(), id, {
       id,
       title: shell.title,
       tagline: shell.tagline,
@@ -253,11 +259,9 @@ export const createWikidoGlobeTopic = onCall(
       },
       status: "draft",
       origin: "studio",
-      discoveryCount: 0,
       createdBy: uid,
       createdAt: now,
-      updatedAt: now,
-    }));
+    });
     return { id, title: shell.title };
   }
 );
@@ -278,10 +282,7 @@ export const generateWikidoGlobeScene = onCall(
     if (!topicId || !query) throw new HttpsError("invalid-argument", "Name a place to pin, e.g. “Pakistan” or “Lahore”.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
 
-    const docRef = topicsCol().doc(topicId);
-    const snap = await docRef.get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
     if (!isGlobePack(pack)) throw new HttpsError("failed-precondition", "“Pin a place” works on globe worlds — this topic is a picture world.");
     const hub = pack.scenes?.[pack.rootSceneId];
     if (!hub) throw new HttpsError("failed-precondition", "This globe world has no hub scene — recreate it.");
@@ -351,52 +352,61 @@ export const generateWikidoGlobeScene = onCall(
       throw new HttpsError("internal", `The generated scene was incomplete: ${childErrors.concat(fixes).slice(0, 5).join(" · ")}`);
     }
 
-    // unique scene id within the topic
-    let sceneId = child.id;
-    let n = 2;
-    while (pack.scenes[sceneId]) sceneId = `${child.id}-${n++}`;
-    child.id = sceneId;
+    // add to the world as it is NOW: writing the scene took a while
+    return changeTopic(topicId, (fresh) => {
+      const hub = fresh.scenes[fresh.rootSceneId];
+      const pinned = (hub.hotspots || []).find((h) => norm(h.label) === norm(place.name) || h.id === slugName(place.name));
+      const placeholder = pinned && !pinned.childSceneId ? pinned : null;
+      if (pinned && !placeholder) {
+        throw new HttpsError("failed-precondition", `“${place.name}” is already pinned on this globe (“${pinned.label}”).`);
+      }
 
-    // 4) pin the doorway on the globe hub (unique spot id, creation order =
-    //    the sequence children explore in)
-    let spot = buildGlobeHubSpot({
-      place,
-      label: parsed.hotspot?.label || place.name,
-      blurb: parsed.hotspot?.blurb || "",
-      childSceneId: sceneId,
-      info: { title: child.title, body: [child.narration] },
-    });
-    let hotspots;
-    if (placeholder) {
-      // fill the placeholder in place: it keeps its id, coordinates, level and
-      // position in the explore order — and its on/off switch, which stays the
-      // curator's call
-      spot = withoutUndefined({
-        ...placeholder,
-        blurb: spot.blurb,
+      // unique scene id within the topic
+      let sceneId = child.id;
+      let n = 2;
+      while (fresh.scenes[sceneId]) sceneId = `${child.id}-${n++}`;
+      const scene = { ...child, id: sceneId };
+
+      // 4) pin the doorway on the globe hub (unique spot id, creation order =
+      //    the sequence children explore in)
+      let spot = buildGlobeHubSpot({
+        place,
+        label: parsed.hotspot?.label || place.name,
+        blurb: parsed.hotspot?.blurb || "",
         childSceneId: sceneId,
-        info: spot.info,
+        info: { title: scene.title, body: [scene.narration] },
       });
-      hotspots = (hub.hotspots || []).map((h) => (h.id === placeholder.id ? spot : h));
-    } else {
-      let m = 2;
-      const takenSpotIds = new Set((hub.hotspots || []).map((h) => h.id));
-      while (takenSpotIds.has(spot.id)) spot.id = `${spot.id}-${m++}`;
-      hotspots = [...(hub.hotspots || []), spot];
-    }
-    const scenes = { ...pack.scenes, [sceneId]: child, [pack.rootSceneId]: { ...hub, hotspots } };
-    await docRef.update(withoutUndefined({
-      scenes,
-      discoveryCount: countDiscoveries({ scenes }),
-      updatedAt: Date.now(),
-    }));
-    return {
-      sceneId,
-      title: child.title,
-      spot,
-      filledPlaceholder: Boolean(placeholder),
-      place: { name: place.name, level: place.level, lat: place.lat, lng: place.lng, via: place.via, country: place.country },
-    };
+      let hotspots;
+      if (placeholder) {
+        // fill the placeholder in place: it keeps its id, coordinates, level and
+        // position in the explore order — and its on/off switch, which stays the
+        // curator's call
+        spot = withoutUndefined({
+          ...placeholder,
+          blurb: spot.blurb,
+          childSceneId: sceneId,
+          info: spot.info,
+        });
+        hotspots = (hub.hotspots || []).map((h) => (h.id === placeholder.id ? spot : h));
+      } else {
+        let m = 2;
+        const takenSpotIds = new Set((hub.hotspots || []).map((h) => h.id));
+        while (takenSpotIds.has(spot.id)) spot.id = `${spot.id}-${m++}`;
+        hotspots = [...(hub.hotspots || []), spot];
+      }
+
+      const scenes = { ...fresh.scenes, [sceneId]: scene, [fresh.rootSceneId]: { ...hub, hotspots } };
+      return {
+        pack: { ...fresh, scenes },
+        result: {
+          sceneId,
+          title: scene.title,
+          spot,
+          filledPlaceholder: Boolean(placeholder),
+          place: { name: place.name, level: place.level, lat: place.lat, lng: place.lng, via: place.via, country: place.country },
+        },
+      };
+    });
   }
 );
 
@@ -411,10 +421,7 @@ export const addWikidoChildScene = onCall(
     const focus = String(request.data?.focus || "").trim().slice(0, 300);
     if (!topicId || !parentSceneId) throw new HttpsError("invalid-argument", "Missing topic or parent scene.");
 
-    const docRef = topicsCol().doc(topicId);
-    const snap = await docRef.get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
     const parent = pack.scenes?.[parentSceneId];
     if (!parent) throw new HttpsError("invalid-argument", "The parent scene no longer exists.");
     if (isGlobeHub(pack, parentSceneId)) {
@@ -458,38 +465,36 @@ export const addWikidoChildScene = onCall(
       throw new HttpsError("internal", `The generated scene was incomplete: ${childErrors.concat(fixes).slice(0, 5).join(" · ")}`);
     }
 
-    // unique scene id within the topic
-    let sceneId = child.id;
-    let n = 2;
-    while (pack.scenes[sceneId]) sceneId = `${child.id}-${n++}`;
-    child.id = sceneId;
+    // add to the world as it is NOW: writing the scene took a while
+    return changeTopic(topicId, (fresh) => {
+      const freshParent = fresh.scenes[parentSceneId];
+      if (!freshParent) throw new HttpsError("invalid-argument", "The parent scene no longer exists.");
+      // unique scene id within the topic
+      let sceneId = child.id;
+      let n = 2;
+      while (fresh.scenes[sceneId]) sceneId = `${child.id}-${n++}`;
+      const scene = { ...child, id: sceneId };
 
-    const doorway = {
-      label: String(parsed.hotspot?.label || label || child.title).slice(0, 60),
-      blurb: String(parsed.hotspot?.blurb || `Step inside: ${child.title}`).slice(0, 90),
-      x: Number.isFinite(+parsed.hotspot?.x) ? Math.min(96, Math.max(4, +parsed.hotspot.x)) : 50,
-      y: Number.isFinite(+parsed.hotspot?.y) ? Math.min(96, Math.max(4, +parsed.hotspot.y)) : 50,
-      childSceneId: sceneId,
-      info: {
-        title: child.title,
-        body: [child.narration],
-      },
-    };
+      const doorway = {
+        label: String(parsed.hotspot?.label || label || scene.title).slice(0, 60),
+        blurb: String(parsed.hotspot?.blurb || `Step inside: ${scene.title}`).slice(0, 90),
+        x: Number.isFinite(+parsed.hotspot?.x) ? Math.min(96, Math.max(4, +parsed.hotspot.x)) : 50,
+        y: Number.isFinite(+parsed.hotspot?.y) ? Math.min(96, Math.max(4, +parsed.hotspot.y)) : 50,
+        childSceneId: sceneId,
+        info: {
+          title: scene.title,
+          body: [scene.narration],
+        },
+      };
 
-    const scenes = { ...pack.scenes, [sceneId]: child };
-    // drop stale local spots that still open the new scene id; cross-topic
-    // doorways (childTopicId) are never touched — their scene id belongs to
-    // another world's namespace
-    const parentHotspots = (pack.scenes[parentSceneId].hotspots || []).filter((h) => h.childTopicId || h.childSceneId !== sceneId);
-    parentHotspots.push(doorway);
-    scenes[parentSceneId] = { ...pack.scenes[parentSceneId], hotspots: parentHotspots };
-
-    await docRef.update({
-      scenes,
-      discoveryCount: countDiscoveries({ scenes }),
-      updatedAt: Date.now(),
+      // drop stale local spots that still open the new scene id; cross-topic
+      // doorways (childTopicId) are never touched — their scene id belongs to
+      // another world's namespace
+      const hotspots = (freshParent.hotspots || []).filter((h) => h.childTopicId || h.childSceneId !== sceneId);
+      hotspots.push(doorway);
+      const scenes = { ...fresh.scenes, [sceneId]: scene, [parentSceneId]: { ...freshParent, hotspots } };
+      return { pack: { ...fresh, scenes }, result: { sceneId, title: scene.title, hotspots: scene.hotspots.length } };
     });
-    return { sceneId, title: child.title, hotspots: child.hotspots.length };
   }
 );
 
@@ -506,9 +511,7 @@ export const suggestWikidoScenes = onCall(
     if (!topicId || !parentSceneId) throw new HttpsError("invalid-argument", "Missing topic or scene.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
 
-    const snap = await topicsCol().doc(topicId).get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
     const parent = pack.scenes?.[parentSceneId];
     if (!parent) throw new HttpsError("invalid-argument", "That scene no longer exists.");
 
@@ -553,9 +556,7 @@ export const planWikidoOutline = onCall(
     if (!topicId || !parentSceneId) throw new HttpsError("invalid-argument", "Missing topic or scene.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
 
-    const snap = await topicsCol().doc(topicId).get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
     const parent = pack.scenes?.[parentSceneId];
     if (!parent) throw new HttpsError("invalid-argument", "That scene no longer exists.");
 
@@ -634,13 +635,14 @@ async function generateSceneImageFor(pack, topicId, sceneId, uid = null) {
   // Spots stay exactly where the curator put them — the prompt aimed the
   // artwork at those positions. ✦ Auto-adjust is the curator's optional
   // follow-up; pins are never moved silently.
-  await topicsCol().doc(topicId).set(
-    {
-      scenes: { [sceneId]: { ...scene, image: { src: url, alt }, hotspots } },
-      updatedAt: Date.now(),
-    },
-    { merge: true }
-  );
+  // a new picture can open a doorway, so the shelf summary is recounted
+  await changeTopic(topicId, (fresh) => {
+    const current = fresh.scenes[sceneId];
+    if (!current) return { pack: null }; // deleted while it was being painted
+    const spots = (current.hotspots || []).map((h) => (visuals[h.id] ? { ...h, visual: visuals[h.id] } : h));
+    fresh.scenes[sceneId] = { ...current, image: { src: url, alt }, hotspots: spots };
+    return { pack: fresh };
+  });
   return { url, placements: [], visuals };
 }
 
@@ -692,6 +694,14 @@ async function placeSceneSpots(scene, { mime, data, alt }) {
   }
 }
 
+// write agent-placed coordinates onto the scene as it is stored now
+function movePins(topicId, sceneId, placements) {
+  return mutateScene(getFirestore(), topicId, sceneId, (scene) => {
+    if (!scene) throw new Error("That scene was deleted.");
+    return { ...scene, hotspots: applySpotPlacements(scene.hotspots, placements) };
+  });
+}
+
 export const generateWikidoSceneImage = onCall(
   { secrets: ["GEMINI_API_KEY"], timeoutSeconds: 180 },
   async (request) => {
@@ -700,9 +710,7 @@ export const generateWikidoSceneImage = onCall(
     const sceneId = slugify(String(request.data?.sceneId || ""));
     if (!topicId || !sceneId) throw new HttpsError("invalid-argument", "Missing topic or scene.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
-    const snap = await topicsCol().doc(topicId).get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
     if (!pack.scenes?.[sceneId]) throw new HttpsError("invalid-argument", "Unknown scene.");
     if (isGlobeHub(pack, sceneId)) {
       throw new HttpsError("failed-precondition", "The globe hub renders code, not artwork — there is nothing to paint.");
@@ -725,9 +733,7 @@ export const generateWikidoImages = onCall(
     const topicId = slugify(String(request.data?.topicId || ""));
     if (!topicId) throw new HttpsError("invalid-argument", "Missing topic.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
-    const snap = await topicsCol().doc(topicId).get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
     const missing = Object.values(pack.scenes)
       // a globe hub renders code, not artwork — never paint it
       .filter((s) => !(isGlobePack(pack) && s.id === pack.rootSceneId))
@@ -761,10 +767,7 @@ export const adjustWikidoSpots = onCall(
     const sceneId = slugify(String(request.data?.sceneId || ""));
     if (!topicId || !sceneId) throw new HttpsError("invalid-argument", "Missing topic or scene.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
-    const docRef = topicsCol().doc(topicId);
-    const snap = await docRef.get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
     const scene = pack.scenes?.[sceneId];
     if (!scene) throw new HttpsError("invalid-argument", "Unknown scene.");
     if (!(scene.hotspots || []).length) throw new HttpsError("failed-precondition", "This scene has no spots to place yet — add them first.");
@@ -788,15 +791,7 @@ export const adjustWikidoSpots = onCall(
     if (!image) throw new HttpsError("internal", "Could not load this scene's picture — try again.");
 
     const { placements } = await placeSceneSpots(scene, image);
-    if (placements.length) {
-      await docRef.set(
-        {
-          scenes: { [sceneId]: { hotspots: applySpotPlacements(scene.hotspots, placements) } },
-          updatedAt: Date.now(),
-        },
-        { merge: true }
-      );
-    }
+    if (placements.length) await movePins(topicId, sceneId, placements);
     return { placements, placed: placements.length, total: (scene.hotspots || []).length };
   }
 );
@@ -814,9 +809,7 @@ export const adjustWikidoAllSpots = onCall(
     const topicId = slugify(String(request.data?.topicId || ""));
     if (!topicId) throw new HttpsError("invalid-argument", "Missing topic.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
-    const snap = await topicsCol().doc(topicId).get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
 
     const results = [];
     let adjusted = 0;
@@ -833,15 +826,7 @@ export const adjustWikidoAllSpots = onCall(
           data: Buffer.from(await res.arrayBuffer()).toString("base64"),
         };
         const { placements } = await placeSceneSpots(scene, image);
-        if (placements.length) {
-          await topicsCol().doc(topicId).set(
-            {
-              scenes: { [scene.id]: { hotspots: applySpotPlacements(scene.hotspots, placements) } },
-              updatedAt: Date.now(),
-            },
-            { merge: true }
-          );
-        }
+        if (placements.length) await movePins(topicId, scene.id, placements);
         results.push({ sceneId: scene.id, title: scene.title, placed: placements.length, total: scene.hotspots.length });
         adjusted += 1;
       } catch (e) {
@@ -855,35 +840,67 @@ export const adjustWikidoAllSpots = onCall(
 );
 
 // ── Curation ──────────────────────────────────────────────────────────────────
+// The Studio sends `changes` (only what the curator edited), merged here onto
+// what is stored now. `pack` (the whole world) is what older Studio tabs send:
+// still accepted for single-document worlds, refused for split ones, where it
+// could overwrite newer scenes with stale ones.
 export const saveWikidoTopic = onCall(async (request) => {
   requireSuperAdmin(request);
   const topicId = slugify(String(request.data?.topicId || ""));
   const incoming = request.data?.pack;
-  if (!topicId || !incoming) throw new HttpsError("invalid-argument", "Missing topic or content.");
-  const docRef = topicsCol().doc(topicId);
-  const snap = await docRef.get();
-  const creatingBundle = !snap.exists && bundledWikidoWorlds.some((world) => world.id === topicId);
-  if (!snap.exists && !creatingBundle) throw new HttpsError("not-found", "That topic no longer exists.");
+  const changes = request.data?.changes;
+  if (!topicId || (!incoming && !changes)) throw new HttpsError("invalid-argument", "Missing topic or content.");
+  const db = getFirestore();
+  const snap = await topicsCol().doc(topicId).get();
+  const creatingBundle = !snap.exists && Boolean(incoming) && bundledWikidoWorlds.some((world) => world.id === topicId);
+  if (!snap.exists && !creatingBundle) throw new HttpsError("not-found", GONE);
+  if (snap.exists && !changes && isSplit(snap.data())) {
+    throw new HttpsError("failed-precondition", "This world now saves scene by scene. Reload the Studio, then make your edit again.");
+  }
+  const worlds = [...bundledWikidoWorlds, ...(await knownWorlds(db, topicId))];
 
   // Normalize first: repairs missing/duplicate hotspot ids from their labels,
   // keeps recorded-audio references, and injects the canonical document id (the
   // studio form deliberately strips `id` — the server owns it). Then validate as
   // a draft (artwork may still be pending; publishing is the strict gate).
-  const repair = repairWikidoEdits({ ...incoming, id: topicId }, [...bundledWikidoWorlds, ...(await topicsCol().get()).docs.map(d => ({ ...d.data(), id: d.id }))]);
-  const { pack: normalized, errors } = normalizeForSave(repair.pack, topicId);
-  if (errors.length) {
-    throw new HttpsError("invalid-argument", `Fix these before saving: ${errors.slice(0, 5).join(" · ")}`);
+  const prepare = (edited) => {
+    const repair = repairWikidoEdits({ ...edited, id: topicId }, worlds);
+    const { pack: normalized, errors } = normalizeForSave(repair.pack, topicId);
+    if (errors.length) {
+      throw new HttpsError("invalid-argument", `Fix these before saving: ${errors.slice(0, 5).join(" · ")}`);
+    }
+    // the music list is server-owned (generateWikidoMusic / removeWikidoMusic): a
+    // Studio copy loaded earlier must never overwrite it
+    delete normalized.music;
+    // whole scenes the repair drops are kept beside the edit, never just lost
+    const removed = Object.fromEntries(Object.entries(edited.scenes || {}).filter(([id]) => !repair.pack.scenes?.[id]));
+    const backups = repair.repairs.length
+      ? [{ ...(incoming ? { pack: incoming } : { changes }), removed, repairs: repair.repairs, createdAt: Date.now() }]
+      : [];
+    return { normalized, backups, result: { saved: true, discoveryCount: countDiscoveries(normalized), repairs: repair.repairs } };
+  };
+
+  if (creatingBundle) {
+    const { normalized, backups, result } = prepare(incoming);
+    normalized.status = "draft"; // Publishing uses the normal strict gate.
+    await createTopic(db, topicId, normalized);
+    for (const backup of backups) await topicsCol().doc(topicId).collection("editBackups").add(withoutUndefined(backup));
+    return result;
   }
-  if (creatingBundle) normalized.status = "draft"; // Publishing uses the normal strict gate.
-  if (repair.repairs.length) {
-    await docRef.collection("editBackups").add(withoutUndefined({ pack: incoming, repairs: repair.repairs, createdAt: Date.now() }));
-  }
-  // the music list is server-owned (generateWikidoMusic / removeWikidoMusic): a
-  // Studio copy loaded earlier must never overwrite it
-  delete normalized.music;
-  // Replace the complete scene map: recursive merge resurrects deleted scenes.
-  await docRef.set(withoutUndefined({ ...(snap.exists ? snap.data() : {}), ...normalized, updatedAt: Date.now() }));
-  return { saved: true, discoveryCount: countDiscoveries(normalized), repairs: repair.repairs };
+
+  return changeTopic(topicId, (stored) => {
+    let edited = incoming;
+    if (changes) {
+      const merged = mergeChanges(stored, changes);
+      if (merged.conflicts.length) {
+        throw new HttpsError("aborted", `Someone else changed the same thing since you opened it (${merged.conflicts.slice(0, 3).join(", ")}). Nothing was saved. Reload the Studio and make your edit again.`);
+      }
+      edited = merged.pack;
+    }
+    const { normalized, backups, result } = prepare(edited);
+    // the normalized scene map is the whole truth: a recursive merge would resurrect deleted scenes
+    return { pack: { ...stored, ...normalized }, backups, result };
+  });
 });
 
 export const setWikidoTopicStatus = onCall(async (request) => {
@@ -892,49 +909,47 @@ export const setWikidoTopicStatus = onCall(async (request) => {
   const status = String(request.data?.status || "");
   if (!topicId) throw new HttpsError("invalid-argument", "Missing topic.");
   if (!["draft", "published"].includes(status)) throw new HttpsError("invalid-argument", "Status must be draft or published.");
-  const docRef = topicsCol().doc(topicId);
-  const snap = await docRef.get();
-  if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-  const pack = snap.data();
-  const nextDoc = { ...pack, status, updatedAt: Date.now() };
-  let repairs = [];
-  if (status === "published") {
-    // Publishing is the strict gate — but the system repairs what is trivially
-    // repairable first (missing hotspot ids from older builds, etc.), persists
-    // the repaired pack, and blocks only on what genuinely cannot ship.
-    const repair = repairWikidoEdits({ ...pack, id: topicId }, [...bundledWikidoWorlds, ...(await topicsCol().get()).docs.map(d => ({ ...d.data(), id: d.id }))]);
-    repairs = repair.repairs;
-    const { pack: normalized } = normalizeForSave(repair.pack, topicId);
-    if (repair.repairs.length) await docRef.collection("editBackups").add(withoutUndefined({ pack, repairs: repair.repairs, createdAt: Date.now() }));
-    nextDoc.id = topicId;
-    nextDoc.discoveryCount = countDiscoveries(normalized);
-    nextDoc.scenes = normalized.scenes;
-    nextDoc.rootSceneId = normalized.rootSceneId;
-    nextDoc.title = normalized.title || nextDoc.title;
-    nextDoc.tagline = normalized.tagline || nextDoc.tagline;
-    nextDoc.emoji = normalized.emoji || nextDoc.emoji;
-    nextDoc.artStyle = normalized.artStyle || nextDoc.artStyle;
-    // a perspective still being made (no picture / no spots yet) never blocks
-    // publishing — children simply don't see that lens until it is ready
-    const strictErrors = validateTopicPack(dropUnreadyLenses(nextDoc));
-    if (strictErrors.length) {
-      throw new HttpsError("failed-precondition", `Cannot publish yet: ${strictErrors.slice(0, 5).join(" · ")}`);
+  const worlds = status === "published" ? [...bundledWikidoWorlds, ...(await knownWorlds(getFirestore(), topicId))] : [];
+  return changeTopic(topicId, (pack) => {
+    const nextDoc = { ...pack, status, updatedAt: Date.now() };
+    let repairs = [];
+    const backups = [];
+    if (status === "published") {
+      // Publishing is the strict gate — but the system repairs what is trivially
+      // repairable first (missing hotspot ids from older builds, etc.), persists
+      // the repaired pack, and blocks only on what genuinely cannot ship.
+      const repair = repairWikidoEdits({ ...pack, id: topicId }, worlds);
+      repairs = repair.repairs;
+      const { pack: normalized } = normalizeForSave(repair.pack, topicId);
+      if (repair.repairs.length) {
+        const removed = Object.fromEntries(Object.entries(pack.scenes).filter(([id]) => !repair.pack.scenes[id]));
+        backups.push({ ...(isSplit(pack) ? { removed } : { pack }), repairs: repair.repairs, createdAt: Date.now() });
+      }
+      nextDoc.id = topicId;
+      nextDoc.discoveryCount = countDiscoveries(normalized);
+      nextDoc.scenes = normalized.scenes;
+      nextDoc.rootSceneId = normalized.rootSceneId;
+      nextDoc.title = normalized.title || nextDoc.title;
+      nextDoc.tagline = normalized.tagline || nextDoc.tagline;
+      nextDoc.emoji = normalized.emoji || nextDoc.emoji;
+      nextDoc.artStyle = normalized.artStyle || nextDoc.artStyle;
+      // a perspective still being made (no picture / no spots yet) never blocks
+      // publishing — children simply don't see that lens until it is ready
+      const strictErrors = validateTopicPack(dropUnreadyLenses(nextDoc));
+      if (strictErrors.length) {
+        throw new HttpsError("failed-precondition", `Cannot publish yet: ${strictErrors.slice(0, 5).join(" · ")}`);
+      }
+      // Cross-topic doorways must point at real scenes in real worlds: every
+      // other studio topic + the bundled packs. A dangling door would ship a
+      // hotspot children can never step through. (Doors into still-draft worlds
+      // are fine — they work the moment that world publishes.)
+      const worldErrors = validatePackCrossTopicDoorways(nextDoc, worlds);
+      if (worldErrors.length) {
+        throw new HttpsError("failed-precondition", `Cannot publish yet: ${worldErrors.slice(0, 5).join(" · ")}`);
+      }
     }
-    // Cross-topic doorways must point at real scenes in real worlds: every
-    // other studio topic + the bundled packs. A dangling door would ship a
-    // hotspot children can never step through. (Doors into still-draft worlds
-    // are fine — they work the moment that world publishes.)
-    const knownWorlds = [
-      ...bundledWikidoWorlds,
-      ...(await topicsCol().get()).docs.filter((d) => d.id !== topicId).map((d) => d.data()),
-    ];
-    const worldErrors = validatePackCrossTopicDoorways(nextDoc, knownWorlds);
-    if (worldErrors.length) {
-      throw new HttpsError("failed-precondition", `Cannot publish yet: ${worldErrors.slice(0, 5).join(" · ")}`);
-    }
-  }
-  await docRef.set(withoutUndefined(nextDoc));
-  return { status, repairs };
+    return { pack: nextDoc, backups, result: { status, repairs } };
+  });
 });
 
 // Every Storage object a topic owns (scene artwork + recorded audio) lives under
@@ -952,7 +967,7 @@ export const deleteWikidoTopic = onCall(async (request) => {
   requireSuperAdmin(request);
   const topicId = slugify(String(request.data?.topicId || ""));
   if (!topicId) throw new HttpsError("invalid-argument", "Missing topic.");
-  await topicsCol().doc(topicId).delete();
+  await deleteTopic(getFirestore(), topicId);
 
   const prefix = topicStoragePrefix(topicId);
   let filesDeleted = 0;
@@ -1023,10 +1038,7 @@ export const attachWikidoAudio = onCall(
     // clip so the studio can show, and the curator can mix, voices per spot
     const engine = request.data?.engine === "paid" ? "paid" : "kokoro";
 
-    const docRef = topicsCol().doc(topicId);
-    const snap = await docRef.get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
     const scene = pack.scenes?.[sceneId];
     if (!scene) throw new HttpsError("invalid-argument", "Unknown scene.");
     if (hotspotId && !scene.hotspots?.some((h) => h.id === hotspotId)) {
@@ -1047,12 +1059,7 @@ export const attachWikidoAudio = onCall(
     });
     const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(filePath)}?alt=media&token=${token}`;
 
-    if (hotspotId) {
-      const hotspots = scene.hotspots.map((h) => (h.id === hotspotId ? { ...h, audio: url, audioEngine: engine } : h));
-      await docRef.update(withoutUndefined({ [`scenes.${sceneId}.hotspots`]: hotspots, updatedAt: Date.now() }));
-    } else {
-      await docRef.update(withoutUndefined({ [`scenes.${sceneId}.audio`]: url, [`scenes.${sceneId}.audioEngine`]: engine, updatedAt: Date.now() }));
-    }
+    await wireClipAudio(getFirestore(), topicId, { sceneId, hotspotId }, url, engine);
     return { url, path: filePath };
   }
 );
@@ -1116,22 +1123,17 @@ export async function uploadClip(bucket, topicId, clip, buffer, ext, mime) {
 
 // `engine` names the voice that recorded this clip ("kokoro" | "paid"), so the
 // studio can show — and the curator can deliberately mix — voices per spot.
-export async function wireClipAudio(docRef, pack, clip, url, engine = "") {
+// Wired onto the scene as stored now, so edits made meanwhile are kept.
+export function wireClipAudio(db, topicId, clip, url, engine = "") {
   const marker = engine ? { audioEngine: engine } : {};
-  const scene = pack.scenes[clip.sceneId];
-  if (clip.hotspotId) {
-    const hotspots = scene.hotspots.map((h) => (h.id === clip.hotspotId ? { ...h, audio: url, ...marker } : h));
-    scene.hotspots = hotspots;
-    await docRef.update(withoutUndefined({ [`scenes.${clip.sceneId}.hotspots`]: hotspots, updatedAt: Date.now() }));
-  } else {
-    scene.audio = url;
-    if (engine) scene.audioEngine = engine;
-    await docRef.update(withoutUndefined({
-      [`scenes.${clip.sceneId}.audio`]: url,
-      ...(engine ? { [`scenes.${clip.sceneId}.audioEngine`]: engine } : {}),
-      updatedAt: Date.now(),
-    }));
-  }
+  return mutateScene(db, topicId, clip.sceneId, (scene) => {
+    if (!scene) throw new Error(`Scene "${clip.sceneId}" no longer exists.`);
+    if (!clip.hotspotId) return { ...scene, audio: url, ...marker };
+    if (!(scene.hotspots || []).some((h) => h.id === clip.hotspotId)) {
+      throw new Error(`Spot "${clip.hotspotId}" no longer exists.`);
+    }
+    return { ...scene, hotspots: scene.hotspots.map((h) => (h.id === clip.hotspotId ? { ...h, audio: url, ...marker } : h)) };
+  });
 }
 
 export const generateWikidoAudios = onCall(
@@ -1144,10 +1146,7 @@ export const generateWikidoAudios = onCall(
     const clipIds = Array.isArray(request.data?.clipIds) ? request.data.clipIds : [];
     if (!clipIds.length) throw new HttpsError("invalid-argument", "Missing clipIds.");
 
-    const docRef = topicsCol().doc(topicId);
-    const snap = await docRef.get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
 
     const clips = pickWikidoAudioClips(pack, clipIds, { force });
     if (!clips.length) {
@@ -1178,7 +1177,7 @@ export const generateWikidoAudios = onCall(
         const out = await synthesizeSpeakable(synth, { text: spokenText, voiceName, model, apiKey, instructions });
         const wav = pcmToWav(out.pcm, { sampleRate: out.sampleRate });
         const url = await uploadClip(bucket, topicId, clip, wav, "wav", "audio/wav");
-        await wireClipAudio(docRef, pack, clip, url, "paid");
+        await wireClipAudio(db, topicId, clip, url, "paid");
         results.push({ id: clip.id, url });
       } catch (e) {
         results.push({ id: clip.id, error: String(e?.message || e).slice(0, 200) });
@@ -1213,10 +1212,7 @@ export const generateWikidoKokoroAudios = onCall(
     const clipIds = Array.isArray(request.data?.clipIds) ? request.data.clipIds : [];
     if (!clipIds.length) throw new HttpsError("invalid-argument", "Missing clipIds.");
 
-    const docRef = topicsCol().doc(topicId);
-    const snap = await docRef.get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
 
     const clips = pickWikidoAudioClips(pack, clipIds, { force });
     if (!clips.length) {
@@ -1238,7 +1234,7 @@ export const generateWikidoKokoroAudios = onCall(
         const { mp3Base64 } = await engine.generate(clip.text);
         const buffer = Buffer.from(mp3Base64, "base64");
         const url = await uploadClip(bucket, topicId, clip, buffer, "mp3", "audio/mpeg");
-        await wireClipAudio(docRef, pack, clip, url, "kokoro");
+        await wireClipAudio(getFirestore(), topicId, clip, url, "kokoro");
         results.push({ id: clip.id, url });
       } catch (e) {
         console.warn(`[generateWikidoKokoroAudios] ${topicId}/${clip.id}:`, e?.message || e);
@@ -1269,10 +1265,7 @@ export const generateWikidoSpotDetails = onCall(
     if (!topicId || !sceneId || !hotspotId) throw new HttpsError("invalid-argument", "Missing topic, scene or spot.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
 
-    const docRef = topicsCol().doc(topicId);
-    const snap = await docRef.get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
     const scene = pack.scenes?.[sceneId];
     const spotIndex = (scene?.hotspots || []).findIndex((h) => h.id === hotspotId);
     if (!scene || spotIndex < 0) throw new HttpsError("invalid-argument", "That spot no longer exists.");
@@ -1310,9 +1303,11 @@ export const generateWikidoSpotDetails = onCall(
     }
     if (!details) throw new HttpsError("internal", `The agent could not write this spot's details: ${lastError?.message || "unknown error"}`);
 
-    const hotspots = scene.hotspots.map((h) => (h.id === hotspotId ? withoutUndefined({ ...h, ...details }) : h));
-    await docRef.update(withoutUndefined({ [`scenes.${sceneId}.hotspots`]: hotspots, updatedAt: Date.now() }));
-    return { spot: hotspots[spotIndex] };
+    const saved = await mutateScene(getFirestore(), topicId, sceneId, (fresh) => {
+      if (!fresh?.hotspots?.some((h) => h.id === hotspotId)) throw new HttpsError("invalid-argument", "That spot no longer exists.");
+      return { ...fresh, hotspots: fresh.hotspots.map((h) => (h.id === hotspotId ? { ...h, ...details } : h)) };
+    });
+    return { spot: saved.hotspots.find((h) => h.id === hotspotId) };
   }
 );
 
@@ -1332,9 +1327,7 @@ export const planWikidoDepth = onCall(
     if (!topicId) throw new HttpsError("invalid-argument", "Missing topic.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
 
-    const snap = await topicsCol().doc(topicId).get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
 
     const { llm, genConfig, provider } = await resolveLlm(getFirestore(), "wikido", { gemini: process.env.GEMINI_API_KEY });
     if (!llm) throw new HttpsError("failed-precondition", `The text model provider "${provider}" has no API key set.`);
@@ -1382,9 +1375,7 @@ export const planWikidoRelinks = onCall(
     const topicId = slugify(String(request.data?.topicId || ""));
     if (!topicId) throw new HttpsError("invalid-argument", "Missing topic.");
     if (!process.env.GEMINI_API_KEY) throw new HttpsError("failed-precondition", "Set the GEMINI_API_KEY secret.");
-    const snap = await topicsCol().doc(topicId).get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const pack = await loadPack(topicId);
 
     const { llm, genConfig, provider } = await resolveLlm(getFirestore(), "wikido", { gemini: process.env.GEMINI_API_KEY });
     if (!llm) throw new HttpsError("failed-precondition", `The text model provider "${provider}" has no API key set.`);

@@ -137,6 +137,14 @@ service cloud.firestore {
     match /wikidoTopics/{topicId} {
       allow read: if isSuperAdmin() || (signedIn() && resource.data.status == 'published');
       allow write: if isSuperAdmin();
+
+      // Split worlds: one document per scene, readable exactly when its world is.
+      // Writes go through the Studio callables only.
+      match /scenes/{sceneId} {
+        allow read: if isSuperAdmin() || (signedIn() &&
+          get(/databases/$(database)/documents/wikidoTopics/$(topicId)).data.status == 'published');
+        allow write: if false;
+      }
     }
 
     match /families/{familyId} {

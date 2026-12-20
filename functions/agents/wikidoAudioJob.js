@@ -17,6 +17,7 @@ import { getStorage } from "firebase-admin/storage";
 import { slugify } from "../lib/wikidoPack.js";
 import { withoutUndefined, wikidoClipText, uploadClip, wireClipAudio, requireSuperAdmin } from "./wikido.js";
 import { getKokoroEngine } from "../lib/wikidoKokoro.js";
+import { readTopic } from "../lib/wikidoStore.js";
 
 export const JOBS_COLLECTION = "wikidoAudioJobs";
 const STALE_RUNNING_MS = 5 * 60 * 1000;   // reclaim a job stuck "running" this long
@@ -26,9 +27,6 @@ const PRIMER_BUDGET_MS = 90_000;
 
 function jobsCol(db) {
   return db.collection(JOBS_COLLECTION);
-}
-function topicRef(db, topicId) {
-  return db.collection("wikidoTopics").doc(topicId);
 }
 
 // The exact clip list for a run, snapshot at enqueue time — narration for every
@@ -82,19 +80,6 @@ async function finalizeJob(ref, clips, status) {
   await ref.update(withoutUndefined(patch));
 }
 
-// Wire one finished clip using a FRESH scene read — the curator may be editing
-// the topic mid-run, and a stale hotspots array would drop their edits. The
-// write itself goes through wireClipAudio so every engine wires identically.
-async function wireClipFresh(db, topicId, clip, url) {
-  const snap = await topicRef(db, topicId).get();
-  const scene = snap.data()?.scenes?.[clip.sceneId];
-  if (!scene) throw new Error(`Scene "${clip.sceneId}" no longer exists.`);
-  if (clip.hotspotId && !(scene.hotspots || []).some((h) => h.id === clip.hotspotId)) {
-    throw new Error(`Spot "${clip.hotspotId}" no longer exists.`);
-  }
-  await wireClipAudio(topicRef(db, topicId), { scenes: { [clip.sceneId]: scene } }, clip, url, "kokoro");
-}
-
 // One drain pass. With `jobRef` it processes exactly that job (the primer);
 // otherwise it picks the oldest actionable job in the collection. Stops on the
 // time budget / clip cap and re-queues, so the next scheduled run resumes.
@@ -141,7 +126,7 @@ export async function runWikidoKokoroPass({ db = getFirestore(), jobRef = null, 
     try {
       const { mp3Base64 } = await engine.generate(pending.text);
       const url = await uploadClip(bucket, topicId, pending, Buffer.from(mp3Base64, "base64"), "mp3", "audio/mpeg");
-      await wireClipFresh(db, topicId, pending, url);
+      await wireClipAudio(db, topicId, pending, url, "kokoro");
       const marked = markClip(job.clips || [], pending.id, { url });
       await ref.update(withoutUndefined({ clips: marked.clips, recorded: marked.recorded, failed: marked.failed, updatedAt: new Date() }));
     } catch (e) {
@@ -179,9 +164,9 @@ export const requestWikidoKokoroJob = onCall(
     if (!topicId) throw new HttpsError("invalid-argument", "Missing topic.");
     const force = Boolean(request.data?.force);
 
-    const snap = await topicRef(getFirestore(), topicId).get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const found = await readTopic(getFirestore(), topicId);
+    if (!found) throw new HttpsError("not-found", "That topic no longer exists.");
+    const { pack } = found;
     const clips = planKokoroClips(pack, { force });
 
     const ref = jobsCol(getFirestore()).doc(topicId);

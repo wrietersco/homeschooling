@@ -238,9 +238,10 @@ describe("WikidoStudio — plain-language editor", () => {
       await builderBtn(w, /Undo this build/).trigger("click");
       await flushPromises();
       expect(saveWikidoTopic).toHaveBeenCalledTimes(1);
-      const saved = saveWikidoTopic.mock.calls[0][0].pack;
-      expect(Object.keys(saved.scenes)).toEqual(["universe"]);
-      expect(saved.scenes.universe.hotspots.map((h) => h.id)).toEqual(["size"]);
+      // only what changed goes up: the built scene is deleted, its doorway removed
+      const { scenes } = saveWikidoTopic.mock.calls[0][0].changes;
+      expect(scenes["galaxy-scene"].next).toBeNull();
+      expect(scenes.universe.next.hotspots.map((h) => h.id)).toEqual(["size"]);
     });
   });
 
@@ -482,7 +483,7 @@ describe("WikidoStudio — globe worlds", () => {
     await saveBtn.trigger("click");
     await flushPromises();
     const payload = saveWikidoTopic.mock.calls.at(-1)[0];
-    const savedSpot = payload.pack.scenes.globe.hotspots.find((h) => h.id === "pakistan");
+    const savedSpot = payload.changes.scenes.globe.next.hotspots.find((h) => h.id === "pakistan");
     expect(savedSpot.lng).toBe(spot.lng);
     expect(savedSpot.lat).toBe(spot.lat);
   });
@@ -537,7 +538,7 @@ describe("WikidoStudio — globe worlds", () => {
     const saveBtn = w.findAll(".toolbar-actions .btn").find((b) => b.text().includes("Save edits"));
     await saveBtn.trigger("click");
     await flushPromises();
-    const saved = saveWikidoTopic.mock.calls.at(-1)[0].pack.scenes.globe.hotspots.find((h) => h.id === "united-kingdom");
+    const saved = saveWikidoTopic.mock.calls.at(-1)[0].changes.scenes.globe.next.hotspots.find((h) => h.id === "united-kingdom");
     expect(saved.enabled).toBe(false);
     expect(saved.childSceneId).toBeUndefined();
   });
@@ -908,7 +909,7 @@ describe("WikidoStudio — visual spot placement", () => {
     fetchAllWikidoTopicsAdmin.mockResolvedValueOnce([saved]);
     await saveBtn(w).trigger("click");
     await flushPromises();
-    expect(saveWikidoTopic.mock.calls.at(-1)[0].pack.scenes.universe.hotspots[0]).toMatchObject({ x: 50, y: 50 });
+    expect(saveWikidoTopic.mock.calls.at(-1)[0].changes.scenes.universe.next.hotspots[0]).toMatchObject({ x: 50, y: 50 });
     expect(w.find(".placement-status").text()).toBe("Spot positions saved.");
     expect(saveBtn(w).element.disabled).toBe(true);
     w.unmount();

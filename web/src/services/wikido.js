@@ -44,6 +44,36 @@ function shelfCover(pack) {
   return null;
 }
 
+function summaryFromShelf(id, data) {
+  return {
+    id,
+    title: data.title,
+    tagline: data.tagline,
+    emoji: data.emoji || "🌟",
+    cover: data.shelf.cover,
+    view: data.view === "globe" ? "globe" : "pictures",
+    sceneCount: data.shelf.sceneCount,
+    discoveryCount: data.shelf.discoveryCount,
+    order: Number.isFinite(data.order) ? data.order : null,
+    source: "cloud",
+    draft: data.status === "draft",
+  };
+}
+
+// The stored world with a split one's scene documents put back under `scenes`
+// (any `scenes` still on its world doc is an old frozen copy). null = no doc.
+async function fetchCloudPack(topicId) {
+  const snap = await getDoc(doc(db, "wikidoTopics", topicId));
+  if (!snap.exists()) return null;
+  let data = snap.data();
+  if (data.sceneStore === "split") {
+    const scenes = await getDocs(collection(db, "wikidoTopics", topicId, "scenes"));
+    data = { ...data, scenes: Object.fromEntries(scenes.docs.map((d) => [d.id, d.data()])) };
+  }
+  const pack = normalizePackForLoad(data);
+  return { pack, errors: validateTopicPack(pack) };
+}
+
 // Shelf summary for the topic picker (no heavy scene data).
 export function listWikidoTopics() {
   return wikidoTopicPacks.map((p) => summaryFromPack(p, { source: "bundled" }));
@@ -60,9 +90,16 @@ export async function fetchCloudTopics({ includeDrafts = false } = {}) {
       : await getDocs(query(base, where("status", "==", "published")));
     const topics = [];
     for (const d of snap.docs) {
+      // a split world's card comes from its summary: its scenes load when it opens
+      const data = d.data();
+      if (data.sceneStore === "split") {
+        packCache.delete(d.id);
+        if (data.shelf?.cover) topics.push(summaryFromShelf(d.id, data));
+        continue;
+      }
       // trivially repairable gaps (e.g. a hotspot saved without an id by an
       // older studio save) are healed before strict validation
-      const pack = normalizePackForLoad(d.data());
+      const pack = normalizePackForLoad(data);
       const errors = validateTopicPack(pack, { allowMissingArtwork: false });
       if (errors.length) {
         console.error(`[wikido] cloud topic "${d.id}" failed validation:\n- ${errors.join("\n- ")}`);
@@ -102,10 +139,12 @@ export async function loadWikidoTopic(topicId) {
   const bundled = packById(topicId);
   if (!bundled && packCache.has(topicId)) return packCache.get(topicId);
   try {
-    const snap = await getDoc(doc(db, "wikidoTopics", topicId));
-    if (!snap.exists()) { packCache.delete(topicId); return getWikidoTopic(topicId); }
-    const pack = normalizePackForLoad(snap.data());
-    const errors = validateTopicPack(pack);
+    let found = await fetchCloudPack(topicId);
+    // the world and its scenes are two reads: a save between them can look
+    // broken, so look once more before giving up
+    if (found?.errors.length) found = await fetchCloudPack(topicId);
+    if (!found) { packCache.delete(topicId); return getWikidoTopic(topicId); }
+    const { pack, errors } = found;
     if (errors.length) {
       console.error(`[wikido] cloud topic "${topicId}" failed validation:\n- ${errors.join("\n- ")}`);
       packCache.delete(topicId);

@@ -7,12 +7,13 @@
 //     dryRun -> { scene } (nothing saved: the wizard's preview)
 //     draft  -> saves that previewed scene instead of writing a new one
 //     else   -> writes with the scene writer and saves
-//   Saves touch only scenes.<lensScene> and scenes.<base>.perspectives.
+//   Saves touch only the lens scene and its base scene's perspective list.
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { resolveLlm } from "./agentConfig.js";
-import { requireSuperAdmin, withoutUndefined } from "./wikido.js";
-import { slugify, parseLlmJson, countDiscoveries } from "../lib/wikidoPack.js";
+import { requireSuperAdmin } from "./wikido.js";
+import { readTopic, mutateTopic } from "../lib/wikidoStore.js";
+import { slugify, parseLlmJson } from "../lib/wikidoPack.js";
 import { isGlobeHub } from "../lib/wikidoGlobe.js";
 import {
   perspectiveById, isPerspectiveId, baseSceneId, lensEntries, lensSceneId, sceneKind,
@@ -32,10 +33,9 @@ export const writeWikidoPerspective = onCall(
     if (!topicId || !askedId) throw new HttpsError("invalid-argument", "Missing topic or scene.");
     if (!isPerspectiveId(lensId)) throw new HttpsError("invalid-argument", "Choose a perspective from the list.");
 
-    const docRef = getFirestore().collection("wikidoTopics").doc(topicId);
-    const snap = await docRef.get();
-    if (!snap.exists) throw new HttpsError("not-found", "That topic no longer exists.");
-    const pack = snap.data();
+    const found = await readTopic(getFirestore(), topicId);
+    if (!found) throw new HttpsError("not-found", "That topic no longer exists.");
+    const { pack } = found;
     const baseId = baseSceneId(pack.scenes, askedId);
     const base = pack.scenes?.[baseId];
     if (!base) throw new HttpsError("invalid-argument", "That scene no longer exists — save your edits first.");
@@ -79,14 +79,16 @@ export const writeWikidoPerspective = onCall(
     if (built.errors.length) throw new HttpsError("invalid-argument", `That preview is incomplete: ${built.errors.join(" · ")}`);
     if (dryRun) return { sceneId, baseId, scene: built.scene, saved: false };
 
-    const perspectives = withLensEntry(base, lensId, sceneId);
-    const scenes = { ...pack.scenes, [sceneId]: built.scene, [baseId]: { ...base, perspectives } };
-    await docRef.update(withoutUndefined({
-      [`scenes.${sceneId}`]: built.scene,
-      [`scenes.${baseId}.perspectives`]: perspectives,
-      discoveryCount: countDiscoveries({ scenes }),
-      updatedAt: Date.now(),
-    }));
-    return { sceneId, baseId, scene: built.scene, perspectives, saved: true };
+    // add to the world as it is NOW: writing the perspective took a while
+    return mutateTopic(getFirestore(), topicId, (fresh) => {
+      const freshBase = fresh?.scenes?.[baseId];
+      if (!freshBase) throw new HttpsError("invalid-argument", "That scene no longer exists — save your edits first.");
+      if (fresh.scenes[sceneId] || lensEntries(freshBase, fresh.scenes).some((e) => e.id === lensId)) {
+        throw new HttpsError("already-exists", `“${freshBase.title}” already has the ${lens.name} perspective.`);
+      }
+      const perspectives = withLensEntry(freshBase, lensId, sceneId);
+      const scenes = { ...fresh.scenes, [sceneId]: built.scene, [baseId]: { ...freshBase, perspectives } };
+      return { pack: { ...fresh, scenes }, result: { sceneId, baseId, scene: built.scene, perspectives, saved: true } };
+    });
   }
 );

@@ -28,6 +28,7 @@ import {
   WIKIDO_REALISM_DIRECTIVE,
 } from "../lib/wikidoPack.js";
 import { audioClipPath, validateAudioPayload, withoutUndefined, wikidoClipText, pickWikidoAudioClips, wireClipAudio, callImageModelWide, wikidoImageModel } from "../agents/wikido.js";
+import { fakeFirestore } from "./helpers/fakeFirestore.js";
 import { normalizeForSave } from "../lib/wikidoPack.js";
 
 const validPack = {
@@ -235,27 +236,25 @@ test("pickWikidoAudioClips resolves ids against the saved pack and skips billed 
 });
 
 test("wireClipAudio writes the recording and WHICH voice made it", async () => {
-  const updates = [];
-  const docRef = { update: async (patch) => updates.push(patch) };
-  const pack = {
-    scenes: {
+  const db = fakeFirestore({
+    "wikidoTopics/t": { id: "t", scenes: {
       a: { id: "a", title: "A", narration: "n", hotspots: [{ id: "h", label: "H", info: { title: "H", body: ["b"] } }] },
-    },
-  };
+    } },
+  });
+  const scene = () => db.dump()["wikidoTopics/t"].scenes.a;
   // a spot clip recorded by the paid voice carries the paid marker
-  await wireClipAudio(docRef, pack, { id: "a.h", sceneId: "a", hotspotId: "h" }, "https://x/h.wav", "paid");
-  assert.equal(pack.scenes.a.hotspots[0].audio, "https://x/h.wav");
-  assert.equal(pack.scenes.a.hotspots[0].audioEngine, "paid");
-  assert.ok(updates[0]["scenes.a.hotspots"]);
+  await wireClipAudio(db, "t", { id: "a.h", sceneId: "a", hotspotId: "h" }, "https://x/h.wav", "paid");
+  assert.equal(scene().hotspots[0].audio, "https://x/h.wav");
+  assert.equal(scene().hotspots[0].audioEngine, "paid");
   // a narration clip recorded by Kokoro carries the kokoro marker
-  await wireClipAudio(docRef, pack, { id: "a", sceneId: "a", hotspotId: "" }, "https://x/a.mp3", "kokoro");
-  assert.equal(pack.scenes.a.audio, "https://x/a.mp3");
-  assert.equal(pack.scenes.a.audioEngine, "kokoro");
-  assert.equal(updates[1]["scenes.a.audioEngine"], "kokoro");
-  // no engine named → audio wires exactly as before, no marker field
-  await wireClipAudio(docRef, pack, { id: "a", sceneId: "a", hotspotId: "" }, "https://x/a2.mp3");
-  assert.equal(pack.scenes.a.audio, "https://x/a2.mp3");
-  assert.equal(updates[2]["scenes.a.audioEngine"], undefined);
+  await wireClipAudio(db, "t", { id: "a", sceneId: "a", hotspotId: "" }, "https://x/a.mp3", "kokoro");
+  assert.equal(scene().audio, "https://x/a.mp3");
+  assert.equal(scene().audioEngine, "kokoro");
+  // no engine named → the earlier marker is left as it was
+  await wireClipAudio(db, "t", { id: "a", sceneId: "a", hotspotId: "" }, "https://x/a2.mp3");
+  assert.equal(scene().audio, "https://x/a2.mp3");
+  assert.equal(scene().audioEngine, "kokoro");
+  await assert.rejects(wireClipAudio(db, "t", { id: "a.gone", sceneId: "a", hotspotId: "gone" }, "https://x/g.mp3"), /no longer exists/);
 });
 
 test("normalizeForSave repairs exactly what broke prod saves", () => {

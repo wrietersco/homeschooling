@@ -128,7 +128,8 @@ test("bundled worlds can be edited, saved, published, and explored without dupli
     await page.getByRole("button", { name: "Save edits", exact: true }).click();
     await expect(page.getByRole("button", { name: "Save edits", exact: true })).toBeDisabled({ timeout: 20_000 });
     expect((await doc.get()).data().status).toBe("draft");
-    expect((await doc.get()).data().scenes["living-things-overview"].title).toBe("Living Things edited in Studio");
+    // a newly stored world keeps one document per scene
+    expect((await doc.collection("scenes").doc("living-things-overview").get()).data().title).toBe("Living Things edited in Studio");
     await page.getByRole("button", { name: "Publish to families", exact: true }).click();
     await expect(page.locator(".ws-toolbar .status-pill")).toHaveText("published", { timeout: 20_000 });
     expect((await doc.get()).data().status).toBe("published");

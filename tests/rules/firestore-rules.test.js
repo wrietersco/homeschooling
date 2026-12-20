@@ -292,3 +292,22 @@ test("the voice buddy switch: parents set it, viewers read it, others are denied
   await assertFails(setDoc(doc(db("ownerB"), ...path), { enabled: true }));
   await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), ...path)));
 });
+
+test("Wikido scene documents are readable exactly when their world is published, and never client-writable", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const seed = ctx.firestore();
+    for (const [id, status] of [["live", "published"], ["wip", "draft"]]) {
+      await setDoc(doc(seed, "wikidoTopics", id), { status, sceneStore: "split" });
+      await setDoc(doc(seed, "wikidoTopics", id, "scenes", "a"), { title: "A" });
+    }
+  });
+  const child = db("kid");
+  await assertSucceeds(getDocs(collection(child, "wikidoTopics", "live", "scenes")));
+  await assertFails(getDocs(collection(child, "wikidoTopics", "wip", "scenes")));
+  await assertFails(getDoc(doc(child, "wikidoTopics", "wip", "scenes", "a")));
+  await assertFails(setDoc(doc(child, "wikidoTopics", "live", "scenes", "a"), { title: "x" }));
+  await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), "wikidoTopics", "live", "scenes", "a")));
+  const admin = db("root", { platformRole: "superadmin" });
+  await assertSucceeds(getDocs(collection(admin, "wikidoTopics", "wip", "scenes")));
+  await assertFails(setDoc(doc(admin, "wikidoTopics", "live", "scenes", "a"), { title: "x" }));
+});

@@ -53,13 +53,18 @@ vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ user: { uid: "student" }, initialized: true, isSuperAdmin: false }),
 }));
 
-const docsMock = vi.hoisted(() => ({ all: [], filtered: [] }));
+const docsMock = vi.hoisted(() => ({ all: [], filtered: [], scenes: {} }));
 vi.mock("firebase/firestore", () => ({
-  collection: (d, name) => ({ name }),
+  collection: (d, ...path) => ({ path }),
   query: (...args) => args,
   where: (field, op, value) => ({ field, op, value }),
   doc: (d, c, id) => ({ c, id }),
   getDocs: vi.fn(async (q) => {
+    // a split world's scene documents: wikidoTopics/{id}/scenes
+    if (q?.path?.[2] === "scenes") {
+      const scenes = docsMock.scenes[q.path[1]] || {};
+      return { docs: Object.entries(scenes).map(([id, data]) => ({ id, data: () => data })) };
+    }
     // the "published" query is recognised by its where clause
     const rows = Array.isArray(q) ? docsMock.filtered : docsMock.all;
     return { docs: rows.map((data) => ({ id: data.id, exists: true, data: () => data })) };
@@ -70,12 +75,13 @@ vi.mock("firebase/firestore", () => ({
   }),
 }));
 
-import { getDoc } from "firebase/firestore";
+import { getDoc, getDocs } from "firebase/firestore";
 import WikidoView from "@/views/WikidoView.vue";
 
 beforeEach(() => {
   docsMock.all = [cloudPack, draftPack];
   docsMock.filtered = [cloudPack];
+  docsMock.scenes = {};
 });
 
 describe("wikido cloud topics", () => {
@@ -181,6 +187,36 @@ describe("bundled topic overrides", () => {
   });
 });
 
+
+describe("split worlds (one document per scene)", () => {
+  const { scenes, ...meta } = cloudPack;
+  const split = {
+    ...meta, id: "split-world", title: "Split World", sceneStore: "split",
+    shelf: { sceneCount: 2, discoveryCount: 3, cover: { src: "https://x/c.jpg", alt: "c" } },
+    // an old copy kept for tabs opened before the move: never read by this app
+    scenes: { overview: { ...scenes.overview, title: "STALE" } },
+  };
+  beforeEach(() => {
+    docsMock.all = [split];
+    docsMock.filtered = [split];
+    docsMock.scenes = { "split-world": scenes };
+    getDocs.mockClear();
+  });
+
+  it("the shelf shows the stored summary and reads no scenes", async () => {
+    const [topic] = await fetchCloudTopics();
+    expect(topic).toMatchObject({ id: "split-world", sceneCount: 2, discoveryCount: 3, source: "cloud" });
+    expect(topic.cover.src).toBe("https://x/c.jpg");
+    expect(getDocs).toHaveBeenCalledTimes(1);
+  });
+
+  it("opening the world loads its scene documents, not the old copy", async () => {
+    await fetchCloudTopics();
+    const pack = await loadWikidoTopic("split-world");
+    expect(Object.keys(pack.scenes).sort()).toEqual(["cloud", "overview"]);
+    expect(pack.scenes.overview.title).toBe("The Water Cycle");
+  });
+});
 
 it("keeps the original bundle available when a draft override is denied to a student", async () => {
   getDoc.mockRejectedValueOnce(new Error("permission-denied"));

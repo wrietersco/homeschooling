@@ -163,7 +163,12 @@ export function scopeVoiceoverClips(items, { sceneId, hotspotId = "" } = {}) {
 // drafts to superadmins only; the callable side owns every write.
 export async function fetchAllWikidoTopicsAdmin() {
   const snap = await getDocs(collection(db, "wikidoTopics"));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return Promise.all(snap.docs.map(async (d) => {
+    const data = d.data();
+    if (data.sceneStore !== "split") return { id: d.id, ...data };
+    const scenes = await getDocs(collection(db, "wikidoTopics", d.id, "scenes"));
+    return { id: d.id, ...data, scenes: Object.fromEntries(scenes.docs.map((s) => [s.id, s.data()])) };
+  }));
 }
 
 // Shelf order for studio topics: explicit `order` field first, then unordered
