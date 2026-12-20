@@ -29,6 +29,10 @@ export const adjustWikidoSpots = (data) => call("adjustWikidoSpots", { timeout: 
 // in one run (long: one vision call per scene).
 export const adjustWikidoAllSpots = (data) => call("adjustWikidoAllSpots", LONG)(data || {});
 
+// World music (Lyria) — superadmin only; both answer with the world's track list.
+export const generateWikidoMusic = (data) => call("generateWikidoMusic", { timeout: 300_000 })(data || {});
+export const removeWikidoMusic = (data) => call("removeWikidoMusic")(data || {});
+
 // Curation
 export const saveWikidoTopic = (data) => call("saveWikidoTopic")(data || {});
 export const setWikidoTopicStatus = (data) => call("setWikidoTopicStatus")(data || {});

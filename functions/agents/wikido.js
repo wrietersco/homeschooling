@@ -878,6 +878,9 @@ export const saveWikidoTopic = onCall(async (request) => {
   if (repair.repairs.length) {
     await docRef.collection("editBackups").add(withoutUndefined({ pack: incoming, repairs: repair.repairs, createdAt: Date.now() }));
   }
+  // the music list is server-owned (generateWikidoMusic / removeWikidoMusic): a
+  // Studio copy loaded earlier must never overwrite it
+  delete normalized.music;
   // Replace the complete scene map: recursive merge resurrects deleted scenes.
   await docRef.set(withoutUndefined({ ...(snap.exists ? snap.data() : {}), ...normalized, updatedAt: Date.now() }));
   return { saved: true, discoveryCount: countDiscoveries(normalized), repairs: repair.repairs };

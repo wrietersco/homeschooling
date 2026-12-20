@@ -198,4 +198,25 @@ describe("Wikido exploration music", () => {
     await flushPromises();
     expect(wrapper.find(".music-toggle").attributes("aria-pressed")).toBe("true");
   });
+
+  it("plays a world's own tracks before the bundled ones", async () => {
+    const own = [{ id: "music-a", title: "Wonder of Earth", src: "https://cdn/a.mp3" }, { id: "music-b", title: "Ocean", src: "https://cdn/b.mp3" }];
+    wrapper = mount(WikidoMusic, { attachTo: document.body, props: { tracks: own } });
+    await flushPromises();
+    const audio = instances[0];
+    const heard = [audio.src];
+    for (let i = 0; i < 6; i += 1) { audio.dispatchEvent(new Event("ended")); await flushPromises(); heard.push(audio.src); }
+    expect(heard.slice(0, 2).sort()).toEqual(own.map((t) => t.src));
+    expect(heard.slice(2, 6).every((src) => src.startsWith("/wikido/music/"))).toBe(true);
+    expect(own.map((t) => t.src)).toContain(heard[6]); // next round starts with the world's own again
+    expect(wrapper.find(".now-playing").text()).toContain("Google Lyria");
+  });
+
+  it("switches to the new world's music when the tracks change", async () => {
+    const audio = await open();
+    expect(audio.src).toContain("/wikido/music/");
+    await wrapper.setProps({ tracks: [{ id: "music-c", title: "Forest", src: "https://cdn/c.mp3" }] });
+    await flushPromises();
+    expect(audio.src).toBe("https://cdn/c.mp3");
+  });
 });

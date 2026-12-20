@@ -141,6 +141,9 @@ export {
 // studio paints and voices it through the ordinary scene pipelines.
 export { writeWikidoPerspective } from "./agents/wikidoPerspectives.js";
 
+// Wikido world music — generate (Lyria) and remove a world's own tracks.
+export { generateWikidoMusic, removeWikidoMusic } from "./agents/wikidoMusic.js";
+
 // Wikido Kokoro audio job — fire-and-forget queue for the free premium voice.
 // The studio enqueues and can close the tab; the scheduled worker drains the
 // queue clip by clip (same shape as the Qaida audio job).

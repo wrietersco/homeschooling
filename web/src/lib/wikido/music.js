@@ -13,6 +13,13 @@ export const wikidoMusicTracks = [
   source: `https://www.scottbuckley.com.au/library/${track.id}/`,
 }));
 
+// One round of playback: the world's own tracks first, then the bundled ones,
+// each group shuffled.
+export function musicBag(own, bundled, previousId = "", random = Math.random) {
+  const first = shuffledTracks(own, previousId, random);
+  return [...first, ...shuffledTracks(bundled, first.at(-1)?.id || previousId, random)];
+}
+
 // A shuffle bag plays every track once before reshuffling, with no immediate
 // repeat at the boundary between bags.
 export function shuffledTracks(tracks, previousId = "", random = Math.random) {

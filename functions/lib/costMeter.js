@@ -77,6 +77,12 @@ export const DEFAULT_PRICING = {
     "tts-1": { input: 0.00, output: 15.00 },
     "tts-1-hd": { input: 0.00, output: 30.00 },
   },
+  music: {
+    // billed per generated song (Google pricing page, 2026-12-20)
+    "lyria-4": { perSong: 0.10 },
+    "lyria-3.5": { perSong: 0.08 },
+    "lyria-3-clip-preview": { perSong: 0.04 },
+  },
   image: {
     // Gemini Flash Image output is billed per token ($30/1M); a ≤1024px image
     // ≈ 1290 tokens ⇒ ~$0.039. Imagen models are billed per generated image.
@@ -101,7 +107,7 @@ export const DEFAULT_PRICING = {
 
 // Fallbacks when a model id isn't in the table — priced as the cheapest plausible
 // tier so an unknown model is logged (with a flag) rather than counted as free.
-const FALLBACK = { text: { input: 0.30, output: 2.50 }, tts: { input: 0.50, output: 10.00 }, image: { perImage: 0.04 } };
+const FALLBACK = { text: { input: 0.30, output: 2.50 }, tts: { input: 0.50, output: 10.00 }, image: { perImage: 0.04 }, music: { perSong: 0.10 } };
 
 // ─── Pricing config cache (avoids a Firestore read on every paid call) ─────────
 let _pricingCache = null;
@@ -121,6 +127,7 @@ export async function loadPricing(db, nowMs = Date.now()) {
         text: { ...DEFAULT_PRICING.text, ...(o.text || {}) },
         tts: { ...DEFAULT_PRICING.tts, ...(o.tts || {}) },
         image: { ...DEFAULT_PRICING.image, ...(o.image || {}) },
+        music: { ...DEFAULT_PRICING.music, ...(o.music || {}) },
       };
     }
   } catch {
@@ -175,10 +182,16 @@ export function priceImage({ model, usage = {}, pricing = DEFAULT_PRICING, now =
   return { costUsd, rate };
 }
 
+export function priceMusic({ model, usage = {}, pricing = DEFAULT_PRICING }) {
+  const rate = pricing.music?.[model] || FALLBACK.music;
+  return { costUsd: round6((Number(usage.songs) || 0) * rate.perSong), rate };
+}
+
 // Dispatch by kind. Returns { costUsd, rate }.
 export function priceEvent({ kind, model, usage, pricing, now }) {
   if (kind === "tts") return priceTts({ model, usage, pricing, now });
   if (kind === "image") return priceImage({ model, usage, pricing, now });
+  if (kind === "music") return priceMusic({ model, usage, pricing });
   return priceText({ model, usage, pricing, now });
 }
 

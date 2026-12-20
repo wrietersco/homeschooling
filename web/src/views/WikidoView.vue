@@ -402,7 +402,7 @@ onBeforeUnmount(() => {
       @intro="onIntro"
       @camera="onCamera"
     >
-      <template #tools><WikidoMusic /></template>
+      <template #tools><WikidoMusic :tracks="topic.music" /></template>
     </WikidoGlobe>
     <WikidoScene
       v-else-if="scene"
@@ -418,7 +418,7 @@ onBeforeUnmount(() => {
       @card="onCard"
       @intro="onIntro"
     >
-      <template #tools><WikidoMusic /></template>
+      <template #tools><WikidoMusic :tracks="topic.music" /></template>
     </WikidoScene>
     <button
       v-if="scene && !onGlobe && lensList.length > 1 && !hallOpen"

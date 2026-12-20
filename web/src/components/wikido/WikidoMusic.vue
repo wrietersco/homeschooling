@@ -4,8 +4,9 @@ import { useSpeech } from "@/composables/useSpeech";
 import { useWikidoMusic } from "@/composables/useWikidoMusic";
 import { wikidoMusicTracks, WIKIDO_MUSIC_LICENSE, WIKIDO_MUSIC_AUTHOR_URL } from "@/lib/wikido/music";
 
+const props = defineProps({ tracks: { type: Array, default: () => [] } }); // this world's own music
 const { speakingId, loadingId } = useSpeech();
-const { muted, volume, mode, playing, blocked, unavailable, track, next, toggleMute } = useWikidoMusic({ speakingId, loadingId });
+const { muted, volume, mode, playing, blocked, unavailable, track, next, toggleMute } = useWikidoMusic({ speakingId, loadingId, ownTracks: computed(() => props.tracks.filter((t) => t?.id && t.src)) });
 const actionLabel = computed(() => muted.value || blocked.value || unavailable.value ? "Play background music" : "Mute background music");
 const volumePercent = computed({ get: () => Math.round(volume.value * 100), set: (n) => { volume.value = Math.min(25, Math.max(0, Number(n))) / 100; } });
 </script>
@@ -20,7 +21,7 @@ const volumePercent = computed({ get: () => Math.round(volume.value * 100), set:
       <summary aria-label="Music options" title="Music options"><span class="material-symbols-rounded" aria-hidden="true">expand_more</span></summary>
       <div class="music-panel">
         <strong>Exploration music</strong>
-        <p class="now-playing">{{ track?.title }} · Scott Buckley</p>
+        <p class="now-playing">{{ track?.title }} · {{ track?.author || 'made with AI (Google Lyria)' }}</p>
         <p v-if="unavailable" role="status">Music could not load. Press Play music to try again.</p>
         <p v-else-if="blocked" role="status">Press Play music to start listening.</p>
         <label>Music volume <span>{{ volumePercent }}%</span>

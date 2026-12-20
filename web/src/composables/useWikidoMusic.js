@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { wikidoMusicTracks, shuffledTracks } from "@/lib/wikido/music";
+import { wikidoMusicTracks, musicBag } from "@/lib/wikido/music";
 
 const KEY = "wikido.music.v1";
 const MAX_VOLUME = 0.25;
@@ -12,7 +12,7 @@ function readPreferences() {
 }
 
 // Owned by the explorer, independently of its current scene and spoken audio.
-export function useWikidoMusic({ speakingId, loadingId }) {
+export function useWikidoMusic({ speakingId, loadingId, ownTracks = ref([]) }) {
   const preferences = readPreferences();
   const muted = ref(preferences.muted === true);
   const volume = ref(typeof preferences.volume === "number" && Number.isFinite(preferences.volume)
@@ -70,10 +70,12 @@ export function useWikidoMusic({ speakingId, loadingId }) {
   function next() {
     if (!audio || destroyed) return;
     pause();
-    const available = wikidoMusicTracks.filter((t) => !failed.has(t.id));
-    if (!available.length) { unavailable.value = true; return; }
+    const usable = (t) => !failed.has(t.id);
+    const own = ownTracks.value.filter(usable);
+    const bundled = wikidoMusicTracks.filter(usable);
+    if (!own.length && !bundled.length) { unavailable.value = true; return; }
     queue = queue.filter((t) => !failed.has(t.id));
-    if (!queue.length) queue = shuffledTracks(available, track.value?.id);
+    if (!queue.length) queue = musicBag(own, bundled, track.value?.id);
     track.value = queue.shift();
     audio.src = track.value.src;
     audio.volume = 0;
@@ -123,6 +125,8 @@ export function useWikidoMusic({ speakingId, loadingId }) {
     catch { /* Music controls work when browser storage is disabled. */ }
   });
   watch(targetVolume, fadeVolume);
+  // another world (or a new track) restarts the round with its own music first
+  watch(() => ownTracks.value.map((t) => t.id).join("|"), () => { queue = []; next(); });
 
   onMounted(() => {
     audio = new Audio();

@@ -454,6 +454,28 @@ for (const m of MODEL_CATALOG.image) if (m.id === "gemini-2.5-flash-image") dele
 // GPT-5.6 Luna is the current low-cost OpenAI pick (GPT-4o mini stays available).
 for (const m of MODEL_CATALOG.text) if (m.id === "gpt-4o-mini") delete m.recommended;
 
+// ── Music (Wikido background tracks) ─────────────────────────────────────────
+MODEL_CATALOG.music = [
+  {
+    id: "lyria-4", label: "Lyria 4", provider: "gemini", recommended: true, newest: true,
+    cost: "Per-song", speed: "Medium", pricing: "$0.10 / song", latency: "~25s",
+    quality: "Google's newest music model: full instrumental tracks of about 2 minutes.",
+    whenToUse: "The default for a Wikido world's background music.",
+  },
+  {
+    id: "lyria-3.5", label: "Lyria 3.5", provider: "gemini",
+    cost: "Per-song", speed: "Medium", pricing: "$0.08 / song", latency: "~30s",
+    quality: "The previous full-length music model.",
+    whenToUse: "If you prefer its sound.",
+  },
+  {
+    id: "lyria-3-clip-preview", label: "Lyria 3 Clip", provider: "gemini",
+    cost: "Per-song", speed: "Fast", pricing: "$0.04 / 30-second clip", latency: "~10s",
+    quality: "Short 30-second loops.",
+    whenToUse: "Cheap short loops.",
+  },
+];
+
 // ── Published prices for every text / speech / image model, and availability ───
 // USD. `in`/`out` are per 1M tokens; `cachedIn` per 1M cached input tokens;
 // `perImage` per generated image; `perMChars` per 1M characters (OpenAI tts-1*).
@@ -507,6 +529,10 @@ const PRICE_TABLE = {
   "gpt-4o-mini-tts": { in: 0.6, out: 12.0, note: "Output is audio (≈ $0.015 per minute)." },
   "tts-1": { perMChars: 15.0 },
   "tts-1-hd": { perMChars: 30.0 },
+  // music (per generated song)
+  "lyria-4": { perSong: 0.10 },
+  "lyria-3.5": { perSong: 0.08 },
+  "lyria-3-clip-preview": { perSong: 0.04 },
   // image
   "gemini-nano-banana-3": { in: 1.5, perImage: 0.0336, note: "1K image; 2K $0.0504." },
   "gemini-nano-banana-2.1": { in: 1.5, perImage: 0.0336, note: "1K image; 2K $0.0504." },
@@ -537,7 +563,7 @@ const AVAILABILITY = {
   "imagen-3.0-generate-002": { state: "unavailable", note: "Not served by the Gemini API any more (404), and absent from Google's pricing page." },
 };
 
-for (const kind of ["text", "tts", "image"]) {
+for (const kind of ["text", "tts", "image", "music"]) {
   for (const m of MODEL_CATALOG[kind] || []) {
     m.price = PRICE_TABLE[m.id] || null;
     m.availability = AVAILABILITY[m.id] || { state: "ok" };

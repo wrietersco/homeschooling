@@ -24,6 +24,7 @@ import {
 import { useLensQueue, createMutex, createPatchLog } from "@/composables/useLensQueue";
 import { defaultLensJobs, newLensJob, jobActive } from "@/lib/wikido/perspectiveJobs";
 import { baseSceneId, lensEntries, perspectiveById, isPerspectiveScene } from "../../../../functions/lib/wikidoPerspectives.js";
+import WikidoMusicPanel from "@/components/platform/WikidoMusicPanel.vue";
 import WikidoPerspectiveStrip from "./WikidoPerspectiveStrip.vue";
 import WikidoAddPerspectiveWizard from "./WikidoAddPerspectiveWizard.vue";
 import WikidoLensQueue from "./WikidoLensQueue.vue";
@@ -558,6 +559,11 @@ watch(selectedId, () => { pollKokoroJob().then(watchKokoroJob); });
 const selectedDoc = computed(() => topics.value.find((t) => t.id === selectedId.value) || null);
 // Bundles without a saved override start as an editable draft.
 const isBundled = computed(() => Boolean(selectedDoc.value?.bundled));
+// the panel may answer after another world was opened: find the world by id
+function setWorldMusic(topicId, tracks) {
+  const doc = topics.value.find((t) => t.id === topicId);
+  if (doc) doc.music = tracks;
+}
 // only generated topics participate in shelf reordering
 const reorderableCount = computed(() => topics.value.filter((t) => !t.bundled).length);
 
@@ -2328,6 +2334,13 @@ const childLink = computed(() => (selectedScene.value ? childLinkFor(selectedId.
 
     <section v-if="form" class="workspace">
       <p v-if="isBundled" class="note">This bundled world is editable. Save creates a draft; publish when ready to show your changes to families.</p>
+      <WikidoMusicPanel
+        v-if="!isBundled && selectedDoc"
+        :key="selectedId"
+        :topic-id="selectedId"
+        :tracks="selectedDoc.music || []"
+        @change="(tracks) => setWorldMusic(selectedDoc.id, tracks)"
+      />
       <header class="ws-toolbar">
         <div>
           <h2>{{ form.emoji }} {{ form.title }} <span class="status-pill" :class="selectedDoc?.status">{{ selectedDoc?.status }}</span></h2>
