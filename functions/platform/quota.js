@@ -13,9 +13,12 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { enforceDailyLimit, dayKey } from "../lib/rateLimit.js";
 
-// Seeded from the project's AI Studio "Rate Limit" page (Tier 1). Superadmin-editable.
+// Seeded from the project's AI Studio "Rate Limit" page. Superadmin-editable.
+// 3.8 speech limits read on 2026-12-20 (Tier 2); the 2.5 rows are the old Tier 1 ones.
 export const DEFAULT_QUOTA = {
   models: {
+    "gemini-3.8-flash-tts": { rpd: 10000 },
+    "gemini-3.8-flash-lite-tts": { rpd: 10000 },
     "gemini-2.5-flash-preview-tts": { rpd: 100 },
     "gemini-2.5-pro-preview-tts": { rpd: 50 },
   },

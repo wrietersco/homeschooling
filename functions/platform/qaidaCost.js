@@ -16,6 +16,8 @@
 //   OpenAI tts ≈ 50 RPM, no published daily cap (Tier 1; rises with spend tier).
 export const DEFAULT_TTS_LIMITS = {
   gemini: {
+    "gemini-3.8-flash-tts": { rpm: 1000, rpd: 10000 },
+    "gemini-3.8-flash-lite-tts": { rpm: 1000, rpd: 10000 },
     "gemini-2.5-flash-preview-tts": { rpm: 10, rpd: 100 },
     "gemini-2.5-pro-preview-tts": { rpm: 10, rpd: 50 },
   },
@@ -43,6 +45,8 @@ const AUDIO_TOKENS_PER_SEC = 25;     // matches costMeter's audioSeconds→token
 const CHAR_RATES = { "tts-1": 15.0, "tts-1-hd": 30.0 };
 // Per-TOKEN TTS models bill input text tokens + audio output tokens ($ per 1M).
 const TOKEN_RATES = {
+  "gemini-3.8-flash-tts": { input: 0.5, output: 9.0 }, // intro price through 2026-12-31
+  "gemini-3.8-flash-lite-tts": { input: 0.5, output: 6.0 },
   "gemini-2.5-flash-preview-tts": { input: 0.5, output: 10.0 },
   "gemini-2.5-pro-preview-tts": { input: 1.0, output: 20.0 },
   "gpt-4o-mini-tts": { input: 0.6, output: 12.0 },
@@ -92,7 +96,7 @@ export function activeProviders(plan = {}) {
 export function planModel(plan = {}, provider) {
   const m = plan.models?.[provider];
   if (typeof m === "string" && m.trim()) return m.trim();
-  return provider === "openai" ? "gpt-4o-mini-tts" : "gemini-2.5-flash-preview-tts";
+  return provider === "openai" ? "gpt-4o-mini-tts" : "gemini-3.8-flash-tts";
 }
 
 // Project the cost of voicing `pending` ({ items, chars }) under `plan`. In

@@ -181,8 +181,9 @@ test("an unrelated 400 is not retried as a temperature problem", async () => {
 
 // ── Images ──────────────────────────────────────────────────────────────────────
 test("image model routing: provider key, OpenAI detection, square Gemini 3.x config", () => {
-  assert.equal(DEFAULT_IMAGE_MODEL, "gemini-3.1-flash-image");
-  assert.equal(AGENT_DEFAULTS.image.model, "gemini-3.1-flash-image");
+  assert.equal(DEFAULT_IMAGE_MODEL, "gemini-nano-banana-3");
+  assert.equal(AGENT_DEFAULTS.image.model, "gemini-nano-banana-3");
+  for (const id of ["gemini-nano-banana-3", "gemini-nano-banana-2.1"]) assert.deepEqual(geminiImageConfig(id), { imageConfig: { aspectRatio: "1:1" } });
   assert.ok(isOpenAiImageModel("gpt-image-2.5-flare") && isOpenAiImageModel("chatgpt-image-latest"));
   assert.ok(!isOpenAiImageModel("gemini-3.1-flash-image") && !isOpenAiImageModel("imagen-4.0-generate-001"));
   const keys = { geminiApiKey: "G", openaiApiKey: "O" };
@@ -251,6 +252,17 @@ test("dated catalog prices agree with the meter's dated rates", () => {
       assert.equal(m.price.then.out, r.then.output);
     }
   }
+});
+
+test("Nano Banana 3 and 2.1: catalogued, priced like the meter, only 3 recommended", () => {
+  const image = Object.fromEntries(MODEL_CATALOG.image.map((m) => [m.id, m]));
+  for (const id of ["gemini-nano-banana-3", "gemini-nano-banana-2.1"]) {
+    assert.equal(image[id].availability.state, "ok", id);
+    assert.equal(image[id].price.perImage, 0.0336, id);
+    assert.equal(DEFAULT_PRICING.image[id].perImage, image[id].price.perImage, id);
+    assert.equal(priceImage({ model: id, usage: { images: 10 } }).costUsd, 0.336);
+  }
+  assert.deepEqual(MODEL_CATALOG.image.filter((m) => m.recommended).map((m) => m.id), ["gemini-nano-banana-3"]);
 });
 
 // ── Retired-model replacement ───────────────────────────────────────────────────

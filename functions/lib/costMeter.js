@@ -85,6 +85,8 @@ export const DEFAULT_PRICING = {
     // a real generation). Pro: $120/M ≈ $0.134. OpenAI gpt-image: ~196 output tokens
     // for a 1024² image at default quality × $30/M ≈ $0.006 (measured; higher quality
     // settings cost more).
+    "gemini-nano-banana-3": { perImage: 0.0336 }, // 1K (Google pricing page, 2026-12-20)
+    "gemini-nano-banana-2.1": { perImage: 0.0336 },
     "gemini-3.1-flash-image": { perImage: 0.067 },
     "gemini-3.1-flash-lite-image": { perImage: 0.0336 },
     "gemini-3-pro-image": { perImage: 0.134 },

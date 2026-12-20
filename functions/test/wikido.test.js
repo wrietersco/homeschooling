@@ -27,7 +27,7 @@ import {
   buildSpotArtDirection,
   WIKIDO_REALISM_DIRECTIVE,
 } from "../lib/wikidoPack.js";
-import { audioClipPath, validateAudioPayload, withoutUndefined, wikidoClipText, pickWikidoAudioClips, wireClipAudio, callImageModelWide } from "../agents/wikido.js";
+import { audioClipPath, validateAudioPayload, withoutUndefined, wikidoClipText, pickWikidoAudioClips, wireClipAudio, callImageModelWide, wikidoImageModel } from "../agents/wikido.js";
 import { normalizeForSave } from "../lib/wikidoPack.js";
 
 const validPack = {
@@ -768,4 +768,17 @@ test("callImageModelWide still throws when no picture comes back", async () => {
     callImageModelWide({ prompt: "p", apiKey: "k", fetchImpl: async () => jsonRes([{ text: "blocked" }]) }),
     /returned no picture/
   );
+});
+
+test("Wikido paints with the configured image model, and only a Gemini one", async () => {
+  const snap = (model) => ({ exists: Boolean(model), data: () => ({ agents: { image: { model } } }) });
+  const dbWith = (model) => { const ref = { get: async () => snap(model), doc: () => ref, collection: () => ref }; return ref; };
+  assert.equal(await wikidoImageModel(dbWith("")), "gemini-nano-banana-3");
+  assert.equal(await wikidoImageModel(dbWith("gemini-3-pro-image")), "gemini-3-pro-image");
+  assert.equal(await wikidoImageModel(dbWith("gpt-image-2.5-flare")), "gemini-nano-banana-3");
+
+  let url = "";
+  const fetchImpl = async (u) => { url = u; return jsonRes([{ inlineData: { data: "QQ==" } }]); };
+  await callImageModelWide({ prompt: "p", apiKey: "k", model: "gemini-nano-banana-2.1", fetchImpl });
+  assert.match(url, /models\/gemini-nano-banana-2\.1:generateContent$/);
 });

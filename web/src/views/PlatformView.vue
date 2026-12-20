@@ -609,7 +609,7 @@ async function runQuranImport(force = false) {
 const qaida = ref({ importedLessons: 0, totalLessons: 0, items: 0, withAudio: 0, audioRemaining: 0, importDone: false, audioDone: false, pending: { items: 0, chars: 0 }, limits: null });
 // Bulk-run plan: which provider(s)/model(s) voice the corpus, plus an optional
 // test cap. mode: "gemini" | "openai" | "distribute". Sent to requestQaidaAudio.
-const qaidaPlan = ref({ mode: "gemini", models: { gemini: "gemini-2.5-flash-preview-tts", openai: "gpt-4o-mini-tts" }, maxWords: null });
+const qaidaPlan = ref({ mode: "gemini", models: { gemini: "gemini-3.8-flash-tts", openai: "gpt-4o-mini-tts" }, maxWords: null });
 const qaidaLoading = ref(false);
 const qaidaBusy = ref(false);
 const qaidaMsg = ref("");
@@ -644,6 +644,8 @@ const QAIDA_AVG_CLIP_SECONDS = 4;
 const QAIDA_AUDIO_TOKENS_PER_SEC = 25;
 const QAIDA_CHAR_RATES = { "tts-1": 15.0, "tts-1-hd": 30.0 };
 const QAIDA_TOKEN_RATES = {
+  "gemini-3.8-flash-tts": { input: 0.5, output: 9.0 },
+  "gemini-3.8-flash-lite-tts": { input: 0.5, output: 6.0 },
   "gemini-2.5-flash-preview-tts": { input: 0.5, output: 10.0 },
   "gemini-2.5-pro-preview-tts": { input: 1.0, output: 20.0 },
   "gpt-4o-mini-tts": { input: 0.6, output: 12.0 },

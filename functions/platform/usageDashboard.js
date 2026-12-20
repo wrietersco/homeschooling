@@ -17,6 +17,8 @@ import { platformCostRollups } from "../lib/paths.js";
 // Known per-day request limits for THIS key's tier (AI Studio → Rate Limit, Tier 1).
 // Used purely to draw "X / limit" gauges + alerts; not enforced here.
 export const KNOWN_LIMITS = {
+  "gemini-3.8-flash-tts": { rpd: 10000, rpm: 1000 },
+  "gemini-3.8-flash-lite-tts": { rpd: 10000, rpm: 1000 },
   "gemini-2.5-flash-preview-tts": { rpd: 100, rpm: 10 },
   "gemini-2.5-pro-preview-tts": { rpd: 50, rpm: 10 },
 };
@@ -157,7 +159,7 @@ export const getUsageDashboard = onCall(async (request) => {
   } : null;
 
   const monthRollup = monthSnap.exists ? plainRollup(monthSnap.data()) : { costUsd: 0, calls: 0, byModel: {}, byKind: {} };
-  const ttsLimit = KNOWN_LIMITS["gemini-2.5-flash-preview-tts"].rpd;
+  const ttsLimit = KNOWN_LIMITS["gemini-3.8-flash-tts"].rpd;
 
   // Recent activity log (best-effort; ignore if the collection-group index isn't ready).
   let recent = [];

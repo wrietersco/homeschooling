@@ -54,7 +54,7 @@ test("activeProviders + planModel reflect the chosen mode", () => {
   assert.deepEqual(activeProviders({ mode: "openai" }), ["openai"]);
   assert.deepEqual(activeProviders({ mode: "distribute" }), ["openai", "gemini"]); // throughput-first
   assert.equal(planModel({ models: { openai: "tts-1-hd" } }, "openai"), "tts-1-hd");
-  assert.equal(planModel({}, "gemini"), "gemini-2.5-flash-preview-tts"); // default
+  assert.equal(planModel({}, "gemini"), "gemini-3.8-flash-tts"); // default
 });
 
 // ─── full plan estimate (the number the UI shows) ─────────────────────────

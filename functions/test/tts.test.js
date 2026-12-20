@@ -6,7 +6,9 @@ import {
   ttsModelAcceptsInstructions, isKnownTtsModel, resolveTtsSelection, TTS_PICKER_MODEL,
   TONE_BY_CONTENT_KIND, OPENAI_INSTRUCTIONS_BY_CONTENT_KIND, ttsPayloadForKind,
   PHONICS_WORD_KIND, maxClipSeconds, isPlausibleClip,
+  synthesizePcm, decodeWav, ttsUsesStyleField, RECITE_STYLE, TTS_PROVIDERS,
 } from "../agents/tts.js";
+import { AGENT_DEFAULTS } from "../agents/agentConfig.js";
 
 test("sampleRateFromMime parses rate, defaults to 24000", () => {
   assert.equal(sampleRateFromMime("audio/L16;codec=pcm;rate=24000"), 24000);
@@ -216,7 +218,7 @@ test("effectiveTtsModel/Voice coerce stale cross-provider config onto the active
   assert.equal(effectiveTtsModel("openai", "tts-1"), "tts-1");
   // A leftover model from the other provider snaps to the active provider's default.
   assert.equal(effectiveTtsModel("openai", "gemini-2.5-flash-preview-tts"), "gpt-4o-mini-tts");
-  assert.equal(effectiveTtsModel("gemini", "tts-1"), "gemini-2.5-flash-preview-tts");
+  assert.equal(effectiveTtsModel("gemini", "tts-1"), "gemini-3.8-flash-tts");
 
   assert.equal(effectiveTtsVoice("openai", "nova"), "nova");
   assert.equal(effectiveTtsVoice("gemini", "Puck"), "Puck");
@@ -251,32 +253,32 @@ test("isKnownTtsModel: only catalog ids for the right provider pass", () => {
   assert.equal(isKnownTtsModel("openai", ""), false);
 });
 
-test("TTS_PICKER_MODEL uses Gemini's finest + OpenAI 4o", () => {
-  assert.equal(TTS_PICKER_MODEL.gemini, "gemini-2.5-pro-preview-tts");
+test("TTS_PICKER_MODEL uses Gemini 3.8 Flash + OpenAI 4o", () => {
+  assert.equal(TTS_PICKER_MODEL.gemini, "gemini-3.8-flash-tts");
   assert.equal(TTS_PICKER_MODEL.openai, "gpt-4o-mini-tts");
 });
 
 test("resolveTtsSelection: no explicit selection falls back to saved config", () => {
   const sel = resolveTtsSelection({
-    config: { provider: "gemini", model: "gemini-2.5-flash-preview-tts", voiceName: "Kore" },
+    config: { provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "Kore" },
     isAvailable: () => true,
   });
-  assert.deepEqual(sel, { provider: "gemini", model: "gemini-2.5-flash-preview-tts", voiceName: "Kore" });
+  assert.deepEqual(sel, { provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "Kore" });
 });
 
 test("resolveTtsSelection: a bare voiceName (no provider) coerces onto the config provider", () => {
   const sel = resolveTtsSelection({
     voiceName: "Puck",
-    config: { provider: "gemini", model: "gemini-2.5-flash-preview-tts" },
+    config: { provider: "gemini", model: "gemini-3.8-flash-tts" },
     isAvailable: () => true,
   });
-  assert.deepEqual(sel, { provider: "gemini", model: "gemini-2.5-flash-preview-tts", voiceName: "Puck" });
+  assert.deepEqual(sel, { provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "Puck" });
 });
 
 test("resolveTtsSelection: an explicit, AVAILABLE provider+model+voice is honored", () => {
   const sel = resolveTtsSelection({
     provider: "openai", model: "gpt-4o-mini-tts", voiceName: "marin",
-    config: { provider: "gemini", model: "gemini-2.5-flash-preview-tts", voiceName: "Kore" },
+    config: { provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "Kore" },
     isAvailable: (p) => p === "openai",
   });
   assert.deepEqual(sel, { provider: "openai", model: "gpt-4o-mini-tts", voiceName: "marin" });
@@ -285,10 +287,10 @@ test("resolveTtsSelection: an explicit, AVAILABLE provider+model+voice is honore
 test("resolveTtsSelection: an explicit provider that is UNAVAILABLE falls back to config", () => {
   const sel = resolveTtsSelection({
     provider: "openai", model: "gpt-4o-mini-tts", voiceName: "marin",
-    config: { provider: "gemini", model: "gemini-2.5-flash-preview-tts", voiceName: "Kore" },
+    config: { provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "Kore" },
     isAvailable: (p) => p === "gemini", // openai not configured
   });
-  assert.deepEqual(sel, { provider: "gemini", model: "gemini-2.5-flash-preview-tts", voiceName: "Kore" });
+  assert.deepEqual(sel, { provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "Kore" });
 });
 
 test("resolveTtsSelection: an unknown model for an honored provider snaps to its default", () => {
@@ -304,16 +306,16 @@ test("resolveTtsSelection: an unknown model for an honored provider snaps to its
 
 test("resolveTtsSelection: an out-of-set voice for the chosen model snaps to the provider default voice", () => {
   const sel = resolveTtsSelection({
-    provider: "gemini", model: "gemini-2.5-pro-preview-tts", voiceName: "marin", // marin is OpenAI-only
+    provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "marin", // marin is OpenAI-only
     config: {},
     isAvailable: () => true,
   });
-  assert.deepEqual(sel, { provider: "gemini", model: "gemini-2.5-pro-preview-tts", voiceName: "Kore" });
+  assert.deepEqual(sel, { provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "Kore" });
 });
 
 test("resolveTtsSelection: distinct selections produce distinct cache keys (no charge on repeat)", () => {
   const a = resolveTtsSelection({ provider: "openai", model: "gpt-4o-mini-tts", voiceName: "marin", isAvailable: () => true });
-  const b = resolveTtsSelection({ provider: "gemini", model: "gemini-2.5-pro-preview-tts", voiceName: "Kore", isAvailable: () => true });
+  const b = resolveTtsSelection({ provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "Kore", isAvailable: () => true });
   const text = "بِسْمِ";
   assert.notEqual(ttsCacheHash({ ...a, text }), ttsCacheHash({ ...b, text }));
   // Same selection ⇒ identical key ⇒ a cache hit (free) on the next regenerate.
@@ -397,4 +399,51 @@ test("clip plausibility: bounds short text only", () => {
   assert.ok(isPlausibleClip("cat sat", clip(3.5)));
   assert.ok(isPlausibleClip("Once upon a time there lived a fox.", clip(12)));
   assert.equal(maxClipSeconds("بِسْمِ"), Infinity);
+});
+
+// ── Gemini 3.8 speech: WAV replies and the style field ───────────────────────
+const fakeTts = (audio, mimeType, seen = []) => async (url, o) => {
+  seen.push(JSON.parse(o.body));
+  return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ inlineData: { mimeType, data: audio.toString("base64") } }] } }] }) };
+};
+
+test("a WAV reply is unwrapped, so audio is never double-wrapped", async () => {
+  const samples = Buffer.from([1, 0, 2, 0, 3, 0]);
+  const out = await synthesizePcm({ text: "hi", voiceName: "Kore", model: "gemini-3.8-flash-tts", apiKey: "k", fetchImpl: fakeTts(pcmToWav(samples, { sampleRate: 16000 }), "audio/wav") });
+  assert.deepEqual(out.pcm, samples);
+  assert.equal(out.sampleRate, 16000);
+  assert.equal(pcmToWav(out.pcm, { sampleRate: out.sampleRate }).length, 44 + samples.length);
+});
+
+test("raw PCM replies still pass through, and an empty WAV counts as no audio", async () => {
+  const samples = Buffer.from([9, 0, 8, 0]);
+  const out = await synthesizePcm({ text: "hi", voiceName: "Kore", model: "gemini-2.5-flash-preview-tts", apiKey: "k", fetchImpl: fakeTts(samples, "audio/L16;rate=24000") });
+  assert.deepEqual(out.pcm, samples);
+  assert.equal(decodeWav(samples), null);
+  await assert.rejects(synthesizePcm({ text: "hi", voiceName: "Kore", model: "gemini-3.8-flash-tts", apiKey: "k", fetchImpl: fakeTts(pcmToWav(Buffer.alloc(0)), "audio/wav") }), /no audio/);
+});
+
+test("3.8 takes the tone in speechMetadata.style and never in the text", async () => {
+  const p = ttsPayloadForKind("Hello", "story", "gemini", "gemini-3.8-flash-tts");
+  assert.deepEqual(p, { text: "Hello", instructions: TONE_BY_CONTENT_KIND.story });
+  const seen = [];
+  await synthesizePcm({ ...p, voiceName: "Kore", model: "gemini-3.8-flash-tts", apiKey: "k", fetchImpl: fakeTts(pcmToWav(Buffer.from([1, 0])), "audio/wav", seen) });
+  assert.deepEqual(seen[0].contents[0].parts, [{ text: "Hello", speechMetadata: { style: TONE_BY_CONTENT_KIND.story } }]);
+  assert.ok(ttsUsesStyleField("gemini-3.8-flash-lite-tts"));
+  assert.ok(!ttsUsesStyleField("gemini-3.1-flash-tts-preview") && !ttsUsesStyleField("gemini-2.5-pro-preview-tts"));
+});
+
+test("on 3.8 the no-audio retry adds a style, not a spoken cue", async () => {
+  const calls = [];
+  const synth = async (p) => { calls.push(p); if (calls.length === 1) throw new Error("Gemini TTS returned no audio"); return {}; };
+  await synthesizeSpeakable(synth, { text: "بَ", model: "gemini-3.8-flash-tts", instructions: "" });
+  assert.deepEqual({ text: calls[1].text, instructions: calls[1].instructions }, { text: "بَ", instructions: RECITE_STYLE });
+});
+
+test("a saved retired speech model resolves to 3.8 Flash TTS", () => {
+  const now = new Date("2026-12-20T00:00:00Z");
+  assert.equal(resolveTtsSelection({ provider: "gemini", model: "gemini-2.5-pro-preview-tts", now }).model, "gemini-3.8-flash-tts");
+  assert.equal(resolveTtsSelection({ config: { provider: "gemini", model: "gemini-2.5-flash-preview-tts" }, now }).model, "gemini-3.8-flash-tts");
+  assert.equal(TTS_PROVIDERS.gemini.defaultModel, "gemini-3.8-flash-tts");
+  assert.equal(AGENT_DEFAULTS.tts.model, "gemini-3.8-flash-tts");
 });

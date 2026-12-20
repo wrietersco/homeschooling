@@ -10,6 +10,8 @@ import { getStorage } from "firebase-admin/storage";
 import { randomUUID } from "node:crypto";
 import { resolveLlm, loadAgentConfig } from "./agentConfig.js";
 import { DEFAULT_IMAGE_MODEL } from "./imageGen.js";
+import { recordCostEvent } from "../lib/costMeter.js";
+import { userRef } from "../lib/paths.js";
 import {
   TTS_PROVIDERS,
   resolveTtsSelection,
@@ -63,7 +65,22 @@ import { repairWikidoEdits } from "../lib/wikidoEdits.js";
 import { bundledWikidoWorlds } from "../lib/wikidoBundledWorlds.js";
 
 const COLLECTION = "wikidoTopics";
-const IMAGE_MODEL = DEFAULT_IMAGE_MODEL;
+
+// The platform's configured image model (AI configuration → image). Scenes need
+// a Gemini model (16:9 + reference picture), so an OpenAI / Imagen choice made
+// for the storybook falls back to the default here.
+export async function wikidoImageModel(db) {
+  const { model } = await loadAgentConfig(db, "image");
+  return /^gemini-/i.test(model || "") ? model : DEFAULT_IMAGE_MODEL;
+}
+
+// Meter one paid Wikido call against the superadmin's family (or "platform" when
+// the account has none), so it shows up in the usage dashboard. Best-effort.
+export async function recordWikidoCost(db, uid, evt) {
+  let familyId = null;
+  try { familyId = (await userRef(db, uid).get()).data()?.familyId || null; } catch { /* metering only */ }
+  return recordCostEvent(db, { ...evt, familyId: familyId || "platform", uid });
+}
 
 export function requireSuperAdmin(request) {
   if (request.auth?.token?.platformRole !== "superadmin") {
@@ -96,8 +113,8 @@ export function withoutUndefined(value) {
 // each spot (buildSpotArtDirection promises it the JSON contract). Some
 // image-model versions accept pictures only — one fallback retry drops the
 // text half, and the vision pass then places every spot itself.
-export async function callImageModelWide({ prompt, apiKey, reference = null, fetchImpl = globalThis.fetch }) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent`;
+export async function callImageModelWide({ prompt, apiKey, reference = null, model = DEFAULT_IMAGE_MODEL, fetchImpl = globalThis.fetch }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const parts = reference
     ? [{ text: prompt }, { inlineData: { mimeType: reference.mime, data: reference.data } }]
     : [{ text: prompt }];
@@ -572,7 +589,7 @@ export const planWikidoOutline = onCall(
 // Scene artwork is generated WITH the parent scene's picture as a visual
 // reference (when one exists), so deeper layers keep the same style, palette,
 // lighting and textures as the world they belong to.
-async function generateSceneImageFor(pack, topicId, sceneId) {
+async function generateSceneImageFor(pack, topicId, sceneId, uid = null) {
   const scene = pack.scenes[sceneId];
   const parent = parentSceneOf(pack.scenes, sceneId);
   const parentArt = String(parent?.image?.src || "");
@@ -606,7 +623,11 @@ async function generateSceneImageFor(pack, topicId, sceneId) {
     }
   }
 
-  const { data, mime } = await callImageModelWide({ prompt, apiKey: process.env.GEMINI_API_KEY, reference });
+  const db = getFirestore();
+  const model = await wikidoImageModel(db);
+  const { data, mime } = await callImageModelWide({ prompt, apiKey: process.env.GEMINI_API_KEY, reference, model });
+  // billed as soon as the picture came back — meter it before storage
+  await recordWikidoCost(db, uid, { kind: "image", agentKey: "image", model, source: "wikidoSceneImage", usage: { images: 1 } });
   const url = await uploadSceneImage(topicId, sceneId, data, mime);
   const alt = scene.image?.alt || scene.title;
 
@@ -687,7 +708,7 @@ export const generateWikidoSceneImage = onCall(
       throw new HttpsError("failed-precondition", "The globe hub renders code, not artwork — there is nothing to paint.");
     }
     try {
-      const { url, placements } = await generateSceneImageFor(pack, topicId, sceneId);
+      const { url, placements } = await generateSceneImageFor(pack, topicId, sceneId, request.auth.uid);
       return { url, placements };
     } catch (e) {
       console.error(`[generateWikidoSceneImage] ${topicId}/${sceneId}:`, e);
@@ -715,7 +736,7 @@ export const generateWikidoImages = onCall(
     const results = [];
     for (const sceneId of missing) {
       try {
-        const { url } = await generateSceneImageFor(pack, topicId, sceneId);
+        const { url } = await generateSceneImageFor(pack, topicId, sceneId, request.auth.uid);
         pack.scenes[sceneId].image.src = url; // keep local copy fresh for alt lookups
         results.push({ sceneId, ok: true, url });
       } catch (e) {

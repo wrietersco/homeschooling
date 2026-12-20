@@ -29,8 +29,8 @@ export const AGENT_DEFAULTS = {
   content: { model: BASE_MODEL, temperature: 0.5, maxOutputTokens: 8192, thinkingBudget: 0, systemInstructions: "" },
   scheduler: { model: BASE_MODEL, temperature: 0.3, maxOutputTokens: 4096, thinkingBudget: 0, systemInstructions: "" },
   brief: { model: BASE_MODEL, temperature: 0.4, maxOutputTokens: 2048, thinkingBudget: 0, systemInstructions: "" },
-  image: { model: "gemini-3.1-flash-image", systemInstructions: "" },
-  tts: { provider: "gemini", model: "gemini-2.5-flash-preview-tts", voiceName: "Kore", systemInstructions: "" },
+  image: { model: "gemini-nano-banana-3", systemInstructions: "" },
+  tts: { provider: "gemini", model: "gemini-3.8-flash-tts", voiceName: "Kore", systemInstructions: "" },
   // Explore — the child's live voice companion (Gemini Live). `model` is a Live
   // model id (not a text model), `voiceName` a prebuilt Live voice.
   // thinkingLevel ("" | low | medium | high) only applies to extended-thinking Live

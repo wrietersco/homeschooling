@@ -29,7 +29,7 @@ import { spellOut, voiceScript } from "../agents/qaidaSpell.js";
 import { STANDARD_QAIDA_LESSONS, TOTAL_QAIDA_LESSONS } from "../agents/qaidaCorpus.js";
 import {
   synthesizeSpeakable, pcmToWav, ttsCacheHash,
-  TTS_PROVIDERS, resolveTtsProvider, effectiveTtsModel, effectiveTtsVoice, ttsModelAcceptsInstructions,
+  TTS_PROVIDERS, resolveTtsProvider, effectiveTtsModel, effectiveTtsVoice, ttsModelAcceptsInstructions, ttsUsesStyleField,
 } from "../agents/tts.js";
 import { loadAgentConfig } from "../agents/agentConfig.js";
 import { recordTtsUsage } from "./usageDashboard.js";
@@ -98,7 +98,10 @@ const PURE_ARABIC_DIRECTIVE =
 export function qaidaTtsPayload(item, provider, model, extraInstruction = "") {
   const base = arabicVoiceText(item);
   const directive = [PURE_ARABIC_DIRECTIVE, extraInstruction].filter(Boolean).join(" ");
-  if (provider === "gemini") return { text: `${directive}\n\n${base}`, instructions: "" };
+  if (provider === "gemini") {
+    // 3.8+ would read a leading cue aloud — the directive goes in the style field
+    return ttsUsesStyleField(model) ? { text: base, instructions: directive } : { text: `${directive}\n\n${base}`, instructions: "" };
+  }
   if (ttsModelAcceptsInstructions(provider, model)) return { text: base, instructions: directive };
   return { text: base, instructions: "" };
 }
@@ -317,7 +320,7 @@ function sanitizeQaidaPlan(raw = {}) {
   return {
     mode,
     models: {
-      gemini: pick(raw.models?.gemini, "gemini-2.5-flash-preview-tts"),
+      gemini: pick(raw.models?.gemini, "gemini-3.8-flash-tts"),
       openai: pick(raw.models?.openai, "gpt-4o-mini-tts"),
     },
     maxWords: Number.isFinite(maxWords) && maxWords > 0 ? Math.floor(maxWords) : null,

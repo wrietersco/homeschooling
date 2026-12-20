@@ -104,7 +104,7 @@ export const MODEL_CATALOG = {
   ],
   tts: [
     {
-      id: "gemini-2.5-flash-preview-tts", label: "Gemini 2.5 Flash TTS", provider: "gemini", recommended: true, voices: GEMINI_VOICES,
+      id: "gemini-2.5-flash-preview-tts", label: "Gemini 2.5 Flash TTS", provider: "gemini", voices: GEMINI_VOICES,
       cost: "Low", speed: "Medium", pricing: "$0.50 in / $10.00 out per 1M tokens", latency: "~2–5s",
       quality: "Natural multilingual voices — handles Arabic recitation and English narration well.",
       whenToUse: "Recommended for all activity narration (word/sentence/paragraph audio, parent tips). Good fidelity at a fraction of the Pro price.",
@@ -383,14 +383,14 @@ const NEW_TTS = [
   {
     id: "gemini-3.8-flash-lite-tts", label: "Gemini 3.8 Flash-Lite TTS", provider: "gemini", newest: true, voices: GEMINI_VOICES,
     cost: "Low", speed: "Medium", pricing: "$0.50 in / $6.00 out per 1M tokens through 2026-12-31, then $1.00 / $12.00", latency: "~2–5s",
-    quality: "Google's cheapest current speech model (the named replacement for the retiring 2.5 and 3.1 TTS models). Not yet call-verified in this app.",
-    whenToUse: "Cheapest narration once the 2.5 TTS models retire on 2026-12-18. Run Test all models before relying on it.",
+    quality: "Google's cheapest current speech model (the named replacement for the retired 2.5 and 3.1 TTS models).",
+    whenToUse: "Cheapest narration.",
   },
   {
-    id: "gemini-3.8-flash-tts", label: "Gemini 3.8 Flash TTS", provider: "gemini", newest: true, voices: GEMINI_VOICES,
+    id: "gemini-3.8-flash-tts", label: "Gemini 3.8 Flash TTS", provider: "gemini", recommended: true, newest: true, voices: GEMINI_VOICES,
     cost: "Low–Medium", speed: "Medium", pricing: "$0.50 in / $9.00 out per 1M tokens through 2026-12-31, then $1.00 / $18.00", latency: "~2–5s",
-    quality: "Google's recommended speech model and the replacement for 2.5 Flash TTS. Not yet call-verified in this app.",
-    whenToUse: "Default narration choice after the 2.5 TTS models retire on 2026-12-18. Run Test all models before relying on it.",
+    quality: "Google's recommended speech model and the replacement for 2.5 Flash TTS.",
+    whenToUse: "The default for narration.",
   },
   {
     id: "gemini-3.1-flash-tts-preview", label: "Gemini 3.1 Flash TTS (preview)", provider: "gemini", newest: true, voices: GEMINI_VOICES,
@@ -402,10 +402,22 @@ const NEW_TTS = [
 
 const NEW_IMAGE = [
   {
-    id: "gemini-3.1-flash-image", label: "Gemini 3.1 Flash Image (Nano Banana 2)", provider: "gemini", recommended: true, newest: true,
+    id: "gemini-nano-banana-3", label: "Nano Banana 3", provider: "gemini", recommended: true, newest: true,
+    cost: "Per-image", speed: "Medium", pricing: "~$0.034 / 1K image, ~$0.050 / 2K ($1.50 in / $30 per 1M image tokens)", latency: "~8–15s",
+    quality: "Google's newest image model, at about half the price of Nano Banana 2.",
+    whenToUse: "The default for storybook illustrations, picture-naming cards and Wikido scenes.",
+  },
+  {
+    id: "gemini-nano-banana-2.1", label: "Nano Banana 2.1", provider: "gemini", newest: true,
+    cost: "Per-image", speed: "Medium", pricing: "~$0.034 / 1K image, ~$0.050 / 2K ($1.50 in / $30 per 1M image tokens)", latency: "~8–15s",
+    quality: "An update of Nano Banana 2 at the Nano Banana 3 price.",
+    whenToUse: "If you prefer its style over Nano Banana 3.",
+  },
+  {
+    id: "gemini-3.1-flash-image", label: "Gemini 3.1 Flash Image (Nano Banana 2)", provider: "gemini",
     cost: "Per-image", speed: "Medium", pricing: "~$0.067 / 1K image ($0.50 in / $60 per 1M image tokens)", latency: "~6–12s",
-    quality: "Google's current recommended image model: the same soft storybook look as before with better detail and character consistency. Requested at 1:1 to fit the app's layout.",
-    whenToUse: "The default for storybook illustrations and picture-naming cards (it replaces the deprecated 2.5 Flash Image).",
+    quality: "The previous default: a soft storybook look with good detail and character consistency.",
+    whenToUse: "Keep it if you like its look; it costs about twice as much as Nano Banana 3.",
   },
   {
     id: "gemini-3.1-flash-lite-image", label: "Gemini 3.1 Flash-Lite Image (Nano Banana 2 Lite)", provider: "gemini", newest: true,
@@ -437,7 +449,7 @@ const NEW_IMAGE = [
 MODEL_CATALOG.text.unshift(...NEW_TEXT);
 MODEL_CATALOG.tts.unshift(...NEW_TTS);
 MODEL_CATALOG.image.unshift(...NEW_IMAGE);
-// Nano Banana 2 is the recommended image model now; 2.5 is being retired.
+// Nano Banana 3 is the recommended image model now; 2.5 is being retired.
 for (const m of MODEL_CATALOG.image) if (m.id === "gemini-2.5-flash-image") delete m.recommended;
 // GPT-5.6 Luna is the current low-cost OpenAI pick (GPT-4o mini stays available).
 for (const m of MODEL_CATALOG.text) if (m.id === "gpt-4o-mini") delete m.recommended;
@@ -496,6 +508,8 @@ const PRICE_TABLE = {
   "tts-1": { perMChars: 15.0 },
   "tts-1-hd": { perMChars: 30.0 },
   // image
+  "gemini-nano-banana-3": { in: 1.5, perImage: 0.0336, note: "1K image; 2K $0.0504." },
+  "gemini-nano-banana-2.1": { in: 1.5, perImage: 0.0336, note: "1K image; 2K $0.0504." },
   "gemini-3.1-flash-image": { in: 0.5, perImage: 0.067, note: "1K image; 0.5K $0.045, 2K $0.101, 4K $0.151." },
   "gemini-3.1-flash-lite-image": { in: 0.25, perImage: 0.0336, note: "1K image." },
   "gemini-3-pro-image": { in: 2.0, perImage: 0.134, note: "1K/2K image; 4K $0.24." },

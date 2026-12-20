@@ -1,7 +1,7 @@
 // AI storybook illustrations (spec §41) — generate a gentle children's-book
 // image for a reading activity and store it so both parent and child can see it.
 //
-// Pipeline: image model (Gemini Nano Banana 2 by default, or OpenAI gpt-image) → bytes → Firebase
+// Pipeline: image model (Gemini Nano Banana 3 by default, or OpenAI gpt-image) → bytes → Firebase
 // Storage (default bucket) → Firebase download-token URL (public read without
 // needing object ACLs / uniform-access tweaks).
 //
@@ -17,7 +17,7 @@ import { consumePlanUsage } from "../lib/subscriptions.js";
 // Platform → LLM config → Storybook images selector, threaded through `model`).
 // gemini-2.5-flash-image is deprecated (Google shuts it down 2026-10-02); Nano Banana 2
 // is Google's recommended replacement and produces the same soft storybook style.
-export const DEFAULT_IMAGE_MODEL = "gemini-3.1-flash-image";
+export const DEFAULT_IMAGE_MODEL = "gemini-nano-banana-3";
 
 // Google exposes two different image APIs on generativelanguage:
 //   • Gemini "image" models (gemini-*-image)  → :generateContent + IMAGE modality
@@ -39,10 +39,10 @@ export function imageApiKeyFor(model, { geminiApiKey = "", openaiApiKey = "" } =
   return isOpenAiImageModel(model) ? openaiApiKey || "" : geminiApiKey || "";
 }
 
-// Gemini 3.x image models default to a 16:9 canvas; the app's cards and storybook
-// layout are square, so ask for 1:1 explicitly (verified 2026-09-20: 1024×1024).
+// Gemini 3.x and Nano Banana image models can default to a 16:9 canvas; the app's
+// cards and storybook layout are square, so ask for 1:1 explicitly.
 export function geminiImageConfig(model) {
-  return /^gemini-3/i.test(String(model || "")) ? { imageConfig: { aspectRatio: "1:1" } } : {};
+  return /^gemini-(3|nano-banana)/i.test(String(model || "")) ? { imageConfig: { aspectRatio: "1:1" } } : {};
 }
 
 // Call one image model and return { data: base64, mime } or null on any failure.

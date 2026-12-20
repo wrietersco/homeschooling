@@ -1,6 +1,6 @@
 // Text-to-speech via Gemini's TTS model. The frontend calls synthesizeSpeech
 // whenever a user taps a word / phrase / paragraph (any language). Gemini
-// returns raw PCM audio which we wrap into a WAV file, cache in Storage keyed by
+// returns audio (a whole WAV on 3.8+, raw PCM before) which we store as WAV, cache in Storage keyed by
 // content hash (so repeated taps cost nothing), and serve via a Firebase
 // download-token URL the browser plays with `new Audio()`.
 //
@@ -16,7 +16,7 @@ import { parseUsage } from "./llm.js";
 import { recordCostEvent } from "../lib/costMeter.js";
 import { consumePlanUsage, refundPlanUsage } from "../lib/subscriptions.js";
 import { enforcePaidTtsCapacity } from "../platform/quota.js";
-import { MODEL_CATALOG } from "./modelCatalog.js";
+import { MODEL_CATALOG, replacementForRetired } from "./modelCatalog.js";
 
 // ─── PCM → WAV (pure, unit-tested) ────────────────────────────────────────────
 // Gemini returns signed 16-bit little-endian mono PCM. Wrap it in a 44-byte
@@ -50,15 +50,44 @@ export function sampleRateFromMime(mime) {
   return m ? Number(m[1]) : 24000;
 }
 
+// Gemini 3.8+ TTS answers with a complete WAV (RIFF) file, not raw PCM. Return the
+// samples inside it, so wrapping them again never produces a header inside audio.
+// Returns null for anything that isn't a WAV (i.e. it is already raw PCM).
+export function decodeWav(buf) {
+  if (buf.length < 12 || buf.toString("latin1", 0, 4) !== "RIFF" || buf.toString("latin1", 8, 12) !== "WAVE") return null;
+  let sampleRate = 24000;
+  for (let i = 12; i + 8 <= buf.length;) {
+    const id = buf.toString("latin1", i, i + 4);
+    const size = buf.readUInt32LE(i + 4);
+    if (id === "fmt ") {
+      const format = buf.readUInt16LE(i + 8), channels = buf.readUInt16LE(i + 10), bits = buf.readUInt16LE(i + 22);
+      if (format !== 1 || channels !== 1 || bits !== 16) throw new Error(`Gemini TTS returned unsupported audio (format ${format}, ${channels} ch, ${bits} bit)`);
+      sampleRate = buf.readUInt32LE(i + 12);
+    }
+    // a streamed header may overstate the data size — subarray clamps it
+    if (id === "data") return { pcm: buf.subarray(i + 8, i + 8 + size), sampleRate };
+    i += 8 + size + (size % 2);
+  }
+  throw new Error("Gemini TTS returned no audio");
+}
+
+// Gemini 3.8+ speech models take delivery direction in `speechMetadata.style` and
+// READ OUT any cue written into the text (verified 2026-12-20). Earlier models have
+// no such field and are steered by a leading text cue instead.
+export function ttsUsesStyleField(model) {
+  return /^gemini-(3\.([89]|\d\d)|[4-9]|\d\d)[^ ]*tts/i.test(String(model || ""));
+}
+
 // ─── Gemini TTS call ──────────────────────────────────────────────────────────
-export async function synthesizePcm({ text, voiceName, model, apiKey, fetchImpl = globalThis.fetch }) {
+export async function synthesizePcm({ text, voiceName, model, apiKey, instructions = "", fetchImpl = globalThis.fetch }) {
+  const style = ttsUsesStyleField(model) ? instructions : "";
   const res = await fetchImpl(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
     {
       method: "POST",
       headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{ parts: [{ text }] }],
+        contents: [{ parts: [style ? { text, speechMetadata: { style } } : { text }] }],
         generationConfig: {
           responseModalities: ["AUDIO"],
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
@@ -73,9 +102,12 @@ export async function synthesizePcm({ text, voiceName, model, apiKey, fetchImpl 
   const json = await res.json();
   const part = (json?.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData);
   if (!part) throw new Error("Gemini TTS returned no audio");
+  const audio = Buffer.from(part.inlineData.data, "base64");
+  const wav = decodeWav(audio);
+  if (!(wav ? wav.pcm : audio).length) throw new Error("Gemini TTS returned no audio");
   return {
-    pcm: Buffer.from(part.inlineData.data, "base64"),
-    sampleRate: sampleRateFromMime(part.inlineData.mimeType),
+    pcm: wav ? wav.pcm : audio,
+    sampleRate: wav ? wav.sampleRate : sampleRateFromMime(part.inlineData.mimeType),
     usage: parseUsage(json?.usageMetadata),
   };
 }
@@ -122,7 +154,7 @@ export const TTS_PROVIDERS = {
   gemini: {
     synth: synthesizePcm,
     secret: "GEMINI_API_KEY",
-    defaultModel: "gemini-2.5-flash-preview-tts",
+    defaultModel: "gemini-3.8-flash-tts",
     defaultVoice: "Kore",
     looksLikeModel: (m) => /gemini/i.test(m || ""),
     voices: GEMINI_VOICES,
@@ -173,8 +205,8 @@ export function isKnownTtsModel(provider, model) {
 
 // The model each provider uses for USER-DRIVEN voice regeneration (the per-element
 // voice picker) — distinct from the platform default (`TTS_PROVIDERS[p].defaultModel`)
-// used for ordinary click-to-hear. Per product spec: Gemini's finest TTS, OpenAI's 4o.
-export const TTS_PICKER_MODEL = { gemini: "gemini-2.5-pro-preview-tts", openai: "gpt-4o-mini-tts" };
+// used for ordinary click-to-hear. Per product spec: Gemini's current TTS, OpenAI's 4o.
+export const TTS_PICKER_MODEL = { gemini: "gemini-3.8-flash-tts", openai: "gpt-4o-mini-tts" };
 
 // Resolve the effective (provider, model, voice) for ONE synthesis call. An explicit
 // client selection is honored only when its provider is known AND available (key set);
@@ -182,13 +214,15 @@ export const TTS_PICKER_MODEL = { gemini: "gemini-2.5-pro-preview-tts", openai: 
 // when nothing explicit is passed. Pure + unit-tested; the callable injects
 // `isAvailable` from the runtime env. A bare `voiceName` (no provider) still applies,
 // coerced onto the config provider/model.
-export function resolveTtsSelection({ provider, model, voiceName, config = {}, isAvailable = () => true } = {}) {
+export function resolveTtsSelection({ provider, model, voiceName, config = {}, isAvailable = () => true, now = new Date() } = {}) {
+  // a saved choice of a retired model resolves to its replacement
+  const current = (m) => replacementForRetired(m, now) || m;
   if (provider && TTS_PROVIDERS[provider] && isAvailable(provider)) {
-    const m = isKnownTtsModel(provider, model) ? model : TTS_PROVIDERS[provider].defaultModel;
+    const m = isKnownTtsModel(provider, model) ? current(model) : TTS_PROVIDERS[provider].defaultModel;
     return { provider, model: m, voiceName: effectiveTtsVoice(provider, voiceName || "", m) };
   }
   const p = resolveTtsProvider(config.provider);
-  const m = effectiveTtsModel(p, config.model);
+  const m = current(effectiveTtsModel(p, config.model));
   return { provider: p, model: m, voiceName: effectiveTtsVoice(p, voiceName || config.voiceName || "", m) };
 }
 
@@ -217,6 +251,7 @@ export function ttsCacheHash({ provider, model, voiceName, text, instructions = 
 // natural-language text before the content as a *style directive* it follows
 // rather than reads aloud (e.g. "Say cheerfully: …"), so only `text` is spoken.
 export const RECITE_CUE = "Say this slowly and clearly: ";
+export const RECITE_STYLE = "Say this slowly and clearly.";
 
 // ─── Default emotional tone by content kind ──────────────────────────────────
 // Every click-to-hear / regenerated clip should sound appropriately expressive
@@ -310,6 +345,7 @@ export function ttsPayloadForKind(text, contentKind, provider, model, explicitIn
   if (UNCUED_CONTENT_KINDS.has(contentKind)) return { text, instructions: "" };
   if (resolveTtsProvider(provider) === "gemini") {
     const tone = explicitInstructions || TONE_BY_CONTENT_KIND[contentKind] || "";
+    if (ttsUsesStyleField(model)) return { text, instructions: tone };
     return tone ? { text: `${tone}\n\n${text}`, instructions: "" } : { text, instructions: "" };
   }
   if (ttsModelAcceptsInstructions(provider, model)) {
@@ -347,6 +383,10 @@ export async function synthesizeSpeakable(synth, params, { plainText, isPlausibl
   } catch (e) {
     const message = String(e?.message || "");
     if (/no audio/i.test(message)) {
+      // a model with a style field would read a text cue aloud — steer it there instead
+      if (ttsUsesStyleField(params.model)) {
+        return await attempt(cueRetry ? { ...params, instructions: params.instructions || RECITE_STYLE } : params);
+      }
       return await attempt({ ...params, text: cueRetry ? RECITE_CUE + params.text : params.text });
     }
     if (plainText !== undefined && (CUE_REJECTED.test(message) || /implausible clip/.test(message))) {
