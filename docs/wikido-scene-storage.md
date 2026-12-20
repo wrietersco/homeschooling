@@ -16,7 +16,7 @@ Both layouts work everywhere. New worlds are created split. Code: `functions/lib
 
 ## Release
 
-Not done yet. Each step needs the owner's approval. Choose a time away from the `wikido-depth-weekly` task (Monday and Thursday, 10:00), or switch it off first.
+Status 2026-12-20: steps 1-8 are done and `our-earth` is split. The other worlds are still single documents. Step 10 (drop the frozen copy) is still open. Each step needs the owner's approval. Choose a time away from the `wikido-depth-weekly` task (Monday and Thursday, 10:00), or switch it off first.
 
 1. Give this laptop a credential that can read the live database, signed in as the project owner. It replaces the current Application Default Credential.
 
