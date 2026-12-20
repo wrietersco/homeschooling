@@ -244,6 +244,18 @@ describe("published globe worlds with unfinished switched-off places", () => {
     expect(loaded.scenes.globe.hotspots.map((h) => h.id)).toEqual(["pk"]);
     expect(loaded.scenes.ru).toBeUndefined();
   });
+  it("keeps the world loading while a new child scene has no picture yet", () => {
+    const w = world();
+    delete w.scenes.globe.hotspots[1].enabled;
+    w.scenes.ru = art("ru");
+    w.scenes.pk.hotspots[0].childSceneId = "k2";
+    w.scenes.k2 = { ...art("k2"), image: { src: "", alt: "k2" } };
+    const loaded = normalizePackForLoad(w);
+    expect(validateTopicPack(loaded)).toEqual([]);
+    expect(loaded.scenes.k2).toBeUndefined();
+    expect(loaded.scenes.pk.hotspots[0].childSceneId).toBeUndefined();
+    expect(loaded.scenes.pk.hotspots[0].label).toBe("Fact");
+  });
   it("leaves non-globe packs and fully-enabled globes untouched", () => {
     const w = world();
     delete w.scenes.globe.hotspots[1].enabled;

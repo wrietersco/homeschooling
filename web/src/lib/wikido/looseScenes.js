@@ -129,7 +129,9 @@ export function publishChecks(pack) {
   if (!copy.id) copy.id = "world";
   if (!copy.title) copy.title = "World";
   if (!copy.tagline) copy.tagline = "World";
-  const loaded = normalizePackForLoad(copy);
+  // the checklist still reports an unpainted child scene, which the child
+  // loader merely hides
+  const loaded = normalizePackForLoad(copy, { shutUnpainted: false });
   for (const e of validateTopicPack(loaded)) blockers.push({ key: "invalid", text: friendly(e, pack.scenes) });
   const plan = loosePlan(pack.scenes, pack.rootSceneId);
   if (plan.ids.length) {
