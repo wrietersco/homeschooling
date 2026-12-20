@@ -152,11 +152,12 @@ export function planVoiceoverClips(pack, { force = false } = {}) {
 
 // Narrow a full clip plan to ONE scene (its narration + every spot on it) or
 // ONE spot. An unknown scope plans to an empty list — the caller reports that.
-export function scopeVoiceoverClips(items, { sceneId, hotspotId = "" } = {}) {
+export function scopeVoiceoverClips(items, { sceneId, hotspotId = "", narrationOnly = false } = {}) {
   if (!sceneId) return [];
-  return (items || []).filter((c) =>
-    hotspotId ? c.id === `${sceneId}.${hotspotId}` : c.id === sceneId || c.id.startsWith(`${sceneId}.`)
-  );
+  return (items || []).filter((c) => {
+    if (hotspotId) return c.id === `${sceneId}.${hotspotId}`;
+    return c.id === sceneId || (!narrationOnly && c.id.startsWith(`${sceneId}.`));
+  });
 }
 
 // Raw docs (drafts + published) for the studio workspace. The rules expose

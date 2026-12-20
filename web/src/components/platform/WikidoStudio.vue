@@ -369,7 +369,7 @@ const scopedProgress = ref({ done: 0, total: 0 });
 const scopedTarget = ref("");       // the spot id while a single spot records
 const scopedEngine = ref("kokoro"); // the voice the NEXT scoped run uses
 
-async function generateScopedAudios({ hotspotId = "" } = {}) {
+async function generateScopedAudios({ hotspotId = "", narrationOnly = false } = {}) {
   const scene = selectedScene.value;
   if (scopedBusy.value || voGenerating.value || !form.value || !scene) return;
   scopedBusy.value = true;
@@ -379,7 +379,7 @@ async function generateScopedAudios({ hotspotId = "" } = {}) {
     // every engine reads the SAVED topic — ship edits first
     if (dirty.value && !(await save())) return;
     const sceneId = selectedSceneId.value;
-    const clips = scopeVoiceoverClips(planVoiceoverClips(form.value, { force: true }), { sceneId, hotspotId });
+    const clips = scopeVoiceoverClips(planVoiceoverClips(form.value, { force: true }), { sceneId, hotspotId, narrationOnly });
     scopedProgress.value = { done: 0, total: clips.length };
     if (!clips.length) {
       error.value = "Nothing to record for that scope — save your edits first so the scene and its spots exist.";
@@ -2847,6 +2847,15 @@ const childLink = computed(() => (selectedScene.value ? childLinkFor(selectedId.
               @click="generateScopedAudios()"
             >
               {{ scopedBusy && !scopedTarget ? `Recording… ${scopedProgress.done}/${scopedProgress.total}` : `🔊 Record this scene (${1 + selectedScene.hotspots.length})` }}
+            </button>
+            <button
+              type="button"
+              class="btn vo-narration-only"
+              :disabled="scopedBusy || voGenerating"
+              title="Re-records only this scene's narration with the voice picked here; the spots keep their recordings"
+              @click="generateScopedAudios({ narrationOnly: true })"
+            >
+              🔊 Narration only
             </button>
           </div>
           <p class="muted voice-hint">Voices may be mixed per spot: pick a voice, then press 🔊 on a scene or spot — each recording keeps the voice that made it.</p>

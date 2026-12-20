@@ -141,3 +141,11 @@ describe("bridge launcher client (dev server)", () => {
     expect((await bridgeLauncherStatus()).supported).toBe(false);
   });
 });
+
+describe("narration-only scope", () => {
+  const items = [{ id: "london" }, { id: "london.big-ben" }, { id: "london-eye" }];
+  it("picks just the scene's own narration", () => {
+    expect(scopeVoiceoverClips(items, { sceneId: "london", narrationOnly: true })).toEqual([{ id: "london" }]);
+    expect(scopeVoiceoverClips(items, { sceneId: "london" })).toEqual([{ id: "london" }, { id: "london.big-ben" }]);
+  });
+});
