@@ -46,11 +46,11 @@ vi.mock("@/lib/firebase", () => ({
   isEmulator: true,
 }));
 
-// the explorer loads cloud topics for any signed-in user (the gate guarantees
-// one before the shelf renders) and reads the caller's role only to decide
-// whether drafts preview
+// the explorer loads cloud topics for everyone and reads the caller's role only
+// to decide whether drafts preview
+const session = vi.hoisted(() => ({ user: { uid: "student" } }));
 vi.mock("@/stores/auth", () => ({
-  useAuthStore: () => ({ user: { uid: "student" }, initialized: true, isSuperAdmin: false }),
+  useAuthStore: () => ({ user: session.user, initialized: true, isSuperAdmin: false }),
 }));
 
 const docsMock = vi.hoisted(() => ({ all: [], filtered: [], scenes: {} }));
@@ -145,6 +145,27 @@ describe("wikido cloud topics", () => {
     expect(w.find(".wb-title").text()).toBe("The Water Cycle");
     expect(w.findAll("section.topic")).toHaveLength(2);
     expect(w.find(".wd-scene").exists()).toBe(false); // the page, not the immersive picture
+  });
+
+  it("a visitor who is not signed in reads published worlds like anyone else", async () => {
+    session.user = null;
+    try {
+      const w = await mountView();
+      await w.router.push("/wikido/the-water-cycle");
+      await settle();
+      expect(w.find(".wd-gate").exists()).toBe(false);
+      expect(w.find(".wb-title").text()).toBe("The Water Cycle");
+      await w.find(".explore").trigger("click");
+      await settle();
+      expect(w.findAll(".wd-hot")).toHaveLength(2);
+      await w.router.push("/wikido");
+      await settle();
+      const titles = w.findAll(".wd-topic b").map((n) => n.text());
+      expect(titles).toContain("The Water Cycle");
+      expect(titles).not.toContain(draftPack.title);
+    } finally {
+      session.user = { uid: "student" };
+    }
   });
 
   it("Explore opens the immersive picture over the page, and closing returns to it", async () => {

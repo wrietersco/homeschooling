@@ -25,12 +25,6 @@ const world = (id, title) => ({
 async function open(page, id) {
   await page.route(ART, (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="#366"/></svg>' }));
   await page.goto("/wikido");
-  const gate = page.locator(".wd-gate");
-  await gate.getByRole("button", { name: "Create an account" }).click();
-  await gate.getByLabel("Your name").fill("Scene Explorer");
-  await gate.getByLabel("Email").fill(`${id}.${Math.floor(Math.random() * 1e6)}@example.com`);
-  await gate.getByLabel("Password").fill("test123456");
-  await gate.getByRole("button", { name: /Create account & explore/ }).click();
 }
 
 async function explore(page, title) {

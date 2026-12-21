@@ -150,22 +150,43 @@ test("global skill registry: signed-in users cannot write directly (server-only)
   await assertSucceeds(setDoc(doc(asSuper, "skillRegistry", "newSkill"), { name: "x" }));
 });
 
-test("wikido topics: published readable by signed-in users, drafts superadmin-only, writes superadmin-only", async () => {
+test("wikido topics: published readable by anyone, drafts superadmin-only, writes superadmin-only", async () => {
   const asSuper = db("rootAdmin", { platformRole: "superadmin" });
   const asUser = db("parentA");
   const signedOut = testEnv.unauthenticatedContext().firestore();
   // studio callables (Admin SDK / superadmin) create topic docs
   await assertSucceeds(setDoc(doc(asSuper, "wikidoTopics", "water-cycle"), { title: "The Water Cycle", status: "draft" }));
-  // drafts: superadmin may read, other signed-in users may not
+  // drafts: superadmin only
   await assertSucceeds(getDoc(doc(asSuper, "wikidoTopics", "water-cycle")));
   await assertFails(getDoc(doc(asUser, "wikidoTopics", "water-cycle")));
-  // publishing flips it to signed-in readable
+  await assertFails(getDoc(doc(signedOut, "wikidoTopics", "water-cycle")));
+  // publishing opens it to everyone
   await assertSucceeds(updateDoc(doc(asSuper, "wikidoTopics", "water-cycle"), { status: "published" }));
   await assertSucceeds(getDoc(doc(asUser, "wikidoTopics", "water-cycle")));
-  await assertFails(getDoc(doc(signedOut, "wikidoTopics", "water-cycle")));
+  await assertSucceeds(getDoc(doc(signedOut, "wikidoTopics", "water-cycle")));
   // nobody but the superadmin writes
   await assertFails(setDoc(doc(asUser, "wikidoTopics", "own-topic"), { title: "x", status: "published" }));
   await assertFails(updateDoc(doc(asUser, "wikidoTopics", "water-cycle"), { status: "draft" }));
+  await assertFails(setDoc(doc(signedOut, "wikidoTopics", "own-topic"), { title: "x", status: "published" }));
+  await assertFails(updateDoc(doc(signedOut, "wikidoTopics", "water-cycle"), { title: "x" }));
+  await assertFails(deleteDoc(doc(signedOut, "wikidoTopics", "water-cycle")));
+});
+
+test("wikido topics: a signed-out list must ask for published worlds only", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const seed = ctx.firestore();
+    await setDoc(doc(seed, "wikidoTopics", "live"), { status: "published" });
+    await setDoc(doc(seed, "wikidoTopics", "wip"), { status: "draft" });
+    await setDoc(doc(seed, "wikidoTopics", "live", "editBackups", "b1"), { repairs: [] });
+  });
+  const signedOut = testEnv.unauthenticatedContext().firestore();
+  const found = await assertSucceeds(getDocs(query(collection(signedOut, "wikidoTopics"), where("status", "==", "published"))));
+  assert.deepEqual(found.docs.map((d) => d.id), ["live"]);
+  await assertFails(getDocs(collection(signedOut, "wikidoTopics")));
+  await assertFails(getDocs(query(collection(signedOut, "wikidoTopics"), where("status", "==", "draft"))));
+  // edit backups stay private even under a published world
+  await assertFails(getDoc(doc(signedOut, "wikidoTopics", "live", "editBackups", "b1")));
+  await assertFails(getDocs(collection(signedOut, "wikidoTopics", "live", "editBackups")));
 });
 
 test("child skill binding: parent may write, viewer may not", async () => {
@@ -306,7 +327,12 @@ test("Wikido scene documents are readable exactly when their world is published,
   await assertFails(getDocs(collection(child, "wikidoTopics", "wip", "scenes")));
   await assertFails(getDoc(doc(child, "wikidoTopics", "wip", "scenes", "a")));
   await assertFails(setDoc(doc(child, "wikidoTopics", "live", "scenes", "a"), { title: "x" }));
-  await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), "wikidoTopics", "live", "scenes", "a")));
+  const signedOut = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(signedOut, "wikidoTopics", "live", "scenes", "a")));
+  await assertSucceeds(getDocs(collection(signedOut, "wikidoTopics", "live", "scenes")));
+  await assertFails(getDocs(collection(signedOut, "wikidoTopics", "wip", "scenes")));
+  await assertFails(getDoc(doc(signedOut, "wikidoTopics", "wip", "scenes", "a")));
+  await assertFails(setDoc(doc(signedOut, "wikidoTopics", "live", "scenes", "a"), { title: "x" }));
   const admin = db("root", { platformRole: "superadmin" });
   await assertSucceeds(getDocs(collection(admin, "wikidoTopics", "wip", "scenes")));
   await assertFails(setDoc(doc(admin, "wikidoTopics", "live", "scenes", "a"), { title: "x" }));

@@ -181,7 +181,8 @@ export async function loadWikidoTopic(topicId) {
   } catch (e) {
     // Draft overrides are unreadable to students. The shipped pack remains
     // available until its edited version is published, and during outages.
-    console.error(`[wikido] topic "${topicId}" could not be loaded:`, e?.message || e);
+    // For a bundled world, "denied" just means there is no published override.
+    if (!(bundled && e?.code === "permission-denied")) console.error(`[wikido] topic "${topicId}" could not be loaded:`, e?.message || e);
     packCache.delete(topicId);
     return bundled ? getWikidoTopic(topicId) : null;
   }

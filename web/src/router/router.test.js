@@ -29,11 +29,10 @@ describe("router", () => {
     expect(platform.meta.role).toBe("superadmin");
   });
 
-  it("runs Wikido fullscreen (immersive) and open, so shared links always land — the view gates identity in place", () => {
+  it("runs Wikido fullscreen (immersive) and open, so anyone can read it without signing in", () => {
     const wikido = routes.find((r) => r.name === "wikido");
     // public = the navigation guard (login redirect, family/onboarding gate,
-    // subscription gate) never runs for /wikido; WikidoView asks signed-out
-    // visitors to sign in via its own quick gate instead.
+    // subscription gate) never runs for /wikido, signed in or not.
     expect(wikido.meta.public).toBe(true);
     expect(wikido.meta.immersive).toBe(true);
     expect(wikido.meta.requiresAuth).toBeUndefined();

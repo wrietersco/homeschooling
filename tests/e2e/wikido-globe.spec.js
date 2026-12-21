@@ -14,10 +14,6 @@ if (!getApps().length) initializeApp({ projectId: "homeschooling-b3e57" });
 // (child) and the studio curation path. The pinning generation itself needs
 // the live model, so its guards are covered by unit tests.
 
-function uniqueEmail(tag) {
-  return `${tag}.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;
-}
-
 const svg = (fill) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="1600" height="900" fill="${fill}"/></svg>`;
 
@@ -94,15 +90,8 @@ test("a child explores a globe world: spin, zoom through the layers, and step in
     );
   }
 
-  // a child account through the in-place gate — wikido needs no family setup
+  // nobody signs in: wikido is public
   await page.goto("/wikido");
-  const gate = page.locator(".wd-gate");
-  await expect(gate).toBeVisible();
-  await gate.getByRole("button", { name: "Create an account" }).click();
-  await gate.getByLabel("Your name").fill("Globe Wanderer");
-  await gate.getByLabel("Email").fill(uniqueEmail("globe"));
-  await gate.getByLabel("Password").fill("test123456");
-  await gate.getByRole("button", { name: /Create account & explore/ }).click();
   await expect(page.locator(".wd-shelf-title")).toHaveText("Wikido");
 
   // the globe world wears its badge on the shelf and opens on the 3D Earth
@@ -176,13 +165,6 @@ test.describe("globe on a phone", () => {
   }
 
   await page.goto("/wikido");
-  const gate = page.locator(".wd-gate");
-  await expect(gate).toBeVisible();
-  await gate.getByRole("button", { name: "Create an account" }).click();
-  await gate.getByLabel("Your name").fill("Phone Wanderer");
-  await gate.getByLabel("Email").fill(uniqueEmail("globe.phone"));
-  await gate.getByLabel("Password").fill("test123456");
-  await gate.getByRole("button", { name: /Create account & explore/ }).click();
   await expect(page.locator(".wd-shelf-title")).toHaveText("Wikido");
 
   await page.locator(".wd-topic", { hasText: title }).click();

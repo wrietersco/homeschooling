@@ -1,8 +1,7 @@
 import { test, expect } from "@playwright/test";
 
-// Wikido (/wikido) — immersive picture encyclopedia. Wikido is open: any
-// signed-in account plays immediately (no family, onboarding, or subscription
-// needed), and a shared link shows the in-place sign-in gate. Covers the gate,
+// Wikido (/wikido) — the picture encyclopedia. Wikido is public: nobody signs
+// in (and a signed-in account needs no family or subscription). Covers that,
 // the Games-menu entry, the topic shelf, hotspot exploration, and the
 // drill-down breadcrumb trail (Living Things → Types of Animals). Cross-topic
 // world-doors have no bundled content any more — the explorer's door behaviour
@@ -73,87 +72,77 @@ async function registerAndOnboard(page) {
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
 }
 
-test("a shared /wikido link shows the quick sign-in gate in place (no login redirect)", async ({ page }) => {
+test("a signed-out visitor gets the contents, a book page and the picture — no sign-in, no cloud speech", async ({ page }) => {
+  const calls = [];
+  const errors = [];
+  page.on("request", (r) => { if (/synthesizeSpeech|getTtsVoiceCatalog/.test(r.url())) calls.push(r.url()); });
+  page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/wikido");
-  // the visitor stays on /wikido — no bounce to /login
   await expect(page).toHaveURL(/\/wikido$/);
-  const gate = page.locator(".wd-gate");
-  await expect(gate).toBeVisible();
-  await expect(gate.locator(".wd-gate-title")).toHaveText("Wikido");
-  // both doors are right there: sign in, or create an account — plus Google
-  await expect(gate.getByRole("button", { name: /Sign in & explore/ })).toBeVisible();
-  await expect(gate.getByRole("button", { name: "Create an account" })).toBeVisible();
-  await expect(gate.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-});
-
-test("an existing account signs in through the gate and lands straight on the shelf", async ({ page }) => {
-  const email = uniqueEmail("gate.in");
-  // create the account first via the regular login page
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Create an account" }).click();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill("test123456");
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
-  // sign out so the shared-link flow can be exercised from scratch
-  await page.locator("header.nav").getByRole("button", { name: "Sign out" }).click();
-  await page.locator("header.nav").getByRole("link", { name: "Sign in" }).waitFor();
-
-  await page.goto("/wikido");
-  const gate = page.locator(".wd-gate");
-  await expect(gate).toBeVisible();
-  await gate.getByLabel("Email").fill(email);
-  await gate.getByLabel("Password").fill("test123456");
-  await gate.getByRole("button", { name: /Sign in & explore/ }).click();
-  // instant entry: the shelf is the very next screen, still on /wikido
-  await expect(page.locator(".wd-shelf-title")).toHaveText("Wikido");
-  await expect(page).toHaveURL(/\/wikido$/);
-});
-
-test("signing up through the gate is instantly playable — no family, onboarding, or subscription", async ({ page }) => {
-  await page.goto("/wikido");
-  const gate = page.locator(".wd-gate");
-  await expect(gate).toBeVisible();
-  await gate.getByRole("button", { name: "Create an account" }).click();
-  await gate.getByLabel("Your name").fill("Gate Wanderer");
-  await gate.getByLabel("Email").fill(uniqueEmail("gate.up"));
-  await gate.getByLabel("Password").fill("test123456");
-  await gate.getByRole("button", { name: /Create account & explore/ }).click();
-
-  // the shelf is the very next screen — never onboarding, never /subscription
-  await expect(page).toHaveURL(/\/wikido$/);
+  await expect(page.locator(".wd-gate")).toHaveCount(0);
   await expect(page.locator(".wd-shelf-title")).toHaveText("Wikido");
 
-  // and the account is fully playable: open a world, step through a doorway
-  await openPicture(page);
+  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
+  await expect(page.locator(".wb-scroll .wb-title")).toHaveText("Living Things");
+  await page.locator(".page-read").click();
+  await page.locator(".flap").first().click();
+  await page.locator(".pocket .read").first().click();
+
+  await page.getByRole("button", { name: "Explore the picture" }).click();
   await expect(page.locator(".wd-hot")).toHaveCount(6);
   await page.getByRole("button", { name: /Kinds of Living Things/ }).click();
   await page.locator(".wd-enter").click();
   await expect(page.locator(".wd-crumb.current")).toHaveText("Kinds of Living Things");
+  await page.getByRole("button", { name: "Read to me" }).click();
+
+  expect(calls).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("a published studio world is public, a draft is not", async ({ page }) => {
+  process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8080";
+  const { initializeApp, getApps } = await import("firebase-admin/app");
+  const { getFirestore } = await import("firebase-admin/firestore");
+  if (!getApps().length) initializeApp({ projectId: "homeschooling-b3e57" });
+  const stamp = Date.now();
+  const world = (title, status) => ({
+    title, tagline: "Public or not", emoji: "🧩", status, rootSceneId: "root",
+    id: `${status}-${stamp}`,
+    scenes: { root: { id: "root", title, narration: title, image: { src: "/wikido/living-things/living-things-overview.jpg", alt: title },
+      hotspots: [{ id: "a", label: "A", blurb: "A", x: 50, y: 50, info: { title: "A", body: ["About A."] } }] } },
+  });
+  const docs = [world(`Open ${stamp}`, "published"), world(`Secret ${stamp}`, "draft")];
+  const col = getFirestore().collection("wikidoTopics");
+  for (const d of docs) await col.doc(d.id).set(d);
+  try {
+    await page.goto("/wikido");
+    await expect(page.locator(".wd-topic", { hasText: `Open ${stamp}` })).toBeVisible();
+    await expect(page.locator(".wd-topic", { hasText: `Secret ${stamp}` })).toHaveCount(0);
+    await page.goto(`/wikido/published-${stamp}`);
+    await expect(page.locator(".wb-scroll .wb-title")).toHaveText(`Open ${stamp}`);
+    await page.goto(`/wikido/draft-${stamp}`);
+    await expect(page.locator(".wd-toast")).toBeVisible();
+    await expect(page).toHaveURL(/\/wikido$/);
+  } finally {
+    for (const d of docs) await col.doc(d.id).delete();
+  }
 });
 
 test("a family without an active subscription still plays wikido", async ({ page }) => {
-  await page.goto("/wikido");
-  const gate = page.locator(".wd-gate");
-  await expect(gate).toBeVisible();
-  await gate.getByRole("button", { name: "Create an account" }).click();
-  await gate.getByLabel("Your name").fill("Unsubscribed Parent");
-  await gate.getByLabel("Email").fill(uniqueEmail("gate.sub"));
-  await gate.getByLabel("Password").fill("test123456");
-  await gate.getByRole("button", { name: /Create account & explore/ }).click();
-  await expect(page.locator(".wd-shelf-title")).toHaveText("Wikido");
-
-  // give the account a family (onboarding) but never activate a subscription
-  await page.goto("/onboarding");
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await page.getByLabel("Email").fill(uniqueEmail("wikido.nosub"));
+  await page.getByLabel("Password").fill("test123456");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("No Billing Family");
   await page.getByRole("button", { name: "Create family" }).click();
   await page.waitForURL(/\/(dashboard|subscription)$/, { timeout: 15_000 });
   // other pages would bounce to /subscription — wikido must not
   await page.goto("/wikido");
   await expect(page).toHaveURL(/\/wikido$/);
-  await expect(page.locator(".wd-shelf-title")).toHaveText("Wikido");
-  await openPicture(page);
-  await expect(page.locator(".wd-hot")).toHaveCount(6);
+  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
+  await expect(page.locator(".wb-scroll .wb-title")).toHaveText("Living Things");
 });
 
 test("shelf opens from the Games menu and hides the app nav (immersive)", async ({ page }) => {
@@ -170,7 +159,6 @@ test("shelf opens from the Games menu and hides the app nav (immersive)", async 
 });
 
 test("child explores the Living Things topic and drills into Types of Animals", async ({ page }) => {
-  await registerAndOnboard(page);
   await page.goto("/wikido");
   await openPicture(page);
 
@@ -208,7 +196,6 @@ test("child explores the Living Things topic and drills into Types of Animals", 
 });
 
 test("child explores Living Things down to the Human Body", async ({ page }) => {
-  await registerAndOnboard(page);
   await page.goto("/wikido");
   await openPicture(page);
 
@@ -226,7 +213,6 @@ test("child explores Living Things down to the Human Body", async ({ page }) => 
 });
 
 test("discovery progress survives a reload (and the reload stays in the world, on the open card)", async ({ page }) => {
-  await registerAndOnboard(page);
   await page.goto("/wikido");
   await openPicture(page);
   await page.getByRole("button", { name: /Signs of Life/ }).click();
@@ -260,7 +246,6 @@ test("student music plays softly, survives scene changes, ducks for speech and r
       constructor(...args) { super(...args); window.__wikidoAudio.push(this); }
     };
   });
-  await registerAndOnboard(page);
   await page.goto("/wikido");
   await openPicture(page);
   const music = () => page.evaluate(() => {
@@ -317,18 +302,11 @@ test("student music plays softly, survives scene changes, ducks for speech and r
   await expect.poll(async () => (await music())?.paused).toBe(false);
 });
 
-test("a shared link + quick gate works on a phone-sized viewport, and the world plays", async ({ page, browser }) => {
+test("a shared link works on a phone-sized viewport, and the world plays", async ({ page, browser }) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 900 } });
   const small = await context.newPage();
-  // the gate replaces the old "use a big screen" notice: phones explore directly
+  // phones explore directly
   await small.goto("/wikido");
-  const gate = small.locator(".wd-gate");
-  await expect(gate).toBeVisible();
-  await gate.getByRole("button", { name: "Create an account" }).click();
-  await gate.getByLabel("Your name").fill("Phone Wanderer");
-  await gate.getByLabel("Email").fill(uniqueEmail("wikido.small"));
-  await gate.getByLabel("Password").fill("test123456");
-  await gate.getByRole("button", { name: /Create account & explore/ }).click();
   await expect(small.locator(".wd-shelf-title")).toHaveText("Wikido");
   // the explorer works at phone size: every overview hotspot is present
   await openPicture(small);
@@ -338,12 +316,6 @@ test("a shared link + quick gate works on a phone-sized viewport, and the world 
 
 test("the book: lift flaps, find things, earn a sticker and see it in the contents after a reload", async ({ page }) => {
   await page.goto("/wikido");
-  const gate = page.locator(".wd-gate");
-  await gate.getByRole("button", { name: "Create an account" }).click();
-  await gate.getByLabel("Your name").fill("Book Reader");
-  await gate.getByLabel("Email").fill(uniqueEmail("book"));
-  await gate.getByLabel("Password").fill("test123456");
-  await gate.getByRole("button", { name: /Create account & explore/ }).click();
 
   await page.locator(".wd-topic", { hasText: "Living Things" }).click();
   await expect(page).toHaveURL(/\/wikido\/living-things$/);
@@ -381,12 +353,6 @@ test("the book: lift flaps, find things, earn a sticker and see it in the conten
 test("the book fits a phone: no sideways scroll, the bottom bar turns pages", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/wikido/living-things");
-  const gate = page.locator(".wd-gate");
-  await gate.getByRole("button", { name: "Create an account" }).click();
-  await gate.getByLabel("Your name").fill("Phone Reader");
-  await gate.getByLabel("Email").fill(uniqueEmail("book.phone"));
-  await gate.getByLabel("Password").fill("test123456");
-  await gate.getByRole("button", { name: /Create account & explore/ }).click();
   await expect(page.locator(".wb-scroll .wb-title")).toHaveText("Living Things");
   const overflow = () => page.locator(".wb-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(await overflow()).toBeLessThanOrEqual(0);

@@ -553,3 +553,10 @@ picture over the page. Globe worlds only have the immersive view. Code:
 `hotspot.factAudio` (optional URL) is a recording of the fact alone, played by
 "Hear the secret"; without it the app's voice reads it. Like `audio`, it is not
 cleared when the text is edited.
+
+## Who can read it
+
+Wikido is public: no sign-in. Firestore rules let anyone read PUBLISHED worlds
+(world and scene documents); drafts, `editBackups` and all writes are
+superadmin-only. No callable is open to anonymous visitors, so they hear the
+recordings, and the device's own voice where there is none.

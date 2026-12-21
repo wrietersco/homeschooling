@@ -32,7 +32,6 @@ import WikidoContents from "@/components/wikido/WikidoContents.vue";
 import { bookPages } from "@/lib/wikido/book";
 import { ancestorChain } from "@/lib/wikido/tree";
 import { isGlobeHub } from "../../../functions/lib/wikidoGlobe.js";
-import WikidoGate from "@/components/wikido/WikidoGate.vue";
 import WikidoMusic from "@/components/wikido/WikidoMusic.vue";
 import { useWikidoMusic } from "@/composables/useWikidoMusic";
 import { moodForScene } from "@/lib/wikido/music";
@@ -44,8 +43,8 @@ import { preloadImage } from "@/lib/wikido/lensTransition";
 // open card, globe camera, narration panel): every navigation pushes a route,
 // and the journey below is rebuilt from the route — so a shared link, a
 // refresh and the browser's Back/Forward all land on exactly the same state.
-// Auth needs no special handling: the route is public and WikidoGate signs
-// visitors in place, without leaving the URL.
+// Wikido is public: nobody has to sign in. Auth only decides whether a
+// superadmin also sees drafts.
 const router = useRouter();
 const route = useRoute();
 const loc = computed(() => parseWikidoLocation(route));
@@ -95,13 +94,12 @@ const topicDirectory = computed(() => {
   return dir;
 });
 
-// Cloud topics load as soon as there is a signed-in user — which may be right
-// away (route is open to shared links; the gate signs visitors in place) or
-// after the gate authenticates them, so watch rather than fetch once.
+// Cloud topics load for everyone once Firebase has said who is here (a moment,
+// even for a visitor who is not signed in): a superadmin also gets drafts.
 watch(
-  () => auth.user,
-  async (user) => {
-    if (!user) return;
+  () => (auth.initialized ? Boolean(auth.isSuperAdmin) : null),
+  async (superAdmin) => {
+    if (superAdmin === null) return;
     // superadmins additionally preview studio drafts on the shelf; drafts are
     // also filtered here in case a query ever returns one by accident.
     // Studio topics follow the bundled flagship pack, in the curator's order.
@@ -226,7 +224,7 @@ let syncId = 0;
 async function syncRoute() {
   const id = ++syncId;
   clearTimeout(camTimer); // a camera note from the previous place must not stick to this one
-  if (!auth.user) return; // the gate is up; this re-runs once the visitor is in
+  if (!auth.initialized) return; // re-runs once it is known whether drafts may show
   const { topicId, sceneId, card, lens } = loc.value;
   if (!topicId) {
     if (journey.value.length) { stop(); journey.value = []; }
@@ -253,7 +251,7 @@ async function syncRoute() {
   }
 }
 watch(
-  () => `${loc.value.topicId}|${loc.value.sceneId}|${loc.value.lens}|${auth.user ? 1 : 0}`,
+  () => `${loc.value.topicId}|${loc.value.sceneId}|${loc.value.lens}|${auth.initialized ? 1 : 0}`,
   syncRoute,
   { immediate: true }
 );
@@ -423,7 +421,7 @@ watch(() => lensList.value.length < 2, (none) => { if (none) hallOpen.value = fa
 watch(() => scene.value?.id, () => { hallOpen.value = false; });
 
 watch(
-  () => Boolean(auth.user && (!loc.value.topicId || scene.value)),
+  () => Boolean(!loc.value.topicId || scene.value),
   (ready) => { if (ready) shown.value = true; },
   { immediate: true },
 );
@@ -437,19 +435,15 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="stageEl" class="wikido">
-    <!-- ── session resolving: hold the backdrop so a signed-in visitor never
-             sees the sign-in gate flash before Firebase reports the session ── -->
+    <!-- ── a link to a place: hold the backdrop while that world loads ── -->
     <div
-      v-if="!auth.initialized || (auth.user && loc.topicId && !topic && opening && !shown)"
+      v-if="loc.topicId && !topic && !shown && (!auth.initialized || opening)"
       class="wd-wait"
       role="status"
       aria-label="Opening Wikido"
     >
       <span class="material-symbols-rounded wd-wait-logo">travel_explore</span>
     </div>
-    <!-- ── gate: a shared link lands here — sign in / sign up in place,
-             and the very next paint is the book (no redirect) ─────────────── -->
-    <WikidoGate v-else-if="!auth.user" />
     <!-- ── the book: contents, or one scene's page ─────────────────────── -->
     <WikidoBook
       v-else-if="inBook"
@@ -490,7 +484,7 @@ onBeforeUnmount(() => {
     </WikidoBook>
 
     <!-- ── explorer: one immersive scene — a picture, or the 3D globe ── -->
-    <div v-if="auth.user && immersive" class="wd-immersive">
+    <div v-if="immersive" class="wd-immersive">
       <WikidoGlobe
         v-if="onGlobe"
         :topic="topic"
