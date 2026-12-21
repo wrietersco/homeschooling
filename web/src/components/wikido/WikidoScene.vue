@@ -31,6 +31,8 @@ const props = defineProps({
   // the narration panel (true/false, null = viewport default)
   cardId: { type: String, default: "" },
   intro: { type: Boolean, default: null },
+  // opened from a book page: the home button closes the picture again
+  backToBook: { type: Boolean, default: false },
 });
 const emit = defineEmits(["enter", "navigate", "exit", "card", "intro"]);
 const share = inject(WIKIDO_SHARE, null);
@@ -267,8 +269,14 @@ async function toggleFullscreen() {
     <!-- top chrome: breadcrumb trail + tools -->
     <header class="wd-top">
       <nav class="wd-crumbs" aria-label="Where you are">
-        <button type="button" class="wd-home" aria-label="Back to all Wikido topics" title="All topics" @click="emit('exit')">
-          <span class="material-symbols-rounded">home</span>
+        <button
+          type="button"
+          class="wd-home"
+          :aria-label="backToBook ? 'Back to the page' : 'Back to all Wikido topics'"
+          :title="backToBook ? 'Back to the page' : 'All topics'"
+          @click="emit('exit')"
+        >
+          <span class="material-symbols-rounded">{{ backToBook ? "menu_book" : "home" }}</span>
         </button>
         <template v-for="crumb in trail" :key="`${crumb.topicId}:${crumb.sceneId}`">
           <button type="button" class="wd-crumb" @click="emit('navigate', crumb)">{{ crumb.title }}</button>

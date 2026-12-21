@@ -38,11 +38,13 @@ test("every navigation updates the URL and Back/Forward walk the scene history",
 
   await page.locator(".wd-topic", { hasText: "Living Things" }).click();
   await expect(page).toHaveURL(/\/wikido\/living-things$/);
+  await page.getByRole("button", { name: "Explore the picture" }).click();
+  await expect(page).toHaveURL(/\/wikido\/living-things\?view=explore$/);
 
   await page.getByRole("button", { name: /Kinds of Living Things/ }).click();
   await expect(page).toHaveURL(/\?card=kinds$/);
   await page.locator(".wd-enter").click();
-  await expect(page).toHaveURL(/\/wikido\/living-things\/kinds-of-living-things$/);
+  await expect(page).toHaveURL(/\/wikido\/living-things\/kinds-of-living-things\?view=explore$/);
 
   await page.getByRole("button", { name: /^Animals/ }).dblclick();
   await expect(page).toHaveURL(/\/wikido\/living-things\/types-of-animals/);
@@ -73,8 +75,10 @@ test("every navigation updates the URL and Back/Forward walk the scene history",
   await page.goBack();
   await expect(page.locator(".wd-info")).toHaveCount(0);
 
-  // home returns to the bare shelf URL
+  // closing the picture shows the page; Contents returns to the bare URL
   await page.locator(".wd-home").click();
+  await expect(page.locator(".wd-scene")).toHaveCount(0);
+  await page.locator(".wb-contents-btn").click();
   await expect(page).toHaveURL(/\/wikido$/);
   await expect(page.locator(".wd-shelf-title")).toBeVisible();
 });
@@ -86,14 +90,14 @@ test("outdated links land on the nearest valid place with a friendly notice", as
 
   // unknown card → the scene, no card
   await page.goto("/wikido/living-things/kinds-of-living-things?card=ghost");
-  await expect(page.locator(".wd-crumb.current")).toHaveText("Kinds of Living Things");
+  await expect(page.locator(".wb-scroll .wb-title")).toHaveText("Kinds of Living Things");
   await expect(page.locator(".wd-toast")).toContainText(/card/);
   await expect(page.locator(".wd-info")).toHaveCount(0);
   await expect(page).toHaveURL(/\/wikido\/living-things\/kinds-of-living-things$/);
 
   // unknown scene → the world's root
   await page.goto("/wikido/living-things/no-such-scene");
-  await expect(page.locator(".wd-crumb.current")).toHaveText("Living Things");
+  await expect(page.locator(".wb-scroll .wb-title")).toHaveText("Living Things");
   await expect(page.locator(".wd-toast")).toContainText(/isn't open any more/);
   await expect(page).toHaveURL(/\/wikido\/living-things$/);
 
@@ -108,12 +112,13 @@ test("Copy link puts the scene's deep link on the clipboard", async ({ page, con
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/wikido/living-things/kinds-of-living-things");
   await signUpThroughGate(page);
-  await expect(page.locator(".wd-crumb.current")).toHaveText("Kinds of Living Things");
+  await expect(page.locator(".wb-scroll .wb-title")).toHaveText("Kinds of Living Things");
   await page.getByRole("button", { name: "Copy link to this place" }).click();
   await expect(page.locator(".wd-toast")).toHaveText("Link copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toMatch(/\/wikido\/living-things\/kinds-of-living-things$/);
 
+  await page.getByRole("button", { name: "Explore the picture" }).click();
   await page.getByRole("button", { name: /^Animals/ }).click();
   await page.getByRole("button", { name: "Copy link to this card" }).click();
   const withCard = await page.evaluate(() => navigator.clipboard.readText());

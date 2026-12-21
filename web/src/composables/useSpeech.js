@@ -172,7 +172,7 @@ export function useSpeech() {
   // Play a recorded audio file (real qirat / recitation). Falls back to onError
   // if the file can't load/play (offline, blocked, missing). id echoes into
   // speakingId for the active-highlight, like speak().
-  function playAudio(url, { id = null, onError = null, onEnd = null, rate = 1 } = {}) {
+  function playAudio(url, { id = null, onError = null, onEnd = null, onTime = null, rate = 1 } = {}) {
     if (!url) { if (onError) onError(); else if (onEnd) onEnd(); return; }
     unlockSpeechAudio(); // in-gesture prime if the global listener somehow missed this tap
     stopAudio();
@@ -182,6 +182,7 @@ export function useSpeech() {
     speakingId.value = id;
     const clear = () => { if (speakingId.value === id) speakingId.value = null; if (activeAudio === a) activeAudio = null; };
     a.onended = () => { clear(); if (onEnd) onEnd(); };
+    if (onTime) a.ontimeupdate = () => onTime(a.currentTime, a.duration); // read-along highlighting
     a.onerror = () => { clear(); if (onError) onError(); else if (onEnd) onEnd(); };
     a.onplaying = () => { lastError.value = ""; }; // audio reached the speakers — no error to show
     a.play().catch(() => {

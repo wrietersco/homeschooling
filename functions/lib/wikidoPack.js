@@ -207,6 +207,7 @@ export function normalizeGeneratedPack(raw) {
           ...(typeof spot?.childTopicId === "string" && spot.childTopicId ? { childTopicId: slugify(spot.childTopicId) } : {}),
           // recorded voiceover references survive normalization too
           ...(typeof spot?.audio === "string" && spot.audio ? { audio: spot.audio } : {}),
+          ...(typeof spot?.factAudio === "string" && spot.factAudio ? { factAudio: spot.factAudio } : {}),
         });
       }
       scenes[id] = out;

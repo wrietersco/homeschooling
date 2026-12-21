@@ -35,7 +35,8 @@ async function open(page, id) {
 
 async function explore(page, title) {
   await page.locator(".wd-topic", { hasText: title }).click();
-  await expect(page.locator(".wd-crumb.current")).toHaveText(title);
+  await expect(page.locator(".wb-scroll .wb-title")).toHaveText(title);
+  await page.getByRole("button", { name: "Explore the picture" }).click();
   await expect(page.locator(".wd-layer img.ready")).toBeVisible();
   await page.getByRole("button", { name: /Go deeper/ }).click();
   await page.locator(".wd-enter").click();
@@ -62,7 +63,7 @@ for (const [name, make] of [
       await explore(page, title);
       // a shared link opens the deep scene straight from the scene documents
       await page.goto(`/wikido/${id}/deep`);
-      await expect(page.locator(".wd-crumb.current")).toHaveText("The Deep Place");
+      await expect(page.locator(".wb-scroll .wb-title")).toHaveText("The Deep Place");
     } finally {
       await db.recursiveDelete(db.collection("wikidoTopics").doc(id));
     }

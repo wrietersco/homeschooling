@@ -145,7 +145,7 @@ test("bundled worlds can be edited, saved, published, and explored without dupli
     await page.goto("/wikido");
     await expect(page.locator(".wd-topic", { hasText: "Living Things" })).toHaveCount(1);
     await page.locator(".wd-topic", { hasText: "Living Things" }).click();
-    await expect(page.locator(".wd-scene")).toContainText("Living Things edited in Studio");
+    await expect(page.locator(".wb-page")).toContainText("Living Things edited in Studio");
   } finally {
     if (previous.exists) await doc.set(previous.data());
     else await doc.delete();

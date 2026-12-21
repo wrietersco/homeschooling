@@ -4,6 +4,10 @@
 // generated + published by the superadmin through the Wikido Studio (Firestore).
 // The child's whole experience is looking, tapping, listening, and stepping deeper.
 //
+// Picture worlds read as a BOOK: the contents, a chapter per world, a page per
+// scene. "Explore" (or a link to a card or a perspective) opens the immersive
+// picture over the page; globe worlds only have the immersive view.
+//
 // Navigation is a JOURNEY: a list of segments, one per world entered. Internal
 // doorways extend the current segment; a cross-topic doorway (a hotspot that
 // names another topic via childTopicId) loads that world and starts a new
@@ -22,7 +26,11 @@ import { useSpeech } from "@/composables/useSpeech";
 import { useAuthStore } from "@/stores/auth";
 import WikidoScene from "@/components/wikido/WikidoScene.vue";
 import WikidoGlobe from "@/components/wikido/WikidoGlobe.vue";
-import WikidoTopicCard from "@/components/wikido/WikidoTopicCard.vue";
+import WikidoBook from "@/components/wikido/WikidoBook.vue";
+import WikidoBookPage from "@/components/wikido/WikidoBookPage.vue";
+import WikidoContents from "@/components/wikido/WikidoContents.vue";
+import { bookPages } from "@/lib/wikido/book";
+import { ancestorChain } from "@/lib/wikido/tree";
 import { isGlobeHub } from "../../../functions/lib/wikidoGlobe.js";
 import WikidoGate from "@/components/wikido/WikidoGate.vue";
 import WikidoMusic from "@/components/wikido/WikidoMusic.vue";
@@ -47,6 +55,7 @@ const bundled = listWikidoTopics();
 const cloud = ref([]);        // studio topics (published; drafts for superadmins)
 const cloudLoading = ref(true);
 const opening = ref(false);   // fetching a topic's full pack (shelf or doorway)
+const shown = ref(false);     // something has been on screen: loading another world keeps it there
 
 const shelf = computed(() => {
   const bundledIds = new Set(bundled.map((t) => t.id));
@@ -79,7 +88,7 @@ const trail = computed(() => {
 // missing here (draft, unpublished, or failed to load) leaves its doorways dormant.
 const topicDirectory = computed(() => {
   const dir = {};
-  for (const t of shelf.value) dir[t.id] = { title: t.title, draft: Boolean(t.draft) };
+  for (const t of shelf.value) dir[t.id] = { title: t.title, draft: Boolean(t.draft), cover: t.cover?.src || "" };
   for (const id of doorFailures.value) delete dir[id];
   return dir;
 });
@@ -144,7 +153,7 @@ const wrapLng = (lng) => ((((lng + 180) % 360) + 360) % 360) - 180;
 async function share({ withCard = false, camera = null } = {}) {
   const cur = loc.value;
   const at = camera ? { lat: camera.lat, lng: wrapLng(camera.lng), zoom: camera.zoom } : cur.at;
-  const target = locationFor({ ...cur, card: withCard ? cur.card : "", at, intro: null });
+  const target = locationFor({ ...cur, card: withCard ? cur.card : "", at, intro: null, explore: false });
   const url = new URL(router.resolve(target).href, window.location.origin).href;
   const coarse = window.matchMedia?.("(pointer: coarse)")?.matches;
   if (coarse && navigator.share) {
@@ -240,9 +249,74 @@ watch(
 );
 
 // ── actions: each real navigation pushes a route ─────────────────────────────
-function openTopic(summary) {
+function openTopic(topicId, sceneId) {
+  if (opening.value || !topicId) return;
+  router.push(locationFor({ topicId, sceneId }));
+}
+
+// ── the book ─────────────────────────────────────────────────────────────────
+const isGlobeWorld = computed(() => topic.value?.view === "globe");
+// the picture is open over the page (a card or a perspective in the link implies it)
+const immersive = computed(() => Boolean(scene.value && (isGlobeWorld.value || loc.value.explore || loc.value.card || loc.value.lens)));
+const inBook = computed(() => !isGlobeWorld.value);
+const bookScene = computed(() => (topic.value && scene.value && !isGlobeWorld.value
+  ? topic.value.scenes[baseSceneId(topic.value.scenes, scene.value.id)] : null));
+const chapters = computed(() => shelf.value.filter((t) => t.view !== "globe"));
+const globes = computed(() => shelf.value.filter((t) => t.view === "globe"));
+const chapterIndex = computed(() => chapters.value.findIndex((t) => t.id === topic.value?.id));
+const pageList = computed(() => (bookScene.value ? bookPages(topic.value) : []));
+const pageIndex = computed(() => pageList.value.indexOf(bookScene.value?.id));
+const pageKey = computed(() => (bookScene.value ? `${topic.value.id}/${bookScene.value.id}` : ""));
+const pageOrder = computed(() => (bookScene.value ? chapterIndex.value * 1000 + pageIndex.value : -1));
+const pageTrail = computed(() => {
+  if (!bookScene.value) return [];
+  const { scenes } = topic.value;
+  const ids = ancestorChain(scenes, bookScene.value.id).map((id) => baseSceneId(scenes, id));
+  return [...new Set(ids)].filter((id) => id !== bookScene.value.id && scenes[id]).map((id) => ({ id, title: scenes[id].title }));
+});
+const canPrev = computed(() => Boolean(bookScene.value));
+const canNext = computed(() => (bookScene.value
+  ? pageIndex.value < pageList.value.length - 1 || (chapterIndex.value >= 0 && chapterIndex.value < chapters.value.length - 1)
+  : chapters.value.length > 0));
+
+// the whole book in order: contents, then each chapter's pages
+async function turnPage(step) {
   if (opening.value) return;
-  router.push(locationFor({ topicId: summary.id }));
+  if (!bookScene.value) { openTopic(chapters.value[0]?.id); return; }
+  const to = pageIndex.value + step;
+  if (to >= 0 && to < pageList.value.length) {
+    router.push(locationFor({ topicId: topic.value.id, sceneId: pageList.value[to] }));
+    return;
+  }
+  const chapter = chapters.value[chapterIndex.value + step];
+  if (step > 0) { openTopic(chapter?.id); return; }
+  if (!chapter) { exit(); return; } // before the first page: the contents
+  opening.value = true;
+  let pack = null;
+  try {
+    pack = await resolvePack(chapter.id);
+  } finally {
+    opening.value = false;
+  }
+  openTopic(chapter.id, pack ? bookPages(pack).at(-1) : undefined);
+}
+
+// Explore: the picture opens over the page, on a card when one was asked for
+function explore(card = "") {
+  if (!bookScene.value) return;
+  stop();
+  router.push(locationFor({ topicId: topic.value.id, sceneId: bookScene.value.id, card, explore: true }));
+}
+// …and closing it returns to the page (Back, when the page is where we came from)
+function closeExplore() {
+  stop();
+  if (!inBook.value) { exit(); return; }
+  const page = locationFor({ topicId: topic.value.id, sceneId: baseSceneId(topic.value.scenes, scene.value.id) });
+  if (window.history.state?.back === router.resolve(page).fullPath) router.back();
+  else router.replace(page);
+}
+function openPage(sceneId) {
+  router.push(locationFor({ topicId: topic.value.id, sceneId }));
 }
 
 function enter(spot) {
@@ -253,7 +327,7 @@ function enter(spot) {
     return;
   }
   if (topic.value.scenes[spot.childSceneId]) {
-    router.push(locationFor({ topicId: topic.value.id, sceneId: spot.childSceneId }));
+    router.push(locationFor({ topicId: topic.value.id, sceneId: spot.childSceneId, explore: immersive.value && inBook.value }));
   }
 }
 
@@ -262,6 +336,7 @@ function enter(spot) {
 // world that vanished leaves the child where they are.
 async function enterWorld(worldId, sceneId) {
   if (opening.value) return;
+  const stayImmersive = immersive.value;
   opening.value = true;
   try {
     const pack = await resolvePack(worldId);
@@ -275,11 +350,12 @@ async function enterWorld(worldId, sceneId) {
   } finally {
     opening.value = false;
   }
-  router.push(locationFor({ topicId: worldId, sceneId }));
+  router.push(locationFor({ topicId: worldId, sceneId, explore: stayImmersive && packsById.value.get(worldId)?.view !== "globe" }));
 }
 
 function navigate(target) {
-  router.push(locationFor({ topicId: target.topicId, sceneId: target.sceneId }));
+  const explore = immersive.value && packsById.value.get(target.topicId)?.view !== "globe";
+  router.push(locationFor({ topicId: target.topicId, sceneId: target.sceneId, explore }));
 }
 
 function exit() {
@@ -292,7 +368,8 @@ function exit() {
 function onCard(cardId) {
   const cur = loc.value;
   if (!cur.topicId || cardId === cur.card) return;
-  const next = locationFor({ ...cur, card: cardId });
+  // closing the card leaves the picture open
+  const next = locationFor({ ...cur, card: cardId, explore: inBook.value });
   if (cur.card && cardId) router.replace(next);
   else router.push(next);
 }
@@ -329,11 +406,17 @@ function enterLens(id) {
   if (!to || !topic.value || id === activeLens.value) return;
   stop();
   // a perspective is a way of looking, not a new place: replace, never push
-  router.replace(locationFor({ topicId: topic.value.id, sceneId: to.sceneId, intro: loc.value.intro }));
+  router.replace(locationFor({ topicId: topic.value.id, sceneId: to.sceneId, intro: loc.value.intro, explore: true }));
 }
 // leaving the scene (or the list changing under it) closes the hall
 watch(() => lensList.value.length < 2, (none) => { if (none) hallOpen.value = false; });
 watch(() => scene.value?.id, () => { hallOpen.value = false; });
+
+watch(
+  () => Boolean(auth.user && (!loc.value.topicId || scene.value)),
+  (ready) => { if (ready) shown.value = true; },
+  { immediate: true },
+);
 
 onBeforeUnmount(() => {
   stop();
@@ -347,7 +430,7 @@ onBeforeUnmount(() => {
     <!-- ── session resolving: hold the backdrop so a signed-in visitor never
              sees the sign-in gate flash before Firebase reports the session ── -->
     <div
-      v-if="!auth.initialized || (auth.user && loc.topicId && !topic && opening)"
+      v-if="!auth.initialized || (auth.user && loc.topicId && !topic && opening && !shown)"
       class="wd-wait"
       role="status"
       aria-label="Opening Wikido"
@@ -355,92 +438,105 @@ onBeforeUnmount(() => {
       <span class="material-symbols-rounded wd-wait-logo">travel_explore</span>
     </div>
     <!-- ── gate: a shared link lands here — sign in / sign up in place,
-             and the very next paint is the shelf (no redirect) ────────────── -->
+             and the very next paint is the book (no redirect) ─────────────── -->
     <WikidoGate v-else-if="!auth.user" />
-    <!-- ── shelf: pick a topic ─────────────────────────────────────────── -->
-    <section v-else-if="!topic" class="wd-shelf">
-      <header class="wd-shelf-head">
-        <button type="button" class="wd-back" aria-label="Back to Dar-al-Hikmah home" title="Home" @click="router.push('/')">
-          <span class="material-symbols-rounded">arrow_back</span>
-        </button>
-        <div class="wd-shelf-brand">
-          <span class="material-symbols-rounded wd-logo" aria-hidden="true">travel_explore</span>
-          <div>
-            <h1 class="wd-shelf-title">Wikido</h1>
-            <p class="wd-shelf-sub">Wander through pictures. Tap what looks interesting. Listen and discover.</p>
-          </div>
-        </div>
-      </header>
-      <div class="wd-shelf-grid">
-        <WikidoTopicCard
-          v-for="t in shelf"
-          :key="t.id"
-          :topic="t"
-          :draft="Boolean(t.draft)"
-          :seen="countSeen(t.id)"
-          :total="totalFor(t)"
-          @open="openTopic"
-        />
-        <p v-if="!shelf.length" class="wd-empty">No worlds have been published yet — check back soon!</p>
-      </div>
-    </section>
+    <!-- ── the book: contents, or one scene's page ─────────────────────── -->
+    <WikidoBook
+      v-else-if="inBook"
+      :page-key="pageKey"
+      :order="pageOrder"
+      :topic-id="bookScene ? topic.id : ''"
+      :covered="immersive"
+      :can-prev="canPrev"
+      :can-next="canNext"
+      :can-share="Boolean(bookScene)"
+      @turn="turnPage"
+      @contents="exit"
+      @home="router.push('/')"
+      @share="share({})"
+    >
+      <WikidoBookPage
+        v-if="bookScene"
+        :key="pageKey"
+        :topic="topic"
+        :scene="bookScene"
+        :chapter="chapterIndex + 1"
+        :trail="pageTrail"
+        :topic-directory="topicDirectory"
+        :covered="immersive"
+        @explore="explore"
+        @open-scene="openPage"
+        @open-door="enter"
+      />
+      <WikidoContents
+        v-else
+        :chapters="chapters"
+        :globes="globes"
+        :total-for="totalFor"
+        :loading="cloudLoading"
+        @open="openTopic"
+      />
+    </WikidoBook>
 
     <!-- ── explorer: one immersive scene — a picture, or the 3D globe ── -->
-    <WikidoGlobe
-      v-if="onGlobe"
-      :topic="topic"
-      :scene="scene"
-      :trail="trail"
-      :topic-directory="topicDirectory"
-      :card-id="loc.card"
-      :intro="loc.intro"
-      :camera="loc.at"
-      @enter="enter"
-      @navigate="navigate"
-      @exit="exit"
-      @card="onCard"
-      @intro="onIntro"
-      @camera="onCamera"
-    >
-      <template #tools><WikidoMusic :tracks="topic.music" /></template>
-    </WikidoGlobe>
-    <WikidoScene
-      v-else-if="scene"
-      :topic="topic"
-      :scene="scene"
-      :trail="trail"
-      :topic-directory="topicDirectory"
-      :card-id="loc.card"
-      :intro="loc.intro"
-      @enter="enter"
-      @navigate="navigate"
-      @exit="exit"
-      @card="onCard"
-      @intro="onIntro"
-    >
-      <template #tools><WikidoMusic :tracks="topic.music" /></template>
-    </WikidoScene>
-    <button
-      v-if="scene && !onGlobe && lensList.length > 1 && !hallOpen"
-      type="button"
-      class="wd-hallbtn"
-      :aria-label="`Perspectives: ${lensList.length} ways to look at this place. Now: ${activeLensInfo?.lens?.name || 'Overview'}`"
-      @click="openHall"
-    >
-      <span class="wd-hallbtn-gem" aria-hidden="true">{{ activeLensInfo?.lens?.emoji || '🔭' }}</span>
-      <span class="wd-hallbtn-txt">
-        <span class="wd-hallbtn-cap">Perspectives · {{ lensList.length }}</span>
-        <span class="wd-hallbtn-name">{{ activeLensInfo?.lens?.name || 'Overview' }}</span>
-      </span>
-      <span class="material-symbols-rounded" aria-hidden="true">view_in_ar</span>
-    </button>
-    <WikidoPerspectiveHall
-      v-if="hallOpen && lensList.length > 1"
-      :lenses="lensList"
-      :active="activeLens"
-      @enter="enterLens"
-      @close="hallOpen = false"
-    />
+    <div v-if="auth.user && immersive" class="wd-immersive">
+      <WikidoGlobe
+        v-if="onGlobe"
+        :topic="topic"
+        :scene="scene"
+        :trail="trail"
+        :topic-directory="topicDirectory"
+        :card-id="loc.card"
+        :intro="loc.intro"
+        :camera="loc.at"
+        @enter="enter"
+        @navigate="navigate"
+        @exit="exit"
+        @card="onCard"
+        @intro="onIntro"
+        @camera="onCamera"
+      >
+        <template #tools><WikidoMusic :tracks="topic.music" /></template>
+      </WikidoGlobe>
+      <WikidoScene
+        v-else
+        :topic="topic"
+        :scene="scene"
+        :trail="trail"
+        :topic-directory="topicDirectory"
+        :card-id="loc.card"
+        :intro="loc.intro"
+        :back-to-book="inBook"
+        @enter="enter"
+        @navigate="navigate"
+        @exit="closeExplore"
+        @card="onCard"
+        @intro="onIntro"
+      >
+        <template #tools><WikidoMusic :tracks="topic.music" /></template>
+      </WikidoScene>
+      <button
+        v-if="!onGlobe && lensList.length > 1 && !hallOpen"
+        type="button"
+        class="wd-hallbtn"
+        :aria-label="`Perspectives: ${lensList.length} ways to look at this place. Now: ${activeLensInfo?.lens?.name || 'Overview'}`"
+        @click="openHall"
+      >
+        <span class="wd-hallbtn-gem" aria-hidden="true">{{ activeLensInfo?.lens?.emoji || '🔭' }}</span>
+        <span class="wd-hallbtn-txt">
+          <span class="wd-hallbtn-cap">Perspectives · {{ lensList.length }}</span>
+          <span class="wd-hallbtn-name">{{ activeLensInfo?.lens?.name || 'Overview' }}</span>
+        </span>
+        <span class="material-symbols-rounded" aria-hidden="true">view_in_ar</span>
+      </button>
+      <WikidoPerspectiveHall
+        v-if="hallOpen && lensList.length > 1"
+        :lenses="lensList"
+        :active="activeLens"
+        @enter="enterLens"
+        @close="hallOpen = false"
+      />
+    </div>
 
     <Transition name="wd-toast">
       <p v-if="toast" class="wd-toast" role="status">{{ toast }}</p>
@@ -501,63 +597,8 @@ onBeforeUnmount(() => {
 .wd-toast-enter-active, .wd-toast-leave-active { transition: opacity .3s ease, transform .3s ease; }
 .wd-toast-enter-from, .wd-toast-leave-to { opacity: 0; transform: translate(-50%, 10px); }
 
-/* ── shelf ───────────────────────────────────────────────────────────── */
-.wd-shelf {
-  height: 100%;
-  overflow-y: auto;
-  padding: 2.5rem clamp(1.5rem, 6vw, 5rem) 3rem;
-}
-.wd-shelf-head { display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 1.75rem; }
-.wd-back {
-  align-self: flex-start;
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, .3);
-  background: rgba(255, 253, 247, .1);
-  color: #FFF7EA;
-  cursor: pointer;
-  transition: background .15s ease;
-}
-.wd-back:hover { background: rgba(255, 253, 247, .22); }
-.wd-shelf-brand { display: flex; align-items: center; gap: 1rem; }
-.wd-logo {
-  font-size: 44px;
-  color: #FDE68A;
-  background: rgba(253, 230, 138, .14);
-  border: 1.5px solid rgba(253, 230, 138, .4);
-  border-radius: 18px;
-  padding: 0.55rem;
-}
-.wd-shelf-title {
-  margin: 0;
-  font-size: 2.3rem;
-  line-height: 1;
-  color: #FFF7EA;
-  letter-spacing: 0.01em;
-}
-.wd-shelf-sub { margin: 0.35rem 0 0; color: rgba(255, 247, 234, .78); font-size: 1rem; }
-
-.wd-shelf-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-  gap: 1.5rem;
-  max-width: 1100px;
-}
-.wd-empty { color: rgba(255, 247, 234, .8); font-size: 1.05rem; }
-
-/* ── mobile: Wikido works on phones ────────────────────────────────────────
-   The explorer letterboxes the whole picture (see WikidoScene) so every spot
-   is visible and tappable; the shelf stacks to a single column. */
-@media (max-width: 939px) {
-  .wd-shelf { padding: 1.25rem 1rem 2rem; }
-  .wd-shelf-head { gap: 1rem; margin-bottom: 1.25rem; }
-  .wd-shelf-title { font-size: 1.7rem; }
-  .wd-shelf-sub { font-size: 0.92rem; }
-  .wd-shelf-grid { grid-template-columns: 1fr; gap: 1rem; }
-}
+/* the immersive picture, over the book page */
+.wd-immersive { position: absolute; inset: 0; z-index: 40; }
 
 /* the perspectives button: opens the hologram hall */
 .wd-hallbtn {

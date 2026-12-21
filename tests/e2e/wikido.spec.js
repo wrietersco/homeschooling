@@ -41,6 +41,22 @@ async function activateEmulatorSubscriptions() {
   await batch.commit();
 }
 
+// a chapter opens on its first book page; Explore opens the immersive picture over it
+async function openPicture(page, title = "Living Things") {
+  await page.locator(".wd-topic", { hasText: title }).click();
+  await expect(page.locator(".wb-scroll .wb-title")).toHaveText(title);
+  await page.getByRole("button", { name: "Explore the picture" }).click();
+  await expect(page.locator(".wd-title")).toHaveText(title);
+}
+
+// out of the immersive picture, then out of the chapter
+async function backToContents(page) {
+  await page.locator(".wd-home").click();
+  await expect(page.locator(".wd-scene")).toHaveCount(0);
+  await page.locator(".wb-contents-btn").click();
+  await expect(page.locator(".wd-shelf-title")).toBeVisible();
+}
+
 async function registerAndOnboard(page) {
   await page.goto("/login");
   await page.getByRole("button", { name: "Create an account" }).click();
@@ -109,8 +125,7 @@ test("signing up through the gate is instantly playable — no family, onboardin
   await expect(page.locator(".wd-shelf-title")).toHaveText("Wikido");
 
   // and the account is fully playable: open a world, step through a doorway
-  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
-  await expect(page.locator(".wd-title")).toHaveText("Living Things");
+  await openPicture(page);
   await expect(page.locator(".wd-hot")).toHaveCount(6);
   await page.getByRole("button", { name: /Kinds of Living Things/ }).click();
   await page.locator(".wd-enter").click();
@@ -137,8 +152,7 @@ test("a family without an active subscription still plays wikido", async ({ page
   await page.goto("/wikido");
   await expect(page).toHaveURL(/\/wikido$/);
   await expect(page.locator(".wd-shelf-title")).toHaveText("Wikido");
-  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
-  await expect(page.locator(".wd-title")).toHaveText("Living Things");
+  await openPicture(page);
   await expect(page.locator(".wd-hot")).toHaveCount(6);
 });
 
@@ -158,8 +172,7 @@ test("shelf opens from the Games menu and hides the app nav (immersive)", async 
 test("child explores the Living Things topic and drills into Types of Animals", async ({ page }) => {
   await registerAndOnboard(page);
   await page.goto("/wikido");
-  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
-  await expect(page.locator(".wd-title")).toHaveText("Living Things");
+  await openPicture(page);
 
   // every hotspot of the overview scene is on screen
   await expect(page.locator(".wd-hot")).toHaveCount(6);
@@ -190,16 +203,14 @@ test("child explores the Living Things topic and drills into Types of Animals", 
   // use the breadcrumb to come back up
   await page.locator(".wd-crumb", { hasText: "Living Things" }).first().click();
   await expect(page.locator(".wd-crumb.current")).toHaveText("Living Things");
-  // leaving via home returns to the shelf
-  await page.locator(".wd-home").click();
-  await expect(page.locator(".wd-shelf-title")).toBeVisible();
+  // closing the picture returns to the page; the Contents button leaves the chapter
+  await backToContents(page);
 });
 
 test("child explores Living Things down to the Human Body", async ({ page }) => {
   await registerAndOnboard(page);
   await page.goto("/wikido");
-  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
-  await expect(page.locator(".wd-title")).toHaveText("Living Things");
+  await openPicture(page);
 
   // overview → Human Beings → the body, one doorway at a time (double-click
   // steps straight in)
@@ -210,15 +221,14 @@ test("child explores Living Things down to the Human Body", async ({ page }) => 
   await expect(page.locator(".wd-crumb.current")).toHaveText("The Human Body");
   await expect(page.locator(".wd-hot")).toHaveCount(8);
 
-  // back to the shelf
-  await page.locator(".wd-home").click();
-  await expect(page.locator(".wd-shelf-title")).toBeVisible();
+  // back to the contents
+  await backToContents(page);
 });
 
 test("discovery progress survives a reload (and the reload stays in the world, on the open card)", async ({ page }) => {
   await registerAndOnboard(page);
   await page.goto("/wikido");
-  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
+  await openPicture(page);
   await page.getByRole("button", { name: /Signs of Life/ }).click();
   await expect(page.locator(".wd-info")).toBeVisible();
   await expect(page).toHaveURL(/\/wikido\/living-things\?card=signs-of-life$/);
@@ -232,9 +242,10 @@ test("discovery progress survives a reload (and the reload stays in the world, o
   await expect(page.locator(".wd-hot.seen")).toHaveCount(1);
 
   // leave the world and come back to it from the shelf: still remembered
-  await page.locator(".wd-home").click();
+  await page.locator(".wd-close").click();
+  await backToContents(page);
   await expect(page).toHaveURL(/\/wikido$/);
-  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
+  await openPicture(page);
   await expect(page.locator(".wd-progress")).toContainText("1/");
   await expect(page.locator(".wd-hot.seen")).toHaveCount(1);
 });
@@ -251,7 +262,7 @@ test("student music plays softly, survives scene changes, ducks for speech and r
   });
   await registerAndOnboard(page);
   await page.goto("/wikido");
-  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
+  await openPicture(page);
   const music = () => page.evaluate(() => {
     const audio = window.__wikidoAudio.find((a) => a.src.includes("/wikido/music/"));
     return audio ? { src: audio.src, volume: audio.volume, paused: audio.paused, time: audio.currentTime } : null;
@@ -299,7 +310,7 @@ test("student music plays softly, survives scene changes, ducks for speech and r
   await page.locator(".wd-home").click();
   await expect(page.locator(".wd-music")).toHaveCount(0);
   await page.reload();
-  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
+  await page.getByRole("button", { name: "Explore the picture" }).click();
   await expect(page.getByRole("button", { name: "Play background music" })).toBeVisible();
   await expect.poll(async () => (await music())?.paused).toBe(true);
   await page.getByRole("button", { name: "Play background music" }).click();
@@ -320,8 +331,67 @@ test("a shared link + quick gate works on a phone-sized viewport, and the world 
   await gate.getByRole("button", { name: /Create account & explore/ }).click();
   await expect(small.locator(".wd-shelf-title")).toHaveText("Wikido");
   // the explorer works at phone size: every overview hotspot is present
-  await small.locator(".wd-topic", { hasText: "Living Things" }).click();
-  await expect(small.locator(".wd-title")).toHaveText("Living Things");
+  await openPicture(small);
   await expect(small.locator(".wd-hot")).toHaveCount(6);
   await context.close();
+});
+
+test("the book: lift flaps, find things, earn a sticker and see it in the contents after a reload", async ({ page }) => {
+  await page.goto("/wikido");
+  const gate = page.locator(".wd-gate");
+  await gate.getByRole("button", { name: "Create an account" }).click();
+  await gate.getByLabel("Your name").fill("Book Reader");
+  await gate.getByLabel("Email").fill(uniqueEmail("book"));
+  await gate.getByLabel("Password").fill("test123456");
+  await gate.getByRole("button", { name: /Create account & explore/ }).click();
+
+  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
+  await expect(page).toHaveURL(/\/wikido\/living-things$/);
+  await expect(page.locator("section.topic")).toHaveCount(6);
+
+  // a flap opens and folds back
+  const flap = page.locator(".flap").first();
+  await flap.click();
+  await expect(flap).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".pocket .fact-text").first()).toBeVisible();
+  await flap.click();
+  await expect(flap).toHaveAttribute("aria-expanded", "false");
+
+  // find it: "Show me" walks through every spot, which earns the sticker
+  const showMe = page.getByRole("button", { name: "Show me" });
+  while (await showMe.count()) await showMe.click();
+  await expect(page.locator(".game")).toContainText("You found them all!");
+  await expect(page.locator(".prize")).toContainText("This sticker is yours!");
+
+  // turning pages moves through the scenes, and Back returns
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/\/wikido\/living-things\/[\w-]+$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/wikido\/living-things$/);
+
+  await page.reload();
+  await expect(page.locator(".prize")).toContainText("This sticker is yours!");
+  await page.locator(".wb-contents-btn").click();
+  await expect(page.locator(".album .sticker")).toHaveCount(1);
+  // a section tile opens that page
+  await page.locator(".tile").first().click();
+  await expect(page.locator(".wb-scroll .wb-title")).toBeVisible();
+});
+
+test("the book fits a phone: no sideways scroll, the bottom bar turns pages", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/wikido/living-things");
+  const gate = page.locator(".wd-gate");
+  await gate.getByRole("button", { name: "Create an account" }).click();
+  await gate.getByLabel("Your name").fill("Phone Reader");
+  await gate.getByLabel("Email").fill(uniqueEmail("book.phone"));
+  await gate.getByLabel("Password").fill("test123456");
+  await gate.getByRole("button", { name: /Create account & explore/ }).click();
+  await expect(page.locator(".wb-scroll .wb-title")).toHaveText("Living Things");
+  const overflow = () => page.locator(".wb-scroll").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.locator(".flap").first().click();
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await page.locator(".dock").getByRole("button", { name: "Next" }).click();
+  await expect(page.locator(".wb-scroll .wb-title")).not.toHaveText("Living Things");
 });

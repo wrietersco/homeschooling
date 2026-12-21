@@ -79,7 +79,7 @@ test("child opens the Perspective Hall: spin, hear, ENTER, back to the list, URL
     await page.setViewportSize({ width: 1280, height: 800 });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
-    await page.goto(`/wikido/${id}`);
+    await page.goto(`/wikido/${id}?view=explore`);
     const trigger = page.locator(".wd-hallbtn");
     await expect(trigger).toContainText("Perspectives · 3");
     await expect(page.locator(".wd-crumb.current")).toHaveText("Pakistan");
@@ -128,7 +128,7 @@ test("child opens the Perspective Hall: spin, hear, ENTER, back to the list, URL
     await expect(page.locator(".wd-crumb.current")).toHaveText("Pakistan — History");
 
     // a doorway on the History picture opens its scene; the trail steps back onto History
-    await page.goto(`/wikido/${id}/lahore-fort`);
+    await page.goto(`/wikido/${id}/lahore-fort?view=explore`);
     await expect(page.locator(".wd-crumb.current")).toHaveText("Lahore Fort");
     await expect(page.locator(".wd-crumb").first()).toHaveText("Pakistan — History");
     await expect(page.locator(".wd-hallbtn")).toHaveCount(0); // a scene without perspectives has no hall

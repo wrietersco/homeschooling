@@ -540,3 +540,16 @@ local targets, and restores a missing external-world ID only when the target
 has one unambiguous owning world. Repairs preserve fact-card content and leave
 ambiguous links for validation. The original pack is retained in the topic's
 `editBackups` subcollection before an automatic repair is persisted.
+
+## The book view
+
+Picture worlds read as an encyclopedia book: the contents (a chapter per world),
+a page per scene, find-it, lift-the-flap, stickers and read-along. **Explore**
+(`?view=explore`, or any link with `?card=` / `?lens=`) opens the immersive
+picture over the page. Globe worlds only have the immersive view. Code:
+`web/src/components/wikido/WikidoBook*.vue`, `BookFlap.vue`, `book.css`,
+`lib/wikido/book.js`. Animations are always on by the owner's decision.
+
+`hotspot.factAudio` (optional URL) is a recording of the fact alone, played by
+"Hear the secret"; without it the app's voice reads it. Like `audio`, it is not
+cleared when the text is edited.

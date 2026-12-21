@@ -115,6 +115,32 @@ export async function fetchCloudTopics({ includeDrafts = false } = {}) {
   }
 }
 
+// What one contents chapter shows: the root picture and its sections. A split
+// world is read scene by scene, so the contents never loads a whole world.
+export async function loadWikidoChapter(topicId) {
+  const fromPack = (pack) => (pack ? {
+    root: pack.scenes[pack.rootSceneId],
+    scene: (id) => pack.scenes[id],
+  } : null);
+  try {
+    if (!packById(topicId) && packCache.has(topicId)) return fromPack(packCache.get(topicId));
+    // an unreadable or missing world doc is loadWikidoTopic's to handle (it falls back to the bundled pack)
+    const snap = await getDoc(doc(db, "wikidoTopics", topicId)).catch(() => null);
+    if (!snap?.exists() || snap.data().sceneStore !== "split") return fromPack(await loadWikidoTopic(topicId));
+    const read = async (id) => {
+      const s = await getDoc(doc(db, "wikidoTopics", topicId, "scenes", id));
+      return s.exists() ? s.data() : null;
+    };
+    const root = await read(snap.data().rootSceneId);
+    const ids = (root?.hotspots || []).filter((h) => h.childSceneId && !h.childTopicId).map((h) => h.childSceneId);
+    const children = new Map((await Promise.all(ids.map(async (id) => [id, await read(id)]))));
+    return root ? { root, scene: (id) => children.get(id) } : null;
+  } catch (e) {
+    console.error(`[wikido] chapter "${topicId}" could not be loaded:`, e?.message || e);
+    return fromPack(getWikidoTopic(topicId));
+  }
+}
+
 // Full validated pack, or null when the topic doesn't exist / failed validation.
 // Invalid packs are logged loudly (console.error) because they mean a developer
 // published broken content, but the app must not crash a child's screen.

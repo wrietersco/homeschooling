@@ -12,6 +12,8 @@
 //                                        omitted = the viewport's default
 //   …?lens=<perspectiveId>               the scene seen through a perspective
 //                                        (History, Food…); omitted = Overview
+//   …?view=explore                       the immersive picture instead of the
+//                                        book page (a card or lens implies it)
 //
 // The root scene never appears in the path (`/wikido/:topicId` IS the root),
 // so there is exactly one canonical URL per place.
@@ -60,19 +62,21 @@ export function parseWikidoLocation(route) {
     at: parseAt(first(query.at)),
     intro: intro === "0" ? false : intro === "1" ? true : null,
     lens: cleanId(query.lens),
+    ...(first(query.view) === "explore" ? { explore: true } : {}),
   };
 }
 
 // state → router location { path, query }. `rootSceneId` lets the root scene
 // collapse into the topic URL. Empty/default fields are left out.
 export function buildWikidoLocation(state = {}, { rootSceneId = "" } = {}) {
-  const { topicId, sceneId, card, at, intro, lens } = state;
+  const { topicId, sceneId, card, at, intro, lens, explore } = state;
   if (!topicId) return { path: "/wikido", query: {} };
   let path = `/wikido/${encodeURIComponent(topicId)}`;
   if (sceneId && sceneId !== rootSceneId) path += `/${encodeURIComponent(sceneId)}`;
   const query = {};
   if (lens && lens !== MAIN_LENS) query.lens = lens;
   if (card) query.card = card;
+  if (explore && !card && !query.lens) query.view = "explore";
   if (at) {
     const s = formatAt(at);
     if (s) query.at = s;

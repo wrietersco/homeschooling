@@ -10,7 +10,7 @@ export const SERVER_OWNED = [
   "origin", "createdBy", "createdAt", "updatedAt", "bundled", "bundledOrigin",
 ];
 // derived from a field the other writer owns, so it never blocks a delete
-const VOICE_FIELDS = ["audio", "audioEngine"];
+const VOICE_FIELDS = ["audio", "audioEngine", "factAudio"];
 // lists whose entries are matched by id, not by position
 const ID_LISTS = ["hotspots", "perspectives"];
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { listWikidoTopics, fetchCloudTopics, loadWikidoTopic, getWikidoTopic } from "./wikido.js";
+import { listWikidoTopics, fetchCloudTopics, loadWikidoTopic, getWikidoTopic, loadWikidoChapter } from "./wikido.js";
 import livingThings from "@/lib/wikido/topics/living-things.js";
 
 // jsdom lacks ResizeObserver — the explorer's cover-placement composable
@@ -58,7 +58,7 @@ vi.mock("firebase/firestore", () => ({
   collection: (d, ...path) => ({ path }),
   query: (...args) => args,
   where: (field, op, value) => ({ field, op, value }),
-  doc: (d, c, id) => ({ c, id }),
+  doc: (d, c, id, sub, sceneId) => ({ c, id, sub, sceneId }),
   getDocs: vi.fn(async (q) => {
     // a split world's scene documents: wikidoTopics/{id}/scenes
     if (q?.path?.[2] === "scenes") {
@@ -69,7 +69,7 @@ vi.mock("firebase/firestore", () => ({
     const rows = Array.isArray(q) ? docsMock.filtered : docsMock.all;
     return { docs: rows.map((data) => ({ id: data.id, exists: true, data: () => data })) };
   }),
-  getDoc: vi.fn(async (ref) => {
+  getDoc: vi.fn(docsMock.byId = async (ref) => {
     const row = docsMock.all.find((d) => d.id === ref.id);
     return { id: ref.id, exists: () => Boolean(row), data: () => row };
   }),
@@ -77,6 +77,8 @@ vi.mock("firebase/firestore", () => ({
 
 import { getDoc, getDocs } from "firebase/firestore";
 import WikidoView from "@/views/WikidoView.vue";
+
+const byId = (ref) => docsMock.byId(ref);
 
 beforeEach(() => {
   docsMock.all = [cloudPack, draftPack];
@@ -124,10 +126,10 @@ describe("wikido cloud topics", () => {
     expect((await fetchCloudTopics({ includeDrafts: true }))).toHaveLength(0);
   });
 
-  it("the explorer shelf merges bundled topics with published studio topics", async () => {
+  it("the contents merge bundled topics with published studio topics", async () => {
     const w = await mountView();
     await new Promise((r) => setTimeout(r, 0));
-    const titles = w.findAll(".wd-topic-name").map((n) => n.text());
+    const titles = w.findAll(".wd-topic b").map((n) => n.text());
     expect(titles).toContain("Living Things");
     expect(titles).toContain("The Water Cycle");
     // drafts never reach the child-facing shelf
@@ -140,15 +142,54 @@ describe("wikido cloud topics", () => {
     const card = w.findAll(".wd-topic").find((c) => c.text().includes("The Water Cycle"));
     await card.trigger("click");
     await new Promise((r) => setTimeout(r, 30)); // route push → pack load → scene
-    expect(w.find(".wd-title").text()).toBe("The Water Cycle");
+    expect(w.find(".wb-title").text()).toBe("The Water Cycle");
+    expect(w.findAll("section.topic")).toHaveLength(2);
+    expect(w.find(".wd-scene").exists()).toBe(false); // the page, not the immersive picture
+  });
+
+  it("Explore opens the immersive picture over the page, and closing returns to it", async () => {
+    const w = await mountView();
+    await w.router.push("/wikido/the-water-cycle");
+    await settle();
+    await w.find(".explore").trigger("click");
+    await settle();
+    expect(w.router.currentRoute.value.query.view).toBe("explore");
     expect(w.findAll(".wd-hot")).toHaveLength(2);
+    await w.find('[aria-label="Back to the page"]').trigger("click");
+    await settle();
+    expect(w.router.currentRoute.value.query.view).toBeUndefined();
+    expect(w.find(".wd-scene").exists()).toBe(false);
+    expect(w.find(".wb-title").exists()).toBe(true);
+  });
+
+  it("a link carrying a card opens the immersive picture; closing the card stays there", async () => {
+    const w = await mountView();
+    await w.router.push("/wikido/the-water-cycle?card=sun");
+    await settle();
+    expect(w.find(".wd-info").text()).toContain("The sun lifts water.");
+    await w.find(".wd-close").trigger("click");
+    await settle();
+    expect(w.router.currentRoute.value.query).toEqual({ view: "explore" });
+  });
+
+  it("the arrows turn from page to page", async () => {
+    const w = await mountView();
+    await w.router.push("/wikido/the-water-cycle");
+    await settle();
+    await w.find(".side.next").trigger("click");
+    await settle();
+    expect(w.router.currentRoute.value.path).toBe("/wikido/the-water-cycle/cloud");
+    expect(w.find(".wb-title").text()).toBe("Inside a Cloud");
+    await w.find(".side.prev").trigger("click");
+    await settle();
+    expect(w.router.currentRoute.value.path).toBe("/wikido/the-water-cycle");
   });
 
   it("the shelf filters out drafts even if a query ever returns them", async () => {
     docsMock.filtered = [cloudPack, draftPack]; // pretend a stale draft slipped in
     const w = await mountView();
     await new Promise((r) => setTimeout(r, 0));
-    const titles = w.findAll(".wd-topic-name").map((n) => n.text());
+    const titles = w.findAll(".wd-topic b").map((n) => n.text());
     expect(titles).toContain("The Water Cycle");
     expect(titles).not.toContain(draftPack.title);
   });
@@ -164,8 +205,11 @@ async function mountView() {
   });
   await router.push("/wikido");
   await router.isReady();
-  return mount(WikidoView, { global: { plugins: [router] } });
+  const wrapper = mount(WikidoView, { global: { plugins: [router] } });
+  wrapper.router = router;
+  return wrapper;
 }
+const settle = () => new Promise((r) => setTimeout(r, 40));
 
 void getWikidoTopic;
 void listWikidoTopics;
@@ -208,6 +252,19 @@ describe("split worlds (one document per scene)", () => {
     expect(topic).toMatchObject({ id: "split-world", sceneCount: 2, discoveryCount: 3, source: "cloud" });
     expect(topic.cover.src).toBe("https://x/c.jpg");
     expect(getDocs).toHaveBeenCalledTimes(1);
+  });
+
+  it("a contents chapter reads the root and its sections, never the whole world", async () => {
+    docsMock.all = [split];
+    getDoc.mockImplementation(async (ref) => {
+      const data = ref.sceneId ? scenes[ref.sceneId] : split;
+      return { exists: () => Boolean(data), data: () => data };
+    });
+    const chapter = await loadWikidoChapter("split-world");
+    expect(chapter.root.title).toBe("The Water Cycle");
+    expect(chapter.scene("cloud").title).toBe("Inside a Cloud");
+    expect(getDocs).not.toHaveBeenCalled();
+    getDoc.mockImplementation(byId);
   });
 
   it("opening the world loads its scene documents, not the old copy", async () => {
