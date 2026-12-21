@@ -3,8 +3,11 @@
 // (hotspot.factAudio) and the card without it (hotspot.bodyAudio) for the book. New files are named *.gemini.mp3 so earlier
 // recordings stay in Storage. Safe to re-run: finished clips are skipped.
 //   node scripts/generate-wikido-gemini-audio.mjs [--limit N] [--topic id]
+// Half price through the Batch API (Google allows up to 24 hours):
+//   --batch submit   sends the unrecorded clips, remembers them in --state <file>
+//   --batch collect  waits for the batches, then saves and wires the audio
 // Needs application default credentials, GEMINI_API_KEY in .secret.local, ffmpeg.
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
@@ -19,6 +22,8 @@ import { enforcePaidTtsCapacity } from "../platform/quota.js";
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : ""; };
 const limit = Number(arg("--limit")) || Infinity;
 const only = arg("--topic");
+const batchMode = arg("--batch");
+const stateFile = arg("--state") || "wikido-audio-batches.json";
 
 const PROJECT = "homeschooling-b3e57";
 initializeApp({ projectId: PROJECT, storageBucket: `${PROJECT}.firebasestorage.app` });
@@ -53,10 +58,15 @@ for (const d of (await db.collection(COLLECTION).get()).docs) {
 }
 console.log("clips to record:", jobs.length);
 
+const synthParams = (job) => ({ ...ttsPayloadForKind(job.text, "story", "gemini", model), voiceName, model, apiKey });
+
 async function record(job) {
   await enforcePaidTtsCapacity(db, model);
-  const { text, instructions } = ttsPayloadForKind(job.text, "story", "gemini", model);
-  const out = await synthesizeSpeakable(TTS_PROVIDERS.gemini.synth, { text, voiceName, model, apiKey, instructions });
+  const out = await synthesizeSpeakable(TTS_PROVIDERS.gemini.synth, synthParams(job));
+  await save(job, out);
+}
+
+async function save(job, out) {
   const ff = spawnSync("ffmpeg", ["-loglevel", "error", "-i", "pipe:0", "-ac", "1", "-b:a", "64k", "-f", "mp3", "pipe:1"],
     { input: pcmToWav(out.pcm, { sampleRate: out.sampleRate }), maxBuffer: 64 * 1024 * 1024 });
   if (ff.status !== 0 || !ff.stdout.length) throw new Error("ffmpeg failed: " + ff.stderr);
@@ -72,6 +82,76 @@ async function record(job) {
     if (!job.hotspotId) return { ...scene, ...patch };
     return { ...scene, hotspots: scene.hotspots.map((h) => (h.id === job.hotspotId ? { ...h, ...patch } : h)) };
   });
+}
+
+// ── Batch API ────────────────────────────────────────────────────────────────
+const API = "https://generativelanguage.googleapis.com/v1beta";
+async function google(path, body) {
+  const res = await fetch(`${API}/${path}`, { method: body ? "POST" : "GET",
+    headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 400)}`);
+  return res.json();
+}
+
+// the exact body the live path would send, captured instead of sent
+async function requestFor(job) {
+  let body;
+  await TTS_PROVIDERS.gemini.synth({ ...synthParams(job), fetchImpl: async (_url, init) => {
+    body = JSON.parse(init.body);
+    throw new Error("captured");
+  } }).catch(() => {});
+  if (!body) throw new Error("could not build the request");
+  return body;
+}
+
+if (batchMode === "submit") {
+  const todo = jobs.slice(0, limit);
+  const batches = [];
+  for (let i = 0; i < todo.length; i += 40) { // keeps each reply (inline audio) manageable
+    const chunk = todo.slice(i, i + 40);
+    const requests = await Promise.all(chunk.map(async (job, k) => ({ request: await requestFor(job), metadata: { key: String(k) } })));
+    const op = await google(`models/${model}:batchGenerateContent`,
+      { batch: { display_name: `wikido-audio-${i / 40 + 1}`, input_config: { requests: { requests } } } });
+    batches.push({ name: op.name, jobs: chunk });
+    writeFileSync(stateFile, JSON.stringify({ model, batches }));
+    console.log("submitted", op.name, chunk.length);
+  }
+  process.exit(0);
+}
+
+if (batchMode === "collect") {
+  const state = JSON.parse(readFileSync(stateFile, "utf8"));
+  const pending = new Set(state.batches);
+  let ok = 0;
+  const failed = [];
+  const wanted = new Set(jobs.map((j) => `${j.topicId}/${j.sceneId}/${j.hotspotId}/${j.field}`));
+  while (pending.size) {
+    for (const batch of pending) {
+      let op;
+      try { op = await google(batch.name); } catch (e) { console.log("poll failed", String(e.message).slice(0, 160)); continue; }
+      const status = op.metadata?.state || "";
+      if (!op.done && !/SUCCEEDED|FAILED|CANCELLED|EXPIRED/.test(status)) continue;
+      pending.delete(batch);
+      const replies = (op.response || op.metadata?.output)?.inlinedResponses?.inlinedResponses || [];
+      if (!replies.length) { failed.push(`${batch.name}: ${status} ${op.error?.message || ""}`); continue; }
+      for (const [n, reply] of replies.entries()) {
+        const job = batch.jobs[Number(reply.metadata?.key ?? n)];
+        if (!job || !wanted.has(`${job.topicId}/${job.sceneId}/${job.hotspotId}/${job.field}`)) continue;
+        try {
+          if (!reply.response) throw new Error(reply.error?.message || "no reply");
+          const out = await TTS_PROVIDERS.gemini.synth({ ...synthParams(job),
+            fetchImpl: async () => ({ ok: true, json: async () => reply.response }) });
+          await save(job, out);
+          ok++;
+        } catch (e) { failed.push(`${job.topicId}/${job.sceneId}/${job.hotspotId}/${job.field}: ${String(e.message).slice(0, 160)}`); }
+      }
+      console.log("collected", batch.name, "saved so far", ok);
+    }
+    if (pending.size) await new Promise((r) => setTimeout(r, 60000));
+  }
+  console.log("done", ok, "failed", failed.length);
+  failed.slice(0, 20).forEach((f) => console.log(f));
+  process.exit(0);
 }
 
 const queue = jobs.slice(0, limit);
