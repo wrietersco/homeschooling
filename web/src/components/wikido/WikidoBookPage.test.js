@@ -103,6 +103,20 @@ describe("WikidoBookPage", () => {
     expect(flap(w, 0).attributes("aria-expanded")).toBe("true");
   });
 
+  it("Read this never gives the secret away", async () => {
+    const hotspots = [
+      spot("lion", "Lion", 20, { audio: "/with-fact.mp3", bodyAudio: "/body.mp3" }),
+      spot("parrot", "Parrot", 70, { audio: "/with-fact-2.mp3" }),
+    ];
+    const w = mount(WikidoBookPage, { props: { topic, scene: { ...scene, hotspots }, chapter: 1 } });
+    const read = w.findAll("section.topic button").filter((b) => b.text().includes("Read this"));
+    await read[0].trigger("click");
+    expect(speech.playAudio.mock.calls.at(-1)[0]).toContain("body.mp3");
+    await read[1].trigger("click"); // no fact-free recording yet: the app's voice, fact left out
+    expect(speech.playAudio).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(speech.speakSequence.mock.calls.at(-1))).not.toContain("Parrot fact");
+  });
+
   it("stops speaking when the picture opens over the page", async () => {
     const w = page();
     await w.find(".page-read").trigger("click");

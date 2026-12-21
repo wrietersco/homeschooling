@@ -92,7 +92,7 @@ describe("?view=explore", () => {
 describe("factAudio, the recording of a fact on its own", () => {
   const voiced = () => {
     const p = pack();
-    p.scenes.two.hotspots[0] = spot("e", { factAudio: "https://x/fact.mp3", info: { title: "e", body: ["b."], fact: "f." } });
+    p.scenes.two.hotspots[0] = spot("e", { factAudio: "https://x/fact.mp3", bodyAudio: "https://x/body.mp3", info: { title: "e", body: ["b."], fact: "f." } });
     return p;
   };
   it("is valid as a path and refused when empty", () => {
@@ -104,6 +104,7 @@ describe("factAudio, the recording of a fact on its own", () => {
   it("survives a Studio save and the child loader", () => {
     const saved = normalizeForSave(voiced(), "w").pack;
     expect(saved.scenes.two.hotspots[0].factAudio).toBe("https://x/fact.mp3");
+    expect(saved.scenes.two.hotspots[0].bodyAudio).toBe("https://x/body.mp3");
     expect(normalizePackForLoad(voiced()).scenes.two.hotspots[0].factAudio).toBe("https://x/fact.mp3");
   });
   it("recorded while the Studio was open is kept by the merge, and behaves like audio when the text changes", () => {
@@ -114,6 +115,6 @@ describe("factAudio, the recording of a fact on its own", () => {
     next.hotspots[0].info.fact = "A new fact.";
     const { pack: merged, conflicts } = mergeChanges(stored, { scenes: { two: { base: base.scenes.two, next } } });
     expect(conflicts).toEqual([]);
-    expect(merged.scenes.two.hotspots[0]).toMatchObject({ factAudio: "https://x/fact.mp3", info: { fact: "A new fact." } });
+    expect(merged.scenes.two.hotspots[0]).toMatchObject({ factAudio: "https://x/fact.mp3", bodyAudio: "https://x/body.mp3", info: { fact: "A new fact." } });
   });
 });

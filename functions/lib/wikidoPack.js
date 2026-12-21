@@ -208,6 +208,7 @@ export function normalizeGeneratedPack(raw) {
           // recorded voiceover references survive normalization too
           ...(typeof spot?.audio === "string" && spot.audio ? { audio: spot.audio } : {}),
           ...(typeof spot?.factAudio === "string" && spot.factAudio ? { factAudio: spot.factAudio } : {}),
+          ...(typeof spot?.bodyAudio === "string" && spot.bodyAudio ? { bodyAudio: spot.bodyAudio } : {}),
         });
       }
       scenes[id] = out;

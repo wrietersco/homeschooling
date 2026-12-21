@@ -61,12 +61,14 @@ const topics = computed(() => props.scene.hotspots.map((h, i) => {
   };
 }));
 
-// recordings cover title + narration, and title + body + fact
+// recordings cover title + narration, and title + body. A card's `audio` also
+// speaks its fact (the immersive view shows it openly), so a card with a fact
+// plays `bodyAudio` here: the secret stays under the flap.
 const readPage = () => reader.read("page", [props.scene.title, ...narration.value], props.scene.audio);
 const readTopic = (t) => reader.read(
   `topic:${t.i}`,
-  [t.title, ...t.body, ...(t.spot.audio && t.spot.info?.fact ? [`Fun fact! ${t.spot.info.fact}`] : [])],
-  t.spot.audio,
+  [t.title, ...t.body],
+  t.spot.info?.fact ? t.spot.bodyAudio : t.spot.audio,
 );
 const readFact = (t) => reader.read(`fact:${t.i}`, t.factSentences, t.spot.factAudio);
 

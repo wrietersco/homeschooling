@@ -1,6 +1,6 @@
 // Records Gemini speech for the picture worlds (globe worlds are skipped):
-// scene narration, spot cards, and the fact on its own (hotspot.factAudio, for
-// the book's "Hear the secret"). New files are named *.gemini.mp3 so earlier
+// scene narration and spot cards, plus, for cards with a fact, the fact alone
+// (hotspot.factAudio) and the card without it (hotspot.bodyAudio) for the book. New files are named *.gemini.mp3 so earlier
 // recordings stay in Storage. Safe to re-run: finished clips are skipped.
 //   node scripts/generate-wikido-gemini-audio.mjs [--limit N] [--topic id]
 // Needs application default credentials, GEMINI_API_KEY in .secret.local, ffmpeg.
@@ -46,6 +46,8 @@ for (const d of (await db.collection(COLLECTION).get()).docs) {
     for (const h of scene.hotspots || []) {
       if (!done(h.audio)) add(h.id, "audio", wikidoClipText(scene, h.id));
       if (h.info?.fact && !done(h.factAudio)) add(h.id, "factAudio", tidy(h.info.fact));
+      // the card without its fact, so the book's "Read this" keeps the secret
+      if (h.info?.fact && !done(h.bodyAudio)) add(h.id, "bodyAudio", wikidoClipText({ ...scene, hotspots: [{ ...h, info: { ...h.info, fact: "" } }] }, h.id));
     }
   }
 }
@@ -58,13 +60,13 @@ async function record(job) {
   const ff = spawnSync("ffmpeg", ["-loglevel", "error", "-i", "pipe:0", "-ac", "1", "-b:a", "64k", "-f", "mp3", "pipe:1"],
     { input: pcmToWav(out.pcm, { sampleRate: out.sampleRate }), maxBuffer: 64 * 1024 * 1024 });
   if (ff.status !== 0 || !ff.stdout.length) throw new Error("ffmpeg failed: " + ff.stderr);
-  const name = [job.sceneId, job.hotspotId, job.field === "factAudio" ? "fact" : "", "gemini", "mp3"].filter(Boolean).join(".");
+  const name = [job.sceneId, job.hotspotId, { factAudio: "fact", bodyAudio: "body" }[job.field], "gemini", "mp3"].filter(Boolean).join(".");
   const path = `wikido/${job.topicId}/audio/${name}`;
   const token = randomUUID();
   await bucket.file(path).save(ff.stdout, { resumable: false, contentType: "audio/mpeg",
     metadata: { cacheControl: "public, max-age=86400", metadata: { firebaseStorageDownloadTokens: token } } });
   const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
-  const patch = job.field === "audio" ? { audio: url, audioEngine: "paid" } : { factAudio: url };
+  const patch = job.field === "audio" ? { audio: url, audioEngine: "paid" } : { [job.field]: url };
   await mutateScene(db, job.topicId, job.sceneId, (scene) => {
     if (!scene) throw new Error("scene gone");
     if (!job.hotspotId) return { ...scene, ...patch };

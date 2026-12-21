@@ -120,6 +120,9 @@ export function validateTopicPack(pack) {
       if (spot.audio !== undefined && (typeof spot.audio !== "string" || !spot.audio)) {
         errors.push(`${spotPath}: audio, when present, must be an asset path`);
       }
+      if (spot.bodyAudio !== undefined && (typeof spot.bodyAudio !== "string" || !spot.bodyAudio)) {
+        errors.push(`${spotPath}: bodyAudio, when present, must be an asset path`);
+      }
       if (spot.factAudio !== undefined && (typeof spot.factAudio !== "string" || !spot.factAudio)) {
         errors.push(`${spotPath}: factAudio, when present, must be an asset path`);
       }
