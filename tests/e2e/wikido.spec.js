@@ -271,10 +271,10 @@ test("student music plays softly, survives scene changes, ducks for speech and r
   await expect.poll(async () => (await music())?.time).toBeGreaterThan(0);
   await expect.poll(async () => (await music())?.volume).toBeCloseTo(0.12, 2);
   const first = (await music()).src;
+  expect(first).toContain("/wikido/music/");
   await page.getByRole("button", { name: /Kinds of Living Things/ }).click();
   await page.locator(".wd-enter").click();
   await expect(page.locator(".wd-crumb.current")).toContainText("Kinds of Living Things");
-  expect((await music()).src).toBe(first);
   await expect.poll(async () => (await music())?.paused).toBe(false);
 
   await page.getByRole("button", { name: "Read to me" }).click();
@@ -282,21 +282,19 @@ test("student music plays softly, survives scene changes, ducks for speech and r
   await page.getByRole("button", { name: "Read to me" }).click();
   await expect.poll(async () => (await music())?.volume).toBeCloseTo(0.12, 2);
 
-  await page.getByLabel("Music options", { exact: true }).click();
-  await page.getByLabel("Music play mode").selectOption("repeat");
-  await page.evaluate(() => window.__wikidoAudio.find((a) => a.src.includes("/wikido/music/")).dispatchEvent(new Event("ended")));
-  expect((await music()).src).toBe(first);
-  await page.getByLabel("Music play mode").selectOption("shuffle");
-  await page.getByRole("button", { name: "Next track" }).click();
-  await expect.poll(async () => (await music())?.src).not.toBe(first);
+  // the page picks the mood; pinning one overrides it
+  const inScene = page.locator(".wd-immersive .wd-music");
+  await inScene.getByLabel("Music options", { exact: true }).click();
+  await inScene.getByLabel("Music mood").selectOption("space");
+  await expect.poll(async () => (await music())?.src).toContain("/wikido/music/space.mp3");
   await expect.poll(async () => (await music())?.paused).toBe(false);
-  await page.getByText("Music credits", { exact: true }).click();
-  await expect(page.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
+  await inScene.getByLabel("Music mood").selectOption("auto");
+  await expect.poll(async () => (await music())?.src).not.toContain("space.mp3");
   await page.screenshot({ path: "test-results/wikido-music-controls.png" });
 
-  // Every downloaded asset must decode as real audio in the browser.
+  // Every recording must decode as real audio in the browser.
   const durations = await page.evaluate(async () => {
-    const ids = ["aurora", "reverie", "first-snow", "permafrost"];
+    const ids = ["wonder", "space", "ocean", "forest", "animals", "desert", "mountains", "ice", "power", "history", "serene", "city", "discovery", "machines", "courage"];
     return Promise.all(ids.map((id) => new Promise((resolve, reject) => {
       const audio = new Audio(`/wikido/music/${id}.mp3`);
       audio.preload = "metadata";
@@ -304,11 +302,13 @@ test("student music plays softly, survives scene changes, ducks for speech and r
       audio.onerror = () => reject(new Error(`${id} did not decode`));
     })));
   });
-  for (const duration of durations) expect(duration).toBeGreaterThan(120);
+  for (const duration of durations) expect(duration).toBeGreaterThan(60);
   await page.getByRole("button", { name: "Mute background music" }).click();
   await expect.poll(async () => (await music())?.paused).toBe(true);
-  await page.locator(".wd-home").click();
+  // the book page keeps the music button; the contents page has none
+  await backToContents(page);
   await expect(page.locator(".wd-music")).toHaveCount(0);
+  await page.locator(".wd-topic", { hasText: "Living Things" }).click();
   await page.reload();
   await page.getByRole("button", { name: "Explore the picture" }).click();
   await expect(page.getByRole("button", { name: "Play background music" })).toBeVisible();

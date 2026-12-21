@@ -339,20 +339,20 @@ the scenes created so far as normal drafts).
 
 ## Student background music
 
-The student explorer plays four calm cinematic recordings by Scott Buckley:
-Aurora, Reverie, First Snow and Permafrost. Original MP3s and provenance are in
-`web/public/wikido/music/`; each recording is licensed under CC BY 4.0 for
-commercial use with attribution. Keep the source and license credits in
-`Music options → Music credits` and the accompanying `CREDITS.md`.
+15 instrumental moods made with Google Lyria 4 live in
+`web/public/wikido/music/` (remake one with
+`node functions/scripts/generate-wikido-music.mjs <mood> --force`, about $0.10).
+`web/src/lib/wikido/music.js` picks the mood for the open page: a perspective's
+lens, else words in the page title, then its story, parent page and world, else
+"wonder". No AI call happens while a child reads, so new Studio worlds are
+matched too. A world with its own Studio tracks plays those instead.
 
-Music starts when a student opens a world, stays continuous across scenes and
-world doorways, and stops when returning to the shelf or leaving Wikido. Default
-volume is 12% (maximum 25%); narration or TTS preparation lowers it to at most
-2.5%. The default shuffle bag plays each track once before reshuffling without
-an immediate repeat. Students can mute, change volume, skip tracks, or repeat
-one track. Preferences stay in browser storage. Hidden tabs pause playback.
-If a browser blocks autoplay, the Play music button or the next exploration
-gesture starts it. Failed files are skipped with a bounded retry path.
+One player serves the book and the full-screen picture. The mood loops, fades to
+the next one when the page calls for it, and stops on the contents page.
+Default volume is 12% (maximum 25%); narration lowers it to at most 2.5%.
+Under Music options a listener can pin one mood. Preferences stay in browser
+storage. Hidden tabs pause playback. If a browser blocks autoplay, the Play
+music button or the next tap starts it.
 
 
 ## Visual spot placement

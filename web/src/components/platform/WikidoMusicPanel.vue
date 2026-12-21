@@ -40,8 +40,8 @@ const remove = (track) => {
 
 <template>
   <details class="wm-panel">
-    <summary>🎵 World music <span class="wm-count">{{ tracks.length ? `${tracks.length} own track${tracks.length === 1 ? '' : 's'}` : 'bundled tracks only' }}</span></summary>
-    <p class="wm-hint">Children hear this world's own tracks first, then the four bundled ones.</p>
+    <summary>🎵 World music <span class="wm-count">{{ tracks.length ? `${tracks.length} own track${tracks.length === 1 ? '' : 's'}` : 'automatic mood music' }}</span></summary>
+    <p class="wm-hint">Without its own tracks, each page plays a mood that matches it. Tracks made here replace those moods for the whole world.</p>
     <div class="wm-row">
       <select v-model="model" aria-label="Music model" :disabled="Boolean(busy)">
         <option v-for="m in MODELS" :key="m.id" :value="m.id">{{ m.label }}</option>

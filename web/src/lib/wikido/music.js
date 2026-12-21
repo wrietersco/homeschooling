@@ -1,27 +1,98 @@
-// Original MP3s downloaded from the composer's CC BY 4.0 library.
-export const WIKIDO_MUSIC_LICENSE = "https://creativecommons.org/licenses/by/4.0/";
-export const WIKIDO_MUSIC_AUTHOR_URL = "https://www.scottbuckley.com.au";
-export const wikidoMusicTracks = [
-  { id: "aurora", title: "Aurora" },
-  { id: "reverie", title: "Reverie" },
-  { id: "first-snow", title: "First Snow" },
-  { id: "permafrost", title: "Permafrost" },
-].map((track) => ({
-  ...track,
-  src: `/wikido/music/${track.id}.mp3`,
-  author: "Scott Buckley",
-  source: `https://www.scottbuckley.com.au/library/${track.id}/`,
-}));
+// Wikido's background music: 15 instrumental moods made with Google Lyria 4
+// (functions/scripts/generate-wikido-music.mjs) and the rules that pick one for
+// the page a child is on. Matching is local and instant, so it also works for
+// worlds generated later in the Studio.
+import { ancestorChain } from "./tree.js";
 
-// One round of playback: the world's own tracks first, then the bundled ones,
-// each group shuffled.
-export function musicBag(own, bundled, previousId = "", random = Math.random) {
-  const first = shuffledTracks(own, previousId, random);
-  return [...first, ...shuffledTracks(bundled, first.at(-1)?.id || previousId, random)];
+export const wikidoMusicTracks = [
+  ["wonder", "Wonder"],
+  ["space", "Among the stars"],
+  ["ocean", "Waves and water"],
+  ["forest", "Green and growing"],
+  ["animals", "Animal parade"],
+  ["desert", "Desert journey"],
+  ["mountains", "High mountains"],
+  ["ice", "Snow and ice"],
+  ["power", "Storm and fire"],
+  ["history", "Long ago"],
+  ["serene", "Quiet courtyard"],
+  ["city", "Busy town"],
+  ["discovery", "Discovery lab"],
+  ["machines", "Clever machines"],
+  ["courage", "Courage and service"],
+].map(([id, title]) => ({ id, title, src: `/wikido/music/${id}.mp3` }));
+
+export const DEFAULT_MOOD = "wonder";
+export const musicTrack = (id) => wikidoMusicTracks.find((t) => t.id === id) || null;
+
+// Whole words (with simple plurals); earlier moods win a tie.
+const words = (list) => new RegExp(`\\b(?:${list})(?:s|es)?\\b`, "gi");
+const RULES = [
+  ["serene", words("mosque|masjid|prayer|pray|quran|qur'an|ramadan|eid|hajj|makkah|mecca|madinah|medina|faith|sacred|worship|minaret")],
+  ["space", words("space|solar system|star|stellar|nebula|galax(?:y|ie)|planet|moon|inside the sun|astronom(?:y|er)|astronaut|rocket|comet|asteroid|telescope|universe|looking up|solar wind|aurora")],
+  ["ice", words("ice|icy|iceberg|glacier|snow|antarctica|antarctic|arctic|polar|frozen|penguin|katabatic")],
+  ["ocean", words("ocean|sea|seafloor|coral|reef|underwater|whale|dolphin|shark|river|delta|lake|water|waterfall|rain|vapor|droplet|cloud|eel")],
+  ["power", words("volcano|volcanic|earthquake|storm|hurricane|tornado|lightning|tectonic|plate|magma|lava|flood|wind|weather|climate|atmosphere|core")],
+  ["desert", words("desert|bedouin|nomad|camel|dune|oasis|arabia|sahara|africa|black tent")],
+  ["mountains", words("mountain|mountaineer|peak|summit|karakoram|himalaya|himalayan|alpine|alps|everest|k2|sherpa|porter|climb|climbing|markhor|balti|valley|spine|base camp|steep")],
+  ["history", words("history|ancient|empire|roman|rome|castle|fortress|fort|medieval|stone age|civili[sz]ation|ziggurat|uruk|heritage|past|museum|masterpiece|vault|ruin|king|queen|royal|marble|carvings")],
+  ["courage", words("army|soldier|military|uniform|training|discipline|artillery|tank|weapon|bomb|explosive|courage|hero|leader|government|parliament|democracy|nation|diplomatic|friendship|freedom|independence|vote|jinnah|allama iqbal|trust|pakistan")],
+  ["discovery", words("brain|neuron|nerve|sense|cell|microbe|fungus|chloroplast|body|bone|human|heart|science|scientist|laboratory|lab|experiment|invisible|insect|survival|why we talk|sun kitchen|solar powered|photosynthesis")],
+  ["machines", words("tool|machine|robot|computer|technology|tech|engine|plumbing|carving|craftsman|factory|invention|vehicle|transport|getting around|carousel|bridge|builder|building technique|spear|sharpener")],
+  ["animals", words("animal|wildlife|cat|dog|lion|tiger|cheetah|panther|rabbit|bird|frog|tadpole|butterfly|caterpillar|chameleon|bat|pet|minibeast|zoo|creature")],
+  ["forest", words("forest|jungle|tree|plant|flower|sunflower|seed|garden|meadow|leaf|leaves|germination|chrysalis|life cycle|green|park|landscape|nature|living thing|life changes")],
+  ["city", words("city|cities|town|bazaar|market|street|road|food|biryani|taste|culture|tradition|festival|school|village|home|house|gate|lahore|london|paris|edinburgh|europe today")],
+];
+
+// Perspective pictures say what they are about in their lens id.
+const LENS_MOODS = {
+  food: "city", culture: "city", people: "city", school: "city", festivals: "city", sports: "city",
+  history: "history", architecture: "history",
+  wildlife: "animals", environment: "forest", landscapes: "forest", geography: "mountains",
+  climate: "power", science: "discovery", transport: "machines",
+  government: "courage", faith: "serene", religion: "serene", space: "space",
+};
+
+// The mood with the most different matching words in `text`, or "".
+function bestMood(text) {
+  let best = "";
+  let score = 0;
+  for (const [mood, pattern] of RULES) {
+    const found = new Set((String(text || "").match(pattern) || []).map((w) => w.toLowerCase()));
+    if (found.size > score) { best = mood; score = found.size; }
+  }
+  return best;
 }
 
-// A shuffle bag plays every track once before reshuffling, with no immediate
-// repeat at the boundary between bags.
+const titleOf = (scene) => `${scene?.title || ""} ${String(scene?.id || "").replace(/-/g, " ")}`;
+
+export function moodForScene(pack, sceneId) {
+  const scene = pack?.scenes?.[sceneId];
+  if (!scene) return DEFAULT_MOOD;
+  const isRoot = sceneId === pack.rootSceneId;
+  if (isRoot && pack.view === "globe") return DEFAULT_MOOD;
+  if (scene.perspectiveOf && LENS_MOODS[scene.lens]) return LENS_MOODS[scene.lens];
+
+  const world = `${pack.title || ""} ${String(pack.id || "").replace(/-/g, " ")}`;
+  // 1. what the page is called
+  const own = bestMood(titleOf(scene));
+  if (own) return own;
+  // 2. a world's front page is about the world itself
+  if (isRoot && bestMood(world)) return bestMood(world);
+  // 3. what the page talks about, if it clearly leans one way
+  const story = `${scene.narration || ""} ${(scene.hotspots || []).map((h) => h.label).join(" ")}`;
+  const told = bestMood(story);
+  if (told) return told;
+  // 4. where the page sits: nearest ancestor, then the world
+  for (const id of ancestorChain(pack.scenes, sceneId).reverse()) {
+    if (id === pack.rootSceneId && pack.view === "globe") continue;
+    const inherited = bestMood(titleOf(pack.scenes[id]));
+    if (inherited) return inherited;
+  }
+  return bestMood(world) || DEFAULT_MOOD;
+}
+
+// A world's own tracks play in a shuffled round with no immediate repeat.
 export function shuffledTracks(tracks, previousId = "", random = Math.random) {
   const result = [...tracks];
   for (let i = result.length - 1; i > 0; i -= 1) {

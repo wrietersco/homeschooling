@@ -102,6 +102,7 @@ onBeforeUnmount(() => {
           <span class="material-symbols-rounded" aria-hidden="true">arrow_back</span>
         </button>
         <div class="chips">
+          <slot name="tools" />
           <button v-if="canShare" type="button" class="chip icon" aria-label="Copy link to this place" title="Copy link" @click="emit('share')">
             <span class="material-symbols-rounded" aria-hidden="true">share</span>
           </button>

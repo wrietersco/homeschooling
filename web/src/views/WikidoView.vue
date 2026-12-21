@@ -34,6 +34,8 @@ import { ancestorChain } from "@/lib/wikido/tree";
 import { isGlobeHub } from "../../../functions/lib/wikidoGlobe.js";
 import WikidoGate from "@/components/wikido/WikidoGate.vue";
 import WikidoMusic from "@/components/wikido/WikidoMusic.vue";
+import { useWikidoMusic } from "@/composables/useWikidoMusic";
+import { moodForScene } from "@/lib/wikido/music";
 import WikidoPerspectiveHall from "@/components/wikido/WikidoPerspectiveHall.vue";
 import { sceneLenses, baseSceneId, MAIN_LENS } from "../../../functions/lib/wikidoPerspectives.js";
 import { preloadImage } from "@/lib/wikido/lensTransition";
@@ -49,7 +51,7 @@ const route = useRoute();
 const loc = computed(() => parseWikidoLocation(route));
 const auth = useAuthStore();
 const { countSeen } = useWikidoProgress();
-const { stop } = useSpeech();
+const { stop, speakingId, loadingId } = useSpeech();
 
 const bundled = listWikidoTopics();
 const cloud = ref([]);        // studio topics (published; drafts for superadmins)
@@ -127,6 +129,14 @@ async function resolvePack(topicId) {
   }
   return pack;
 }
+
+// ── background music: the mood follows the page that is open ────────────────
+const music = useWikidoMusic({
+  speakingId,
+  loadingId,
+  mood: computed(() => (scene.value ? moodForScene(topic.value, scene.value.id) : "")),
+  ownTracks: computed(() => (topic.value?.music || []).filter((t) => t?.id && t.src)),
+});
 
 // ── friendly notices + share ─────────────────────────────────────────────────
 const toast = ref("");
@@ -455,6 +465,7 @@ onBeforeUnmount(() => {
       @home="router.push('/')"
       @share="share({})"
     >
+      <template #tools><WikidoMusic v-if="bookScene" :player="music" /></template>
       <WikidoBookPage
         v-if="bookScene"
         :key="pageKey"
@@ -496,7 +507,7 @@ onBeforeUnmount(() => {
         @intro="onIntro"
         @camera="onCamera"
       >
-        <template #tools><WikidoMusic :tracks="topic.music" /></template>
+        <template #tools><WikidoMusic :player="music" /></template>
       </WikidoGlobe>
       <WikidoScene
         v-else
@@ -513,7 +524,7 @@ onBeforeUnmount(() => {
         @card="onCard"
         @intro="onIntro"
       >
-        <template #tools><WikidoMusic :tracks="topic.music" /></template>
+        <template #tools><WikidoMusic :player="music" /></template>
       </WikidoScene>
       <button
         v-if="!onGlobe && lensList.length > 1 && !hallOpen"
