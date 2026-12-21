@@ -553,8 +553,8 @@ describe("WikidoStudio — bundled worlds in the studio", () => {
     const w = await mountStudio();
     const chips = w.findAll(".topic-chip");
     const bundled = chips.filter((c) => c.find(".chip-status.bundled").exists());
-    // the real bundled registry ships two worlds: Living Things and the globe shell
-    expect(bundled.length).toBe(2);
+    // the real bundled registry ships Living Things, the globe shell and Pakistan
+    expect(bundled.length).toBe(3);
     expect(chips[0].text()).toContain("Living Things");
     expect(chips[1].text()).toContain("Our Amazing Earth");
     // the workspace still opens on a generated world — bundled ones are reference

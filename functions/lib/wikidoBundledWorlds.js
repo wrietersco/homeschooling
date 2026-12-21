@@ -23,4 +23,19 @@ export const bundledWikidoWorlds = [
       "globe"
     ],
   },
+  {
+    id: "pakistan-a-trust",
+    title: "Pakistan: A Trust to Keep",
+    scenes: [
+      "a-trust-to-keep",
+      "honest-trade",
+      "justice-for-all",
+      "tie-your-camel",
+      "mughal-empire",
+      "traders-who-ruled",
+      "road-to-pakistan",
+      "just-leader",
+      "wise-minds",
+    ],
+  },
 ];

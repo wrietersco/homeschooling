@@ -3,5 +3,6 @@
 // list it, ship it), not a runtime/admin action. See docs/wikido.md.
 import livingThings from "./topics/living-things.js";
 import ourEarth from "./topics/our-earth.js";
+import pakistanATrust from "./topics/pakistan-a-trust.js";
 
-export const wikidoTopicPacks = [livingThings, ourEarth];
+export const wikidoTopicPacks = [livingThings, ourEarth, pakistanATrust];
