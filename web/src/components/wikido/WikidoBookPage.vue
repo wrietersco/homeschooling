@@ -29,8 +29,10 @@ const see = (spot) => markSeen(props.topic.id, `hotspot:${props.scene.id}:${spot
 markSeen(props.topic.id, `scene:${props.scene.id}`);
 
 const reader = useBookReader();
-watch(() => props.covered, (covered) => { if (covered) reader.halt(); });
-onBeforeUnmount(() => reader.halt());
+// only its own voice: the story may be speaking over this page
+const hush = () => { if (reader.active.value) reader.halt(); };
+watch(() => props.covered, (covered) => { if (covered) hush(); });
+onBeforeUnmount(hush);
 
 // ── the words ────────────────────────────────────────────────────────────────
 const narration = computed(() => sentences(props.scene.narration));

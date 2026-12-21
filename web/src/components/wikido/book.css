@@ -215,3 +215,4 @@
 .wbook .toast{white-space:normal;width:calc(100vw - 24px);border-radius:28px}
 }
 .wbook .album .seen{font-weight:400;color:var(--soft)}
+.wbook .wb-switch{display:flex;justify-content:center;padding:10px 12px 0}

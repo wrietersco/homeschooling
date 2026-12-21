@@ -554,6 +554,15 @@ picture over the page. Globe worlds only have the immersive view. Code:
 "Hear the secret"; without it the app's voice reads it. Like `audio`, it is not
 cleared when the text is edited.
 
+## Story mode
+
+Every book page has a Read / Story switch. `?view=story` tells the chapter from
+that page: full-screen picture, a zoom to each spot, captions lit word by word,
+`scene.audio` then each `hotspot.audio`, else the app's voice. The address
+follows the picture being told; "Read" lands on that page. It records discovery
+progress and awards no stickers. Code: `components/wikido/WikidoStory.vue`,
+`lib/wikido/story.js`.
+
 ## Who can read it
 
 Wikido is public: no sign-in. Firestore rules let anyone read PUBLISHED worlds

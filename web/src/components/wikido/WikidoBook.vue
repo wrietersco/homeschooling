@@ -4,6 +4,7 @@
 // the paper comes in through the slot.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import BookIcon from "./BookIcon.vue";
+import BookModeSwitch from "./BookModeSwitch.vue";
 import { chapterTheme } from "@/lib/wikido/book";
 import "@fontsource-variable/fraunces/full.css";
 import "@fontsource-variable/literata/opsz.css";
@@ -18,7 +19,7 @@ const props = defineProps({
   canNext: { type: Boolean, default: false },
   canShare: { type: Boolean, default: false },
 });
-const emit = defineEmits(["turn", "contents", "home", "share"]);
+const emit = defineEmits(["turn", "contents", "home", "share", "story"]);
 
 const rootEl = ref(null);
 const scroller = ref(null);
@@ -96,6 +97,9 @@ onBeforeUnmount(() => {
 <template>
   <div ref="rootEl" class="wbook" :class="{ covered }" :inert="covered" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
     <div ref="scroller" class="wb-scroll">
+      <div v-if="pageKey" class="wb-switch">
+        <BookModeSwitch mode="read" hint @pick="(m) => m === 'story' && emit('story')" />
+      </div>
       <div class="bar">
         <button v-if="pageKey" type="button" class="chip wb-contents-btn" @click="emit('contents')">Contents</button>
         <button v-else type="button" class="chip icon wd-back" aria-label="Back to Dar-al-Hikmah home" title="Home" @click="emit('home')">

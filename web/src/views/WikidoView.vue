@@ -29,6 +29,8 @@ import WikidoGlobe from "@/components/wikido/WikidoGlobe.vue";
 import WikidoBook from "@/components/wikido/WikidoBook.vue";
 import WikidoBookPage from "@/components/wikido/WikidoBookPage.vue";
 import WikidoContents from "@/components/wikido/WikidoContents.vue";
+import WikidoStory from "@/components/wikido/WikidoStory.vue";
+import { primeStoryAudio } from "@/lib/wikido/story";
 import { bookPages } from "@/lib/wikido/book";
 import { ancestorChain } from "@/lib/wikido/tree";
 import { isGlobeHub } from "../../../functions/lib/wikidoGlobe.js";
@@ -129,8 +131,9 @@ async function resolvePack(topicId) {
 }
 
 // ── background music: the mood follows the page that is open ────────────────
+const storyTalking = ref(false); // the story tells with its own player: lower the music for it too
 const music = useWikidoMusic({
-  speakingId,
+  speakingId: computed(() => speakingId.value || (storyTalking.value ? "story" : null)),
   loadingId,
   mood: computed(() => (scene.value ? moodForScene(topic.value, scene.value.id) : "")),
   ownTracks: computed(() => (topic.value?.music || []).filter((t) => t?.id && t.src)),
@@ -158,10 +161,10 @@ const wrapLng = (lng) => ((((lng + 180) % 360) + 360) % 360) - 180;
 
 // "Copy link": the Web Share sheet on phones, the clipboard everywhere else.
 // `camera` (globe) pins the exact view; `withCard` keeps the open card in it.
-async function share({ withCard = false, camera = null } = {}) {
+async function share({ withCard = false, camera = null, story = false } = {}) {
   const cur = loc.value;
   const at = camera ? { lat: camera.lat, lng: wrapLng(camera.lng), zoom: camera.zoom } : cur.at;
-  const target = locationFor({ ...cur, card: withCard ? cur.card : "", at, intro: null, explore: false });
+  const target = locationFor({ ...cur, card: withCard ? cur.card : "", at, intro: null, explore: false, story });
   const url = new URL(router.resolve(target).href, window.location.origin).href;
   const coarse = window.matchMedia?.("(pointer: coarse)")?.matches;
   if (coarse && navigator.share) {
@@ -327,6 +330,26 @@ function openPage(sceneId) {
   router.push(locationFor({ topicId: topic.value.id, sceneId }));
 }
 
+// ── story mode: the chapter told from the page that is open ──────────────────
+const storyOpen = computed(() => Boolean(loc.value.story && bookScene.value && !immersive.value));
+function openStory() {
+  if (!bookScene.value) return;
+  stop();
+  primeStoryAudio(); // inside the tap, so a phone lets it play
+  router.push(locationFor({ topicId: topic.value.id, sceneId: bookScene.value.id, story: true }));
+}
+// the address follows the picture being told, without adding to the history
+function storyPage(sceneId) {
+  if (!storyOpen.value || sceneId === bookScene.value.id) return;
+  router.replace(locationFor({ topicId: topic.value.id, sceneId, story: true }));
+}
+// "Read" lands on the page the story reached
+function closeStory(sceneId) {
+  const page = locationFor({ topicId: topic.value.id, sceneId });
+  if (window.history.state?.back === router.resolve(page).fullPath) router.back();
+  else router.replace(page);
+}
+
 function enter(spot) {
   if (!spot?.childSceneId || !topic.value) return;
   // a cross-topic doorway leaves this world entirely
@@ -450,7 +473,7 @@ onBeforeUnmount(() => {
       :page-key="pageKey"
       :order="pageOrder"
       :topic-id="bookScene ? topic.id : ''"
-      :covered="immersive"
+      :covered="immersive || storyOpen"
       :can-prev="canPrev"
       :can-next="canNext"
       :can-share="Boolean(bookScene)"
@@ -458,6 +481,7 @@ onBeforeUnmount(() => {
       @contents="exit"
       @home="router.push('/')"
       @share="share({})"
+      @story="openStory"
     >
       <template #tools><WikidoMusic v-if="bookScene" :player="music" /></template>
       <WikidoBookPage
@@ -468,7 +492,7 @@ onBeforeUnmount(() => {
         :chapter="chapterIndex + 1"
         :trail="pageTrail"
         :topic-directory="topicDirectory"
-        :covered="immersive"
+        :covered="immersive || storyOpen"
         @explore="explore"
         @open-scene="openPage"
         @open-door="enter"
@@ -482,6 +506,20 @@ onBeforeUnmount(() => {
         @open="openTopic"
       />
     </WikidoBook>
+
+    <div v-if="storyOpen" class="wd-story">
+      <WikidoStory
+        :key="topic.id"
+        :topic="topic"
+        :scene-id="bookScene.id"
+        @page="storyPage"
+        @close="closeStory"
+        @talking="(v) => (storyTalking = v)"
+        @share="share({ story: true })"
+      >
+        <template #tools><WikidoMusic :player="music" /></template>
+      </WikidoStory>
+    </div>
 
     <!-- ── explorer: one immersive scene — a picture, or the 3D globe ── -->
     <div v-if="immersive" class="wd-immersive">
@@ -604,6 +642,7 @@ onBeforeUnmount(() => {
 
 /* the immersive picture, over the book page */
 .wd-immersive { position: absolute; inset: 0; z-index: 40; }
+.wd-story { position: absolute; inset: 0; z-index: 45; }
 
 /* the perspectives button: opens the hologram hall */
 .wd-hallbtn {
