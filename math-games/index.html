@@ -62,7 +62,16 @@
   {
     const q = location.search;
     const from = new URLSearchParams(q).get("from");
-    if (from) { const p = document.getElementById("returnPill"); p.href = from; p.hidden = false; }
+    if (from) {
+      // only an address on this same site may become the Back link
+      let to = null;
+      try { to = new URL(from, location.origin); } catch { /* not an address */ }
+      if (to && to.origin === location.origin && /^https?:$/.test(to.protocol) && !to.pathname.startsWith("//")) {
+        const p = document.getElementById("returnPill");
+        p.href = to.pathname + to.search + to.hash;
+        p.hidden = false;
+      }
+    }
     // carry the context into the games too, so their home buttons return here correctly
     if (q) { const c = document.querySelector("a.gameCard.division"); if (c) c.href += q; }
   }
