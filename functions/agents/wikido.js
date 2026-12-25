@@ -81,8 +81,15 @@ export async function wikidoImageModel(db) {
 // the account has none), so it shows up in the usage dashboard. Best-effort.
 export async function recordWikidoCost(db, uid, evt) {
   let familyId = null;
-  try { familyId = (await userRef(db, uid).get()).data()?.familyId || null; } catch { /* metering only */ }
+  if (uid) try { familyId = (await userRef(db, uid).get()).data()?.familyId || null; } catch { /* metering only */ }
   return recordCostEvent(db, { ...evt, familyId: familyId || "platform", uid });
+}
+
+// The cost event for one recorded clip. Token counts when the provider reports
+// them; the audio length prices the reply that reports none (16-bit mono PCM).
+export function wikidoTtsEvent(out, { model, source, ...extra }) {
+  const audioSeconds = out?.pcm ? out.pcm.length / (out.sampleRate * 2) : 0;
+  return { kind: "tts", agentKey: "tts", model, source, usage: { ...(out?.usage || {}), audioSeconds }, ...extra };
 }
 
 export function requireSuperAdmin(request) {
@@ -1139,7 +1146,7 @@ export function wireClipAudio(db, topicId, clip, url, engine = "") {
 export const generateWikidoAudios = onCall(
   { secrets: ["GEMINI_API_KEY", "OPENAI_API_KEY"], timeoutSeconds: 240 },
   async (request) => {
-    requireSuperAdmin(request);
+    const uid = requireSuperAdmin(request);
     const topicId = slugify(String(request.data?.topicId || ""));
     if (!topicId) throw new HttpsError("invalid-argument", "Missing topic.");
     const force = Boolean(request.data?.force);
@@ -1154,6 +1161,7 @@ export const generateWikidoAudios = onCall(
     }
 
     const db = getFirestore();
+    const costWrites = [];
     const cfg = await loadAgentConfig(db, "tts");
     const isAvailable = (pv) => Boolean(TTS_PROVIDERS[pv] && process.env[TTS_PROVIDERS[pv].secret]);
     const { provider, model, voiceName } = resolveTtsSelection({ config: cfg, isAvailable });
@@ -1175,6 +1183,8 @@ export const generateWikidoAudios = onCall(
         // stories everywhere else on the platform
         const { text: spokenText, instructions } = ttsPayloadForKind(clip.text, "story", provider, model);
         const out = await synthesizeSpeakable(synth, { text: spokenText, voiceName, model, apiKey, instructions });
+        // logged before saving: the speech is billed even if the save fails
+        costWrites.push(recordWikidoCost(db, uid, wikidoTtsEvent(out, { model, source: "generateWikidoAudios" })));
         const wav = pcmToWav(out.pcm, { sampleRate: out.sampleRate });
         const url = await uploadClip(bucket, topicId, clip, wav, "wav", "audio/wav");
         await wireClipAudio(db, topicId, clip, url, "paid");
@@ -1187,6 +1197,7 @@ export const generateWikidoAudios = onCall(
         }
       }
     }
+    await Promise.all(costWrites); // never rejects; awaited so the function isn't frozen mid-write
     return {
       results,
       recorded: results.filter((r) => r.url).length,

@@ -166,8 +166,10 @@ export function priceText({ model, usage = {}, pricing = DEFAULT_PRICING, now = 
 }
 
 // TTS: prefer real token usage; fall back to audioSeconds → tokens (25 tok/sec).
-export function priceTts({ model, usage = {}, pricing = DEFAULT_PRICING, now = new Date() }) {
-  const rate = effectiveRate(pricing.tts?.[model], now) || FALLBACK.tts;
+// `batch` = the call went through the Batch API: half price, input and output.
+export function priceTts({ model, usage = {}, pricing = DEFAULT_PRICING, now = new Date(), batch = false }) {
+  let rate = effectiveRate(pricing.tts?.[model], now) || FALLBACK.tts;
+  if (batch) rate = { input: rate.input / 2, output: rate.output / 2, batch: true };
   const input = Number(usage.inputTokens) || 0;
   let output = Number(usage.outputTokens) || 0;
   if (!output && usage.audioSeconds) output = Math.round(Number(usage.audioSeconds) * 25);
@@ -188,8 +190,8 @@ export function priceMusic({ model, usage = {}, pricing = DEFAULT_PRICING }) {
 }
 
 // Dispatch by kind. Returns { costUsd, rate }.
-export function priceEvent({ kind, model, usage, pricing, now }) {
-  if (kind === "tts") return priceTts({ model, usage, pricing, now });
+export function priceEvent({ kind, model, usage, pricing, now, batch }) {
+  if (kind === "tts") return priceTts({ model, usage, pricing, now, batch });
   if (kind === "image") return priceImage({ model, usage, pricing, now });
   if (kind === "music") return priceMusic({ model, usage, pricing });
   return priceText({ model, usage, pricing, now });
@@ -217,16 +219,19 @@ function rollupIncrement({ kind, agentKey, model, costUsd, now }) {
 
 // ─── Record one paid call ──────────────────────────────────────────────────────
 // evt: { familyId, kind, agentKey, source, model, usage, uid?, childId?,
-//        activityId?, runId?, cached? }. Computes cost, writes the event doc, and
-// increments family-daily, family-monthly, and platform-monthly rollups atomically.
+//        activityId?, runId?, cached?, batch?, at?, eventId? }. Computes cost,
+// writes the event doc, and increments family-daily, family-monthly, and
+// platform-monthly rollups atomically. `at` dates a call billed earlier (batch
+// results); with `eventId` the same call can only ever be counted once.
 export async function recordCostEvent(db, evt = {}) {
   try {
     const { familyId, kind = "text", model = "unknown" } = evt;
     if (!db || !familyId) return null;
 
-    const now = new Date();
+    const at = new Date(evt.at || Date.now());
+    const now = Number.isNaN(at.getTime()) ? new Date() : at;
     const pricing = await loadPricing(db);
-    const { costUsd, rate } = priceEvent({ kind, model, usage: evt.usage || {}, pricing });
+    const { costUsd, rate } = priceEvent({ kind, model, usage: evt.usage || {}, pricing, now, batch: evt.batch });
     const { month, day } = periodKeys(now);
 
     const fp = familyPaths(db, familyId);
@@ -249,7 +254,9 @@ export async function recordCostEvent(db, evt = {}) {
     const inc = rollupIncrement({ kind, agentKey: eventDoc.agentKey, model, costUsd, now });
 
     const batch = db.batch();
-    batch.set(fp.costEvents().doc(), eventDoc);
+    // create() fails the whole batch (rollups too) if this call was already logged
+    if (evt.eventId) batch.create(fp.costEvents().doc(evt.eventId), eventDoc);
+    else batch.set(fp.costEvents().doc(), eventDoc);
     batch.set(fp.costRollups().doc(month), { period: month, granularity: "month", ...inc }, { merge: true });
     batch.set(fp.costRollups().doc(day), { period: day, granularity: "day", ...inc }, { merge: true });
     batch.set(

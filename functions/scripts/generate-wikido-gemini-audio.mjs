@@ -9,13 +9,14 @@
 // Needs application default credentials, GEMINI_API_KEY in .secret.local, ffmpeg.
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { TTS_PROVIDERS, resolveTtsSelection, ttsPayloadForKind, pcmToWav, synthesizeSpeakable } from "../agents/tts.js";
 import { loadAgentConfig } from "../agents/agentConfig.js";
-import { wikidoClipText } from "../agents/wikido.js";
+import { wikidoClipText, wikidoTtsEvent, recordWikidoCost } from "../agents/wikido.js";
+import { parseUsage } from "../agents/llm.js";
 import { COLLECTION, readTopic, mutateScene } from "../lib/wikidoStore.js";
 import { enforcePaidTtsCapacity } from "../platform/quota.js";
 
@@ -60,9 +61,17 @@ console.log("clips to record:", jobs.length);
 
 const synthParams = (job) => ({ ...ttsPayloadForKind(job.text, "story", "gemini", model), voiceName, model, apiKey });
 
+// No signed-in user here, so the cost lands on the "platform" family. Writes run
+// alongside the recording and are awaited once at the end.
+const costWrites = [];
+const logCost = (out, extra = {}) => costWrites.push(
+  recordWikidoCost(db, null, wikidoTtsEvent(out, { model, source: "generate-wikido-gemini-audio", ...extra })),
+);
+
 async function record(job) {
   await enforcePaidTtsCapacity(db, model);
   const out = await synthesizeSpeakable(TTS_PROVIDERS.gemini.synth, synthParams(job));
+  logCost(out);
   await save(job, out);
 }
 
@@ -139,8 +148,16 @@ if (batchMode === "collect") {
         if (!job || !wanted.has(`${job.topicId}/${job.sceneId}/${job.hotspotId}/${job.field}`)) continue;
         try {
           if (!reply.response) throw new Error(reply.error?.message || "no reply");
-          const out = await TTS_PROVIDERS.gemini.synth({ ...synthParams(job),
-            fetchImpl: async () => ({ ok: true, json: async () => reply.response }) });
+          let out;
+          try {
+            out = await TTS_PROVIDERS.gemini.synth({ ...synthParams(job),
+              fetchImpl: async () => ({ ok: true, json: async () => reply.response }) });
+          } finally { // an unusable reply is billed too
+            logCost(out || { usage: parseUsage(reply.response.usageMetadata) }, {
+              model: state.model, batch: true, at: op.metadata?.endTime,
+              eventId: createHash("sha256").update(`${batch.name}/${reply.metadata?.key ?? n}`).digest("hex").slice(0, 32),
+            });
+          }
           await save(job, out);
           ok++;
         } catch (e) { failed.push(`${job.topicId}/${job.sceneId}/${job.hotspotId}/${job.field}: ${String(e.message).slice(0, 160)}`); }
@@ -151,6 +168,7 @@ if (batchMode === "collect") {
   }
   console.log("done", ok, "failed", failed.length);
   failed.slice(0, 20).forEach((f) => console.log(f));
+  await Promise.all(costWrites);
   process.exit(0);
 }
 
@@ -168,5 +186,6 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     }
   }
 }));
+await Promise.all(costWrites);
 console.log("done", ok, "failed", failed.length);
 failed.slice(0, 20).forEach((f) => console.log(f));

@@ -369,14 +369,24 @@ export function ttsPayloadForKind(text, contentKind, provider, model, explicitIn
 // clip is never returned or cached. `cueRetry: false` keeps the no-audio retry
 // bare too, for text that must never carry a cue.
 //
+// A rejected clip was still billed: its token counts are added to the returned
+// `usage`. (If the retry fails too, nothing is returned to carry them.)
+//
 // `synth` is injected (the real synthesizePcm in prod) so this stays unit-testable.
 const CUE_REJECTED = /400[\s\S]*tried to generate text/i;
 
 export async function synthesizeSpeakable(synth, params, { plainText, isPlausible, cueRetry = true } = {}) {
+  let discarded = null;
   const attempt = async (p) => {
     const out = await synth(p);
-    if (isPlausible && !isPlausible(out)) throw new Error("Gemini TTS returned an implausible clip");
-    return out;
+    if (isPlausible && !isPlausible(out)) {
+      discarded = out.usage || null;
+      throw new Error("Gemini TTS returned an implausible clip");
+    }
+    if (!discarded) return out;
+    const usage = { ...out.usage };
+    for (const [k, v] of Object.entries(discarded)) usage[k] = (Number(usage[k]) || 0) + (Number(v) || 0);
+    return { ...out, usage };
   };
   try {
     return await attempt(params);
