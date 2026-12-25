@@ -14,6 +14,7 @@ import {
 } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { clearSubscriptionCache } from "@/lib/subscriptionGate";
 
 export const useAuthStore = defineStore("auth", () => {
   const user = ref(null);
@@ -32,6 +33,7 @@ export const useAuthStore = defineStore("auth", () => {
   let stopProfile = null;
 
   onAuthStateChanged(auth, async (fbUser) => {
+    if (user.value?.uid !== fbUser?.uid) clearSubscriptionCache();
     user.value = fbUser;
     claims.value = fbUser ? (await fbUser.getIdTokenResult()).claims : {};
 

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
-import { getMySubscription } from "@/services/admin";
+import { hasActiveSubscription } from "@/lib/subscriptionGate";
+import { installChunkReload } from "@/lib/chunkReload";
 
 // Route map mirrors the plan's feature modules. Most are placeholders in
 // Phase 0 and get fleshed out in their respective phases. `meta.requiresAuth`
@@ -159,6 +160,11 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !authStore.user) {
     return { name: "login", query: { redirect: to.fullPath } };
   }
+  // One home: a signed-in family starts on its dashboard. "/" stays the landing
+  // page for visitors and for people with no family.
+  if (to.name === "home" && authStore.user && authStore.hasFamily) {
+    return { name: "dashboard" };
+  }
   // Signed-in users without a family must finish onboarding before reaching
   // family-scoped pages; superadmins are exempt.
   if (
@@ -178,10 +184,11 @@ router.beforeEach(async (to) => {
     return { name: "home" };
   }
   if (authStore.user && authStore.hasFamily && !authStore.isSuperAdmin && to.meta.requiresAuth && !["onboarding", "subscription"].includes(to.name)) {
-    try { const r = await getMySubscription(); if (r.subscription.effectiveStatus !== "active") return { name: "subscription" }; }
-    catch { return { name: "subscription" }; }
+    if (!(await hasActiveSubscription(authStore.user.uid, authStore.familyId))) return { name: "subscription" };
   }
   return true;
 });
+
+installChunkReload(router);
 
 export default router;
