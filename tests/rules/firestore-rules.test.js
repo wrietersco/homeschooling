@@ -337,3 +337,28 @@ test("Wikido scene documents are readable exactly when their world is published,
   await assertSucceeds(getDocs(collection(admin, "wikidoTopics", "wip", "scenes")));
   await assertFails(setDoc(doc(admin, "wikidoTopics", "live", "scenes", "a"), { title: "x" }));
 });
+
+test("Wikido internals: audio jobs and edit backups are closed to visitors and ordinary users, and no visitor write gets through", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const seed = ctx.firestore();
+    await setDoc(doc(seed, "wikidoTopics", "live"), { status: "published" });
+    await setDoc(doc(seed, "wikidoTopics", "live", "scenes", "a"), { title: "A" });
+    await setDoc(doc(seed, "wikidoTopics", "live", "editBackups", "b1"), { repairs: [] });
+    await setDoc(doc(seed, "wikidoTopics", "wip"), { status: "draft" });
+    await setDoc(doc(seed, "wikidoAudioJobs", "live"), { status: "queued" });
+  });
+  for (const client of [testEnv.unauthenticatedContext().firestore(), db("ownerA")]) {
+    await assertFails(getDoc(doc(client, "wikidoAudioJobs", "live")));
+    await assertFails(getDocs(collection(client, "wikidoAudioJobs")));
+    await assertFails(setDoc(doc(client, "wikidoAudioJobs", "live"), { status: "queued" }));
+    await assertFails(getDoc(doc(client, "wikidoTopics", "live", "editBackups", "b1")));
+    await assertFails(getDocs(collection(client, "wikidoTopics", "live", "editBackups")));
+    await assertFails(setDoc(doc(client, "wikidoTopics", "live", "editBackups", "b2"), { repairs: [] }));
+    await assertFails(getDocs(collection(client, "wikidoTopics")));
+    await assertFails(getDocs(query(collection(client, "wikidoTopics"), where("status", "==", "draft"))));
+    await assertFails(getDoc(doc(client, "wikidoTopics", "wip")));
+    await assertFails(deleteDoc(doc(client, "wikidoTopics", "live")));
+    await assertFails(setDoc(doc(client, "wikidoTopics", "live", "scenes", "new"), { title: "x" }));
+    await assertFails(deleteDoc(doc(client, "wikidoTopics", "live", "scenes", "a")));
+  }
+});
