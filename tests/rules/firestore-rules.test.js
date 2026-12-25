@@ -362,3 +362,51 @@ test("Wikido internals: audio jobs and edit backups are closed to visitors and o
     await assertFails(deleteDoc(doc(client, "wikidoTopics", "live", "scenes", "a")));
   }
 });
+
+test("invites: fetched by exact id when signed in, listed only by the owner or a superadmin", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "families", FAM_A, "invites", "inv1"), { status: "pending" });
+  });
+  const invites = (client) => collection(client, "families", FAM_A, "invites");
+  const anon = testEnv.unauthenticatedContext().firestore();
+  for (const uid of ["stranger", "parentA", "viewerA", "ownerB"]) {
+    await assertFails(getDocs(invites(db(uid))));
+    await assertFails(getDocs(query(invites(db(uid)), where("status", "==", "pending"))));
+  }
+  await assertFails(getDocs(invites(anon)));
+  await assertFails(getDoc(doc(anon, "families", FAM_A, "invites", "inv1")));
+  await assertSucceeds(getDoc(doc(db("invitee"), "families", FAM_A, "invites", "inv1")));
+  await assertSucceeds(getDocs(invites(db("ownerA"))));
+  await assertSucceeds(getDocs(invites(db("rootAdmin", { platformRole: "superadmin" }))));
+});
+
+test("server-maintained meta documents are read-only for families, the rest stay writable", async () => {
+  const counters = ["usage", "contentUsage"];
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    for (const id of counters) await setDoc(doc(ctx.firestore(), "families", FAM_A, "meta", id), { n: 20 });
+  });
+  for (const uid of ["parentA", "ownerA"]) {
+    const client = db(uid);
+    for (const id of counters) {
+      const ref = doc(client, "families", FAM_A, "meta", id);
+      await assertSucceeds(getDoc(ref));
+      await assertFails(updateDoc(ref, { n: 0 }));
+      await assertFails(setDoc(ref, { n: 0 }));
+      await assertFails(setDoc(ref, { n: 0 }, { merge: true }));
+      await assertFails(deleteDoc(ref));
+      await assertFails(setDoc(doc(client, "families", FAM_A, "meta", id, "sub", "x"), { n: 0 }));
+      await assertFails(setDoc(doc(client, "families", FAM_A, "meta", id, "sub", "x", "deeper", "y"), { n: 0 }));
+      await assertFails(deleteDoc(doc(client, "families", FAM_B, "meta", id)));
+    }
+    // creating a counter that does not exist yet
+    await assertFails(setDoc(doc(client, "families", FAM_B, "meta", "usage"), { n: 0 }));
+    await assertSucceeds(setDoc(doc(client, "families", FAM_A, "meta", "phonicsBuddy_c1"), { enabled: true, childId: "c1" }));
+    await assertSucceeds(setDoc(doc(client, "families", FAM_A, "meta", "other", "sub", "x"), { a: 1 }));
+    await assertSucceeds(deleteDoc(doc(client, "families", FAM_A, "meta", "phonicsBuddy_c1")));
+    await assertSucceeds(getDocs(collection(client, "families", FAM_A, "meta")));
+  }
+  await assertFails(setDoc(doc(db("viewerA"), "families", FAM_A, "meta", "phonicsBuddy_c1"), { enabled: true }));
+  const admin = db("rootAdmin", { platformRole: "superadmin" });
+  for (const id of counters) await assertSucceeds(setDoc(doc(admin, "families", FAM_A, "meta", id), { n: 0 }));
+  await assertSucceeds(deleteDoc(doc(admin, "families", FAM_A, "meta", "usage")));
+});

@@ -65,6 +65,10 @@ service cloud.firestore {
     function writable(familyId) {
       return canWrite(familyId) || isSuperAdmin();
     }
+    // families/{id}/meta documents that only Cloud Functions maintain.
+    function familyWritableMeta(docId) {
+      return !(docId in ['usage', 'contentUsage']) || isSuperAdmin();
+    }
 
     function shortString(value, max) {
       return value is string && value.size() > 0 && value.size() <= max;
@@ -198,7 +202,16 @@ service cloud.firestore {
       // Member-read / parent-write content (each match also covers the group's
       // nested subcollections via {path=**}).
       match /profile/{path=**}      { allow read: if canRead(familyId); allow write: if writable(familyId); }
-      match /meta/{path=**}         { allow read: if canRead(familyId); allow write: if writable(familyId); }
+      // Two matches, not {path=**}: rules are OR-ed, so the family write grant
+      // itself has to leave out the server-maintained documents and anything below them.
+      match /meta/{docId} {
+        allow read: if canRead(familyId);
+        allow write: if writable(familyId) && familyWritableMeta(docId);
+      }
+      match /meta/{docId}/{rest=**} {
+        allow read: if canRead(familyId);
+        allow write: if writable(familyId) && familyWritableMeta(docId);
+      }
       match /guardians/{path=**}    { allow read: if canRead(familyId); allow write: if writable(familyId); }
       match /children/{path=**}     { allow read: if canRead(familyId); allow write: if writable(familyId); }
       match /skills/{path=**}       { allow read: if canRead(familyId); allow write: if writable(familyId); }
@@ -235,10 +248,12 @@ service cloud.firestore {
       // Explore live-conversation log: written only by Cloud Functions (Admin SDK);
       // family members can read it.
       match /exploreSessions/{path=**} { allow read: if canRead(familyId); allow write: if false; }
-      // Invites: any signed-in user can read by knowing the UUID path (token = capability).
-      // Only the owner creates invites; status updates happen via Cloud Function (Admin SDK).
+      // Invites: a signed-in user can fetch one by its exact id (the id is the
+      // capability). Only the owner lists or creates them; status updates happen
+      // via Cloud Function (Admin SDK).
       match /invites/{inviteId} {
-        allow read: if signedIn();
+        allow get: if signedIn();
+        allow list: if canManage(familyId) || isSuperAdmin();
         allow create: if canManage(familyId) || isSuperAdmin();
         allow update, delete: if isSuperAdmin();
       }
