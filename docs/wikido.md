@@ -563,6 +563,23 @@ follows the picture being told; "Read" lands on that page. It records discovery
 progress and awards no stickers. Code: `components/wikido/WikidoStory.vue`,
 `lib/wikido/story.js`.
 
+**Globe worlds** have an Explore / Story switch on the globe and on the pictures
+inside. Their story is a trip round the world: the hub narration, then each place
+told on the flying 3D Earth (`WikidoGlobe` with `stage`), its picture and the
+pictures under it, and back. "Next place" and the place chips skip about. The
+order (`lib/wikido/trip.js`) is continent by continent, west to east, cities
+after their country; switched-off places and doorways to other worlds are left
+out. Leaving lands on the globe or picture reached. Reduced motion jumps instead
+of flying.
+
+## Contents page
+
+Worlds sit on named shelves (`lib/wikido/shelves.js`): Our Earth first (Our
+Amazing Earth with its places under continent headings), then living things,
+then space, tools and people. A world no shelf lists appears under "More to
+Discover", so add new world ids there. Chapter numbers and page turning follow
+the order shown.
+
 ## Who can read it
 
 Wikido is public: no sign-in. Firestore rules let anyone read PUBLISHED worlds
