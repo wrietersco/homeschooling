@@ -1,63 +1,60 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 
 const auth = useAuthStore();
 const route = useRoute();
+const router = useRouter();
 
-// GAMES dropdown — Explore + Phonics live behind one top-level menu so the
-// nav bar stays scannable. Click-to-open (touch friendly); closes on outside
-// click, Escape, route change, or submenu navigation.
-const gamesOpen = ref(false);
-const gamesMenu = ref(null);
-const gamesActive = computed(() =>
-  route.path.startsWith("/explore") || route.path.startsWith("/phonics") || route.path.startsWith("/wikido") || route.path.startsWith("/games")
-);
+const inFamily = computed(() => Boolean(auth.user && auth.hasFamily));
+const homeTo = computed(() => (inFamily.value ? "/dashboard" : "/"));
+const userName = computed(() => auth.user?.displayName || auth.user?.email?.split("@")[0] || "Account");
+const firstName = computed(() => userName.value.trim().split(/\s+/)[0]);
+const initial = computed(() => firstName.value.charAt(0).toUpperCase());
 
-// MOBILE sheet — below the tablet breakpoint the link strip can't fit (14
-// signed-in links need ~1200px of horizontal swipe), so .links turns into a
-// slide-down sheet driven by the hamburger. CSS swaps the layout; this ref
-// only toggles it.
-const menuOpen = ref(false);
+// Menus are plain disclosures (a button with aria-expanded over ordinary
+// links), not ARIA menus: no arrow-key widget is implemented, so none is
+// promised. Only one is open at a time. On small screens the same groups are
+// shown open inside one sheet.
+const openMenu = ref(null); // "games" | "learning" | "account" | null
+const sheetOpen = ref(false);
 const navEl = ref(null);
 
-function toggleGames() {
-  gamesOpen.value = !gamesOpen.value;
-}
+const under = (...prefixes) => computed(() => prefixes.some((p) => route.path === p || route.path.startsWith(`${p}/`)));
+const gamesActive = under("/games", "/explore", "/phonics", "/wikido");
+const learningActive = under("/curriculum", "/syllabus", "/skills");
+const accountActive = under("/children", "/guardians", "/profile", "/subscription", "/platform");
 
-function closeGames() {
-  gamesOpen.value = false;
-}
-
-function toggleMenu() {
-  menuOpen.value = !menuOpen.value;
-}
-
-function closeMenu() {
-  menuOpen.value = false;
+const toggle = (name) => { openMenu.value = openMenu.value === name ? null : name; };
+const shown = (name) => sheetOpen.value || openMenu.value === name;
+function closeAll() {
+  openMenu.value = null;
+  sheetOpen.value = false;
 }
 
 function onDocClick(e) {
-  if (navEl.value && !navEl.value.contains(e.target)) {
-    closeGames();
-    closeMenu();
-    return;
-  }
-  if (gamesMenu.value && !gamesMenu.value.contains(e.target)) closeGames();
+  if (!navEl.value) return;
+  if (!navEl.value.contains(e.target)) return closeAll();
+  if (openMenu.value && !e.target.closest?.(`[data-menu="${openMenu.value}"]`)) openMenu.value = null;
 }
-
 function onKeydown(e) {
-  if (e.key === "Escape") {
-    closeGames();
-    closeMenu();
-  }
+  if (e.key !== "Escape") return;
+  // Hand focus back to whatever opened the thing being closed.
+  const opener = openMenu.value
+    ? navEl.value?.querySelector(`[data-menu="${openMenu.value}"] > button`)
+    : sheetOpen.value ? navEl.value?.querySelector(".menu-toggle") : null;
+  closeAll();
+  opener?.focus();
 }
 
-watch(() => route.fullPath, () => {
-  closeGames();
-  closeMenu();
-});
+watch(() => route.fullPath, closeAll);
+
+async function signOut() {
+  closeAll();
+  await auth.logout();
+  await router.push("/");
+}
 
 onMounted(() => {
   document.addEventListener("click", onDocClick);
@@ -71,139 +68,103 @@ onBeforeUnmount(() => {
 
 <template>
   <header ref="navEl" class="nav">
-    <RouterLink to="/" class="brand">
-      <span class="material-symbols-rounded brand-icon">auto_stories</span>
+    <RouterLink :to="homeTo" class="brand" @click="closeAll">
+      <span class="material-symbols-rounded brand-icon" aria-hidden="true">auto_stories</span>
       <span class="brand-text">Dar-al-Hikmah OS</span>
     </RouterLink>
 
-    <!-- Hamburger — only rendered/visible below the tablet breakpoint, where
-         the horizontal strip can no longer hold every link. -->
     <button
       class="menu-toggle"
       type="button"
-      :aria-expanded="menuOpen"
+      :aria-expanded="sheetOpen"
       aria-controls="main-nav-links"
-      :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
-      @click="toggleMenu"
+      :aria-label="sheetOpen ? 'Close menu' : 'Open menu'"
+      @click="sheetOpen = !sheetOpen; openMenu = null"
     >
-      <span class="material-symbols-rounded">{{ menuOpen ? "close" : "menu" }}</span>
+      <span class="material-symbols-rounded" aria-hidden="true">{{ sheetOpen ? "close" : "menu" }}</span>
     </button>
 
-    <nav id="main-nav-links" class="links" :class="{ 'links-open': gamesOpen, 'menu-open': menuOpen }">
-      <RouterLink to="/" class="nav-link c-pink" exact title="Home">
-        <span class="material-symbols-rounded">home</span>
-        <span class="lbl">Home</span>
-      </RouterLink>
+    <nav id="main-nav-links" class="links" :class="{ 'menu-open': sheetOpen }" aria-label="Main">
+      <RouterLink :to="homeTo" class="nav-link item-home">Home</RouterLink>
 
-      <template v-if="auth.user && auth.hasFamily">
-        <RouterLink to="/dashboard" class="nav-link c-blue" title="Dashboard">
-          <span class="material-symbols-rounded">grid_view</span>
-          <span class="lbl">Dashboard</span>
-        </RouterLink>
-        <RouterLink to="/profile" class="nav-link c-lavender" title="Profile">
-          <span class="material-symbols-rounded">family_restroom</span>
-          <span class="lbl">Profile</span>
-        </RouterLink>
-        <RouterLink to="/subscription" class="nav-link c-lavender" title="Learning package"><span class="material-symbols-rounded">card_membership</span><span class="lbl">Learning package</span></RouterLink>
-        <RouterLink to="/guardians" class="nav-link c-peach" title="Guardians">
-          <span class="material-symbols-rounded">supervisor_account</span>
-          <span class="lbl">Guardians</span>
-        </RouterLink>
-        <RouterLink to="/children" class="nav-link c-mint" title="Children">
-          <span class="material-symbols-rounded">child_care</span>
-          <span class="lbl">Children</span>
-        </RouterLink>
-        <RouterLink to="/skills" class="nav-link c-yellow" title="Skills">
-          <span class="material-symbols-rounded">school</span>
-          <span class="lbl">Skills</span>
-        </RouterLink>
-        <RouterLink to="/guide" class="nav-link c-sky" title="Guide">
-          <span class="material-symbols-rounded">chat_bubble</span>
-          <span class="lbl">Guide</span>
-        </RouterLink>
-        <!-- A DISCLOSURE, not an ARIA menu: role="menu"/"menuitem" would promise a
-             menu widget (arrow-key navigation, focus management, typeahead) that
-             this doesn't implement, and it hides the fact that these are ordinary
-             links — assistive tech announced "menu item" instead of "link", and
-             nothing could find them by link role. Button + aria-expanded +
-             aria-controls over plain links is the honest, working pattern. -->
-        <div v-if="auth.user && auth.hasFamily" ref="gamesMenu" class="games-menu">
+      <template v-if="inFamily">
+        <RouterLink to="/planner" class="nav-link item-planner">Planner</RouterLink>
+        <RouterLink to="/session" class="nav-link item-play">Play</RouterLink>
+
+        <div class="menu item-games" data-menu="games">
           <button
-            class="nav-link c-lavender games-toggle"
+            class="nav-link menu-btn games-toggle"
             :class="{ 'router-link-active': gamesActive }"
             type="button"
-            :aria-expanded="gamesOpen"
+            :aria-expanded="openMenu === 'games'"
             aria-controls="games-submenu"
-            @click="toggleGames"
+            @click="toggle('games')"
           >
-            <span class="material-symbols-rounded">sports_esports</span>
-            <span class="lbl">Games</span>
-            <span class="material-symbols-rounded games-caret" :class="{ open: gamesOpen }">expand_more</span>
+            Games<span class="material-symbols-rounded caret" aria-hidden="true">expand_more</span>
           </button>
-          <div v-if="gamesOpen" id="games-submenu" class="games-dropdown">
-            <!-- The listing page itself: every game, one playful grid. -->
-            <RouterLink to="/games" class="nav-link c-pink" @click="closeGames">
-              <span class="material-symbols-rounded">sports_esports</span>
-              <span class="lbl">All Games</span>
-            </RouterLink>
-            <RouterLink to="/explore" class="nav-link c-peach" @click="closeGames">
-              <span class="material-symbols-rounded">rocket_launch</span>
-              <span class="lbl">Explore</span>
-            </RouterLink>
-            <RouterLink to="/wikido" class="nav-link c-yellow" @click="closeGames">
-              <span class="material-symbols-rounded">travel_explore</span>
-              <span class="lbl">Wikido</span>
-            </RouterLink>
-            <RouterLink to="/phonics" class="nav-link c-mint" @click="closeGames">
-              <span class="material-symbols-rounded">abc</span>
-              <span class="lbl">Phonics</span>
-            </RouterLink>
-            <!-- Math Games lives as static pages under /games/math/ (same pattern as the
-                 wikido world assets), so an ordinary anchor — not a RouterLink —
-                 and a full page load is exactly what we want. ?from brings the
-                 kid back here via the math page's return pill. Division Playland
-                 sits indented beneath it to mirror the page hierarchy. -->
-            <a href="/games/math/index.html?from=/games" class="nav-link c-sky" @click="closeGames">
-              <span class="material-symbols-rounded">calculate</span>
-              <span class="lbl">Math Games</span>
-            </a>
-            <a href="/games/math/division.html" class="nav-link c-sky child-link" @click="closeGames">
-              <span class="material-symbols-rounded">content_cut</span>
-              <span class="lbl">Division Playland</span>
-            </a>
+          <div v-if="shown('games')" id="games-submenu" class="panel games-dropdown">
+            <p class="group-title">Games</p>
+            <RouterLink to="/games" class="nav-link" @click="closeAll">All games</RouterLink>
+            <RouterLink to="/explore" class="nav-link" @click="closeAll">Explore</RouterLink>
+            <RouterLink to="/wikido" class="nav-link" @click="closeAll">Wikido</RouterLink>
+            <RouterLink to="/phonics" class="nav-link" @click="closeAll">Phonics</RouterLink>
+            <!-- Math Games are static pages under /games/math/, so ordinary
+                 anchors with a full load. ?from is their way back here. -->
+            <a href="/games/math/index.html?from=/games" class="nav-link" @click="closeAll">Math Games</a>
+            <a href="/games/math/division.html?from=/games" class="nav-link child-link" @click="closeAll">Division Playland</a>
           </div>
         </div>
-        <RouterLink to="/curriculum" class="nav-link c-rose" title="Curriculum">
-          <span class="material-symbols-rounded">menu_book</span>
-          <span class="lbl">Curriculum</span>
-        </RouterLink>
-        <RouterLink to="/syllabus" class="nav-link c-teal" title="Syllabus">
-          <span class="material-symbols-rounded">format_list_bulleted</span>
-          <span class="lbl">Syllabus</span>
-        </RouterLink>
-        <RouterLink to="/planner" class="nav-link c-peach" title="Planner">
-          <span class="material-symbols-rounded">calendar_month</span>
-          <span class="lbl">Planner</span>
-        </RouterLink>
-        <RouterLink to="/session" class="nav-link c-mint" title="Play">
-          <span class="material-symbols-rounded">play_circle</span>
-          <span class="lbl">Play</span>
-        </RouterLink>
+
+        <div class="menu item-learning" data-menu="learning">
+          <button
+            class="nav-link menu-btn learning-toggle"
+            :class="{ 'router-link-active': learningActive }"
+            type="button"
+            :aria-expanded="openMenu === 'learning'"
+            aria-controls="learning-submenu"
+            @click="toggle('learning')"
+          >
+            Learning<span class="material-symbols-rounded caret" aria-hidden="true">expand_more</span>
+          </button>
+          <div v-if="shown('learning')" id="learning-submenu" class="panel">
+            <p class="group-title">Learning</p>
+            <RouterLink to="/curriculum" class="nav-link" @click="closeAll">Curriculum</RouterLink>
+            <RouterLink to="/syllabus" class="nav-link" @click="closeAll">Syllabus</RouterLink>
+            <RouterLink to="/skills" class="nav-link" @click="closeAll">Skills</RouterLink>
+          </div>
+        </div>
+
+        <RouterLink to="/guide" class="nav-link item-guide">Guide</RouterLink>
       </template>
 
-      <RouterLink v-if="auth.isSuperAdmin" to="/platform" class="nav-link c-rose" title="Platform">
-        <span class="material-symbols-rounded">admin_panel_settings</span>
-        <span class="lbl">Platform</span>
-      </RouterLink>
+      <div v-if="auth.user" class="menu item-account" data-menu="account">
+        <button
+          class="nav-link menu-btn account-toggle"
+          :class="{ 'router-link-active': accountActive }"
+          type="button"
+          :aria-expanded="openMenu === 'account'"
+          aria-controls="account-submenu"
+          :aria-label="`Account: ${userName}`"
+          @click="toggle('account')"
+        >
+          <span class="initial" aria-hidden="true">{{ initial }}</span>
+          <span class="who">{{ firstName }}</span>
+          <span class="material-symbols-rounded caret" aria-hidden="true">expand_more</span>
+        </button>
+        <div v-if="shown('account')" id="account-submenu" class="panel panel-right">
+          <p class="group-title">{{ userName }}</p>
+          <template v-if="inFamily">
+            <RouterLink to="/children" class="nav-link" @click="closeAll">Children</RouterLink>
+            <RouterLink to="/guardians" class="nav-link" @click="closeAll">Guardians</RouterLink>
+            <RouterLink to="/profile" class="nav-link" @click="closeAll">Family profile</RouterLink>
+            <RouterLink to="/subscription" class="nav-link" @click="closeAll">Learning package</RouterLink>
+          </template>
+          <RouterLink v-if="auth.isSuperAdmin" to="/platform" class="nav-link" @click="closeAll">Platform</RouterLink>
+          <button class="nav-link nav-signout" type="button" @click="signOut">Sign out</button>
+        </div>
+      </div>
 
-      <RouterLink v-if="!auth.user" to="/login" class="nav-link c-lavender" title="Sign in">
-        <span class="material-symbols-rounded">login</span>
-        <span class="lbl">Sign in</span>
-      </RouterLink>
-      <button v-else class="nav-link nav-signout" type="button" title="Sign out" @click="auth.logout()">
-        <span class="material-symbols-rounded">logout</span>
-        <span class="lbl">Sign out</span>
-      </button>
+      <RouterLink v-if="!auth.user" to="/login" class="nav-link item-signin">Sign in</RouterLink>
     </nav>
   </header>
 </template>
@@ -216,215 +177,150 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.6rem 1.25rem;
+  gap: 1rem;
+  min-height: 64px;
+  padding: 0.5rem 1.5rem;
   background: #fff;
-  border-bottom: 1px solid #F3E8FF;
-  box-shadow: 0 1px 16px rgba(147, 51, 234, .07);
-  background-image: linear-gradient(#fff, #fff),
-    linear-gradient(to right, #FBCFE8, #FED7AA, #FEF08A, #BBF7D0, #BAE6FD, #DDD6FE, #FECDD3);
-  background-size: 100% calc(100% - 3px), 100% 3px;
-  background-position: top, bottom;
-  background-repeat: no-repeat;
+  border-bottom: 1px solid var(--line);
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  text-decoration: none;
+  gap: 0.5rem;
+  min-height: 44px;
   flex-shrink: 0;
+  color: var(--ink);
+  text-decoration: none;
 }
-.brand-icon {
-  font-size: 26px;
-  background: linear-gradient(135deg, #9333EA, #C026D3);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-.brand-text {
-  font-weight: 700;
-  font-size: 0.95rem;
-  background: linear-gradient(135deg, #7C3AED, #C026D3);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  letter-spacing: 0.01em;
-}
+.brand-icon { font-size: 28px; color: var(--accent); }
+.brand-text { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; white-space: nowrap; }
 
-/* Hamburger — hidden on the desktop strip, shown below the tablet
-   breakpoint where the strip can no longer hold every link. */
 .menu-toggle {
   display: none;
   align-items: center;
   justify-content: center;
   width: 44px;
   height: 44px;
-  border: none;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--primary-soft);
-  color: #7C3AED;
+  background: #fff;
+  color: var(--ink);
   cursor: pointer;
 }
-.menu-toggle:active { transform: scale(0.94); }
 .menu-toggle .material-symbols-rounded { font-size: 26px; }
 
-.links {
-  display: flex;
-  align-items: center;
-  gap: 0.1rem;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #DDD6FE transparent;
-}
-.links::-webkit-scrollbar { height: 4px; }
-.links::-webkit-scrollbar-thumb { background: #DDD6FE; border-radius: 4px; }
-/* While the Games dropdown is open, let it escape the scroll container —
-   overflow-x:auto would otherwise clip the absolutely-positioned panel. */
-.links-open { overflow: visible; }
+.links { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; }
+/* The account menu and Sign in sit at the far right; the rest follow the brand. */
+.item-home { margin-left: clamp(0rem, 2vw, 1.5rem); }
+.item-account, .item-signin { margin-left: auto; }
 
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 0.28rem;
-  padding: 0.32rem 0.55rem;
-  border-radius: 10px;
-  text-decoration: none;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: #6B7280;
+  gap: 0.25rem;
+  min-height: 44px;
+  padding: 0 0.85rem;
   border: none;
+  border-radius: 10px;
   background: none;
-  cursor: pointer;
-  font-family: inherit;
+  color: var(--ink-2);
+  font: 600 1rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-decoration: none;
   white-space: nowrap;
-  transition: background .15s, color .15s;
+  cursor: pointer;
 }
-.nav-link .material-symbols-rounded { font-size: 17px; }
-.nav-link:hover { background: #F5F3FF; color: #7C3AED; }
+.nav-link:hover { background: var(--accent-wash); color: var(--ink); }
+.nav-link.router-link-active { background: var(--accent-wash); color: var(--accent-strong); }
 
-.nav-link.c-pink.router-link-active     { background: #FBCFE8; color: #9D174D; }
-.nav-link.c-blue.router-link-active     { background: #BFDBFE; color: #1E40AF; }
-.nav-link.c-lavender.router-link-active { background: #DDD6FE; color: #4C1D95; }
-.nav-link.c-peach.router-link-active    { background: #FED7AA; color: #9A3412; }
-.nav-link.c-mint.router-link-active     { background: #BBF7D0; color: #065F46; }
-.nav-link.c-yellow.router-link-active   { background: #FEF08A; color: #854D0E; }
-.nav-link.c-sky.router-link-active      { background: #BAE6FD; color: #0C4A6E; }
-.nav-link.c-rose.router-link-active     { background: #FECDD3; color: #9F1239; }
-.nav-link.c-teal.router-link-active     { background: #99F6E4; color: #134E4A; }
+.menu { position: relative; display: flex; }
+.caret { font-size: 20px; transition: transform 0.15s; }
+.menu-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
 
-.nav-signout:hover { background: #FEE2E2 !important; color: #B91C1C !important; }
-
-/* GAMES dropdown */
-.games-menu { position: relative; display: flex; }
-.games-toggle .games-caret {
-  font-size: 15px;
-  margin-left: -0.1rem;
-  transition: transform .15s;
-}
-.games-toggle .games-caret.open { transform: rotate(180deg); }
-
-.games-dropdown {
+.panel {
   position: absolute;
-  top: calc(100% + 0.45rem);
+  top: calc(100% + 0.5rem);
   left: 0;
   z-index: 120;
   display: flex;
   flex-direction: column;
-  gap: 0.15rem;
-  min-width: 9.5rem;
+  min-width: 13rem;
   padding: 0.4rem;
   background: #fff;
-  border: 1px solid #F3E8FF;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(147, 51, 234, .16);
+  box-shadow: 0 14px 32px rgba(42, 27, 69, 0.14);
 }
-.games-dropdown .nav-link { padding: 0.45rem 0.6rem; font-size: 0.8rem; border-radius: 10px; }
-/* A game nested under its collection — indented + slightly smaller, mirroring
-   the Games page → Math Games → Division Playland hierarchy. */
-.games-dropdown .child-link { margin-left: 1.3rem; font-size: 0.72rem; padding-top: 0.3rem; padding-bottom: 0.3rem; }
+.panel-right { left: auto; right: 0; }
+.group-title { display: none; }
+.child-link { padding-left: 1.8rem; font-weight: 500; }
 
-/* ── Tablet & below (1024px): hamburger + slide-down sheet ─────────────────
-   The horizontal strip physically cannot fit the signed-in nav (14 links ≈
-   1200px), so on phones/tablets the same .links markup becomes a full-width
-   sheet with big, thumb-friendly rows. Pure CSS — one DOM tree, two skins. */
+.initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 0.2rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.9rem;
+}
+.who { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+.nav-signout { width: 100%; border-radius: 10px; }
+.nav-signout:hover { background: #FEE2E2; color: #991B1B; }
+
 @media (max-width: 1023.98px) {
-  .nav { padding: 0.5rem 0.9rem; }
+  .nav { min-height: 60px; padding: 0.5rem 1rem; }
   .menu-toggle { display: inline-flex; }
 
-  .links {
-    display: none;
-    overflow: visible;
-  }
+  .links { display: none; }
   .links.menu-open {
     display: flex;
     position: absolute;
     top: 100%;
     left: 0;
     right: 0;
-    z-index: 110;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.25rem;
-    padding: 0.8rem 0.9rem 1rem;
-    background: #fff;
-    border-bottom: 1px solid #F3E8FF;
-    box-shadow: 0 22px 34px rgba(147, 51, 234, 0.18);
-    max-height: calc(100vh - 64px);
-    max-height: calc(100dvh - 64px);
+    justify-content: flex-start;
+    gap: 0.15rem;
+    max-height: calc(100vh - 60px);
+    max-height: calc(100dvh - 60px);
     overflow-y: auto;
-    animation: sheet-in 0.22s cubic-bezier(0.34, 1.3, 0.64, 1);
+    padding: 0.75rem 1rem 1.25rem;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 20px 30px rgba(42, 27, 69, 0.16);
   }
-  @keyframes sheet-in {
-    from { transform: translateY(-10px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
-  }
+  .links .nav-link { min-height: 48px; flex-shrink: 0; font-size: 1.05rem; }
+  .item-home, .item-account, .item-signin { margin-left: 0; }
 
-  /* Big rows: 44px+ touch targets, readable labels, colour-coded icons. */
-  .links.menu-open .nav-link {
-    padding: 0.7rem 0.85rem;
-    font-size: 0.98rem;
-    font-weight: 600;
-    border-radius: 14px;
-  }
-  .links.menu-open .nav-link .material-symbols-rounded { font-size: 23px; }
-  .links.menu-open .nav-link:hover { background: #F5F3FF; }
+  /* Plain links first, then the headed groups. */
+  .item-home { order: 1; }
+  .item-planner { order: 2; }
+  .item-play { order: 3; }
+  .item-guide { order: 4; }
+  .item-games { order: 5; }
+  .item-learning { order: 6; }
+  .item-account { order: 7; }
+  .item-signin { order: 8; }
 
-  /* The Games submenu becomes an inline accordion — no absolute panel, so
-     nothing can clip or escape the sheet. */
-  .games-menu { position: static; flex-direction: column; align-items: stretch; }
-  .games-dropdown {
-    position: static;
-    min-width: 0;
-    border: none;
-    box-shadow: none;
-    padding: 0.15rem 0 0 0.7rem;
-  }
-  .games-dropdown .nav-link { padding: 0.6rem 0.8rem; font-size: 0.92rem; }
-  .games-dropdown .child-link { margin-left: 1.1rem; }
-}
-
-/* ── Narrow desktop (1024–1279px): the strip fits only without labels, so
-   collapse them to visually-hidden text (screen readers keep the names,
-   mouse users get the title tooltip from each link). ────────────────────── */
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  .links .lbl {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .nav-link { padding: 0.42rem 0.5rem; }
-  .nav-link .material-symbols-rounded { font-size: 20px; }
-  /* Soft right-edge fade hints that the strip scrolls when it overflows. */
-  .links {
-    mask-image: linear-gradient(to right, #000 88%, transparent 99%);
-    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 99%);
+  .menu { flex-direction: column; flex-shrink: 0; border-top: 1px solid var(--line); margin-top: 0.5rem; padding-top: 0.5rem; }
+  .menu-btn { display: none; }
+  .panel { position: static; min-width: 0; padding: 0; border: none; box-shadow: none; }
+  .group-title {
+    display: block;
+    margin: 0.25rem 0.85rem;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--ink);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .links.menu-open { animation: none; }
+  .caret { transition: none; }
 }
 </style>
