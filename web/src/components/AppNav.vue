@@ -2,8 +2,22 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import owlMark from "@/assets/home/owl-mark.webp";
 
 const auth = useAuthStore();
+
+// Line icons, so the header needs no icon font.
+const ICONS = {
+  home: "M3 11 12 4l9 7M6 10v9h12v-9",
+  planner: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4",
+  play: "M9 6l9 6-9 6z",
+  games: "M7 8h10a4 4 0 014 5l-1 4-3 1-3-3h-4l-3 3-3-1-1-4a4 4 0 014-5zM8 11v4M6 13h4M16 12h.1",
+  learning: "M4 6c3-1 6 0 8 2 2-2 5-3 8-2v12c-3-1-6 0-8 2-2-2-5-3-8-2zM12 8v12",
+  guide: "M5 5h14v11h-8l-4 4v-4H5z",
+  down: "M7 10l5 5 5-5",
+  menu: "M5 7h14M5 12h14M5 17h14",
+  close: "M6 6l12 12M18 6L6 18",
+};
 const route = useRoute();
 const router = useRouter();
 
@@ -72,7 +86,7 @@ onBeforeUnmount(() => {
 <template>
   <header ref="navEl" class="nav">
     <RouterLink :to="homeTo" class="brand" @click="closeAll">
-      <span class="material-symbols-rounded brand-icon" aria-hidden="true">auto_stories</span>
+      <img class="brand-mark" :src="owlMark" alt="" width="40" height="49" />
       <span class="brand-text">Dar-al-Hikmah OS</span>
     </RouterLink>
 
@@ -84,15 +98,15 @@ onBeforeUnmount(() => {
       :aria-label="sheetOpen ? 'Close menu' : 'Open menu'"
       @click="sheetOpen = !sheetOpen; openMenu = null"
     >
-      <span class="material-symbols-rounded" aria-hidden="true">{{ sheetOpen ? "close" : "menu" }}</span>
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[sheetOpen ? 'close' : 'menu']" /></svg>
     </button>
 
     <nav id="main-nav-links" class="links" :class="{ 'menu-open': sheetOpen }" aria-label="Main">
-      <RouterLink :to="homeTo" class="nav-link item-home">Home</RouterLink>
+      <RouterLink :to="homeTo" class="nav-link item-home"><svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.home" /></svg>Home</RouterLink>
 
       <template v-if="inFamily">
-        <RouterLink to="/planner" class="nav-link item-planner">Planner</RouterLink>
-        <RouterLink to="/session" class="nav-link item-play">Play</RouterLink>
+        <RouterLink to="/planner" class="nav-link item-planner"><svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.planner" /></svg>Planner</RouterLink>
+        <RouterLink to="/session" class="nav-link item-play"><svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.play" /></svg>Play</RouterLink>
 
         <div class="menu item-games" data-menu="games">
           <button
@@ -103,7 +117,7 @@ onBeforeUnmount(() => {
             aria-controls="games-submenu"
             @click="toggle('games')"
           >
-            Games<span class="material-symbols-rounded caret" aria-hidden="true">expand_more</span>
+            <svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.games" /></svg>Games<svg class="icon caret" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.down" /></svg>
           </button>
           <div v-if="shown('games')" id="games-submenu" class="panel games-dropdown">
             <p class="group-title">Games</p>
@@ -127,7 +141,7 @@ onBeforeUnmount(() => {
             aria-controls="learning-submenu"
             @click="toggle('learning')"
           >
-            Learning<span class="material-symbols-rounded caret" aria-hidden="true">expand_more</span>
+            <svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.learning" /></svg>Learning<svg class="icon caret" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.down" /></svg>
           </button>
           <div v-if="shown('learning')" id="learning-submenu" class="panel">
             <p class="group-title">Learning</p>
@@ -137,7 +151,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <RouterLink to="/guide" class="nav-link item-guide">Guide</RouterLink>
+        <RouterLink to="/guide" class="nav-link item-guide"><svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.guide" /></svg>Guide</RouterLink>
       </template>
 
       <div v-if="auth.user" class="menu item-account" data-menu="account">
@@ -152,7 +166,7 @@ onBeforeUnmount(() => {
         >
           <span class="initial" aria-hidden="true">{{ initial }}</span>
           <span class="who">{{ firstName }}</span>
-          <span class="material-symbols-rounded caret" aria-hidden="true">expand_more</span>
+          <svg class="icon caret" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.down" /></svg>
         </button>
         <div v-if="shown('account')" id="account-submenu" class="panel panel-right">
           <p class="group-title">{{ userName }}</p>
@@ -174,109 +188,136 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .nav {
+  --nav-ink: #3A2745;
+  --nav-cream: #FFFDF8;
+  --nav-honey: #FFD98A;
+  --nav-hover: #FCEACB;
+  --nav-lift: 0 10px 28px rgba(74, 46, 60, 0.28), 0 2px 6px rgba(74, 46, 60, 0.16);
   position: sticky;
   top: 0;
   z-index: 100;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: clamp(0.5rem, 1.4vw, 1.75rem);
   min-height: 64px;
-  padding: 0.5rem 1.5rem;
-  background: #fff;
-  border-bottom: 1px solid var(--line);
+  padding: 0.5rem clamp(0.75rem, 1.6vw, 1.75rem);
+  background: linear-gradient(#FFFDF8, #FFF3E0);
+  box-shadow: 0 6px 20px rgba(92, 60, 50, 0.18);
+  color: var(--nav-ink);
+  font-family: "Nunito Variable", system-ui, sans-serif;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   min-height: 44px;
   flex-shrink: 0;
-  color: var(--ink);
+  color: var(--nav-ink);
   text-decoration: none;
 }
-.brand-icon { font-size: 28px; color: var(--accent); }
-.brand-text { font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; white-space: nowrap; }
+.brand-mark { display: block; width: auto; height: 46px; }
+.brand-text { font: 700 1.4rem/1.2 "Baloo 2", system-ui, sans-serif; white-space: nowrap; }
+
+.icon { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 .menu-toggle {
   display: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: #fff;
-  color: var(--ink);
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 16px;
+  background: var(--nav-honey);
+  box-shadow: 0 3px 8px rgba(150, 95, 20, 0.25);
+  color: var(--nav-ink);
   cursor: pointer;
 }
-.menu-toggle .material-symbols-rounded { font-size: 26px; }
+.menu-toggle .icon { width: 26px; height: 26px; }
 
-.links { flex: 1; display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; }
+.links { flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 0.25rem; }
 /* The account menu and Sign in sit at the far right; the rest follow the brand. */
-.item-home { margin-left: clamp(0rem, 2vw, 1.5rem); }
 .item-account, .item-signin { margin-left: auto; }
 
 .nav-link {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  min-height: 44px;
-  padding: 0 0.85rem;
+  gap: 0.45rem;
+  min-height: 46px;
+  padding: 0 1rem;
   border: none;
-  border-radius: 10px;
+  border-radius: 999px;
   background: none;
-  color: var(--ink-2);
-  font: 600 1rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--nav-ink);
+  font: 800 1.05rem/1.2 "Nunito Variable", system-ui, sans-serif;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  transition: background 0.2s;
 }
-.nav-link:hover { background: var(--accent-wash); color: var(--ink); }
-.nav-link.router-link-active { background: var(--accent-wash); color: var(--accent-strong); }
+.nav-link:hover, .menu-btn[aria-expanded="true"] { background: var(--nav-hover); }
+.nav-link.router-link-active {
+  background: var(--nav-honey);
+  box-shadow: inset 0 -2px 4px rgba(150, 95, 20, 0.22), 0 3px 8px rgba(150, 95, 20, 0.22);
+}
+.nav :focus-visible { outline: 3px solid #4B1E8A; outline-offset: 2px; }
 
 .menu { position: relative; display: flex; }
-.caret { font-size: 20px; transition: transform 0.15s; }
+.caret { width: 16px; height: 16px; transition: transform 0.15s; }
 .menu-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
 
 .panel {
   position: absolute;
-  top: calc(100% + 0.5rem);
+  top: calc(100% + 0.6rem);
   left: 0;
   z-index: 120;
   display: flex;
   flex-direction: column;
-  min-width: 13rem;
-  padding: 0.4rem;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: 0 14px 32px rgba(42, 27, 69, 0.14);
+  min-width: 14rem;
+  padding: 0.5rem;
+  background: var(--nav-cream);
+  border-radius: 20px;
+  box-shadow: var(--nav-lift);
 }
+.panel .nav-link { border-radius: 13px; font-size: 1rem; }
 .panel-right { left: auto; right: 0; }
 .group-title { display: none; }
-.child-link { padding-left: 1.8rem; font-weight: 500; }
+.child-link { padding-left: 1.9rem; font-weight: 600; }
 
+.account-toggle { padding-left: 0.4rem; background: var(--nav-cream); box-shadow: 0 3px 10px rgba(92, 60, 50, 0.16); }
 .initial {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  margin-right: 0.2rem;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: var(--accent);
+  background: linear-gradient(#8250BC, #5E3391);
   color: #fff;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
 }
 .who { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
-.nav-signout { width: 100%; border-radius: 10px; }
+.item-signin { background: var(--nav-honey); }
+.nav-signout { width: 100%; }
 .nav-signout:hover { background: #FEE2E2; color: #991B1B; }
 
+/* Between the sheet and a wide screen the pills drop their icons so the app
+   name still fits. */
+@media (max-width: 1179.98px) {
+  .nav-link { padding: 0 0.6rem; font-size: 0.98rem; }
+  .brand-text { font-size: 1.2rem; }
+  .lead { display: none; }
+  .who { display: none; }
+}
+
 @media (max-width: 1023.98px) {
-  .nav { min-height: 60px; padding: 0.5rem 1rem; }
+  .nav { min-height: 60px; padding: 0.4rem 1rem; }
   .menu-toggle { display: inline-flex; }
+  .brand-mark { height: 42px; }
+  .lead { display: block; }
+  .who { display: inline; }
 
   .links { display: none; }
   .links.menu-open {
@@ -293,12 +334,11 @@ onBeforeUnmount(() => {
     max-height: calc(100dvh - 60px);
     overflow-y: auto;
     padding: 0.75rem 1rem 1.25rem;
-    background: #fff;
-    border-bottom: 1px solid var(--line);
-    box-shadow: 0 20px 30px rgba(42, 27, 69, 0.16);
+    background: var(--nav-cream);
+    box-shadow: 0 20px 30px rgba(74, 46, 60, 0.28);
   }
-  .links .nav-link { min-height: 48px; flex-shrink: 0; font-size: 1.05rem; }
-  .item-home, .item-account, .item-signin { margin-left: 0; }
+  .links .nav-link { min-height: 48px; flex-shrink: 0; font-size: 1.05rem; border-radius: 14px; }
+  .item-account, .item-signin { margin-left: 0; }
 
   /* Plain links first, then the headed groups. */
   .item-home { order: 1; }
@@ -310,20 +350,18 @@ onBeforeUnmount(() => {
   .item-account { order: 7; }
   .item-signin { order: 8; }
 
-  .menu { flex-direction: column; flex-shrink: 0; border-top: 1px solid var(--line); margin-top: 0.5rem; padding-top: 0.5rem; }
+  .menu { flex-direction: column; flex-shrink: 0; border-top: 1px solid #EBDDC8; margin-top: 0.5rem; padding-top: 0.5rem; }
   .menu-btn { display: none; }
-  .panel { position: static; min-width: 0; padding: 0; border: none; box-shadow: none; }
+  .panel { position: static; min-width: 0; padding: 0; background: none; box-shadow: none; }
   .group-title {
     display: block;
-    margin: 0.25rem 0.85rem;
-    font-family: var(--font-display);
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: var(--ink);
+    margin: 0.25rem 1rem;
+    font: 700 1.15rem/1.3 "Baloo 2", system-ui, sans-serif;
+    overflow-wrap: anywhere;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .caret { transition: none; }
+  .caret, .nav-link { transition: none; }
 }
 </style>
