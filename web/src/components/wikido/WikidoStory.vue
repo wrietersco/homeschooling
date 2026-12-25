@@ -2,13 +2,19 @@
 // Story mode: the chapter plays full screen. The picture drifts, then closes in
 // on each spot while it is told, with the words lit a phrase at a time. A
 // recording is used where there is one; otherwise the app's voice.
+//
+// On a globe world it is a trip round the world: the real 3D Earth flies to each
+// place and tells it, then dissolves into the pictures inside, then comes back.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import BookIcon from "./BookIcon.vue";
 import BookModeSwitch from "./BookModeSwitch.vue";
+import WikidoGlobe from "./WikidoGlobe.vue";
 import { useSpeech } from "@/composables/useSpeech";
 import { useWikidoProgress } from "@/lib/wikido/progress";
 import { resolveWikidoAudioUrl } from "@/lib/wikido/audio";
-import { camera, captionAt, captionParts, readingSeconds, storyAudio, storyBeats } from "@/lib/wikido/story";
+import {
+  FLIGHT_ZOOM, LANDING_ZOOM, camera, captionAt, captionParts, globeStory, readingSeconds, storyAudio, storyBeats,
+} from "@/lib/wikido/story";
 
 const props = defineProps({
   topic: { type: Object, required: true },
@@ -20,14 +26,32 @@ const emit = defineEmits(["page", "close", "talking", "share"]);
 const { speak, stop, speakingId, loadingId, prefetch } = useSpeech();
 const { markSeen } = useWikidoProgress();
 
-const beats = computed(() => storyBeats(props.topic));
-const pages = computed(() => beats.value.filter((b) => b.k === 0).map((b) => props.topic.scenes[b.sceneId]));
+const isGlobe = computed(() => props.topic.view === "globe");
+const trip = computed(() => (isGlobe.value ? globeStory(props.topic) : null));
+const beats = computed(() => trip.value?.beats || storyBeats(props.topic));
+const places = computed(() => trip.value?.places || []);
+// the pictures, in telling order (a globe's own legs are not pictures)
+const pages = computed(() => beats.value.filter((b) => b.k === 0 && !b.globe)
+  .map((b) => ({ ...props.topic.scenes[b.sceneId], n: b.n, place: b.place })));
 const firstOf = (sceneId) => Math.max(0, beats.value.findIndex((b) => b.sceneId === sceneId));
+const placeStart = (place) => beats.value.findIndex((b) => b.globe && b.place === place);
 
 const at = ref(0);
 const beat = computed(() => beats.value[at.value] || beats.value[0]);
 const scene = computed(() => props.topic.scenes[beat.value.sceneId]);
 const inPicture = computed(() => beats.value.filter((b) => b.n === beat.value.n).length);
+const onGlobe = computed(() => Boolean(beat.value.globe));
+const place = computed(() => places.value[beat.value.place] || null);
+// on a globe the strip holds the pictures of the place being visited
+const strip = computed(() => (isGlobe.value ? pages.value.filter((p) => p.place === beat.value.place) : pages.value));
+const where = computed(() => {
+  if (!isGlobe.value) return `${props.chapter || props.topic.title}, picture ${beat.value.n + 1} of ${pages.value.length}`;
+  if (!place.value) return "A trip round the world";
+  if (onGlobe.value) return `${place.value.continent}: place ${beat.value.place + 1} of ${places.value.length}`;
+  return `${place.value.spot.label}, picture ${strip.value.findIndex((p) => p.n === beat.value.n) + 1} of ${strip.value.length}`;
+});
+const heading = computed(() => (onGlobe.value ? beat.value.spot?.label || props.topic.title : scene.value.title));
+const hasNextPlace = computed(() => isGlobe.value && beat.value.place < places.value.length - 1);
 const paused = ref(false);
 const card = ref(""); // "" | "next" | "end"
 const parts = ref([]);
@@ -38,6 +62,19 @@ const done = ref(0); // share of the current beat that has been told
 const root = ref(null);
 const art = ref(null);
 const film = ref(null);
+const chips = ref(null);
+const globe = ref(null);
+const hub = computed(() => props.topic.scenes[props.topic.rootSceneId]);
+const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// fly the Earth to the place this beat tells (the whole Earth for the welcome)
+function fly(b) {
+  const to = b.spot
+    ? { lat: +b.spot.lat, lng: +b.spot.lng, zoom: FLIGHT_ZOOM[b.spot.level] || 3 }
+    : { lat: 22, lng: 70, zoom: 1 };
+  globe.value?.flyTo(to, reduced() || paused.value ? 0 : 2.4);
+  globe.value?.holdFlight(paused.value);
+}
 
 // ── the camera ───────────────────────────────────────────────────────────────
 const screen = () => ({ W: art.value?.clientWidth || window.innerWidth, H: art.value?.clientHeight || window.innerHeight });
@@ -206,7 +243,8 @@ function start(b, mine) {
   caption.value = { k: -1, word: -1 };
   done.value = 0;
   const seconds = readingSeconds(parts.value.join(" "));
-  show(b, seconds + 2);
+  if (b.globe) fly(b);
+  else show(b, seconds + 2);
   markSeen(props.topic.id, `scene:${b.sceneId}`);
   if (b.spot) markSeen(props.topic.id, `hotspot:${b.sceneId}:${b.spot.id}`);
   if (b.audio) playRecording(b, mine);
@@ -223,11 +261,14 @@ function go(to, { announce = true } = {}) {
     parts.value = [];
     return;
   }
-  const from = beat.value.n;
+  const from = beat.value;
   at.value = Math.max(0, to);
   const b = beat.value;
   const mine = token;
-  if (announce && b.k === 0 && b.n !== from) {
+  // coming down from the Earth: the last place's picture must not show through
+  if (from.globe && !b.globe) art.value?.replaceChildren();
+  // between the Earth and a picture the dissolve is the announcement
+  if (announce && b.k === 0 && b.n !== from.n && !b.globe && !from.globe) {
     card.value = "next";
     parts.value = [];
     done.value = 0;
@@ -246,11 +287,13 @@ function pause() {
   cancelAnimationFrame(frame);
   audio?.pause();
   if (voiced) stop();
+  globe.value?.holdFlight(true);
   freeze();
 }
 function play() {
   if (!paused.value) return;
   paused.value = false;
+  globe.value?.holdFlight(false);
   const mine = token;
   if (card.value === "next") { go(at.value, { announce: false }); return; }
   if (recorded && audio && !audio.ended) {
@@ -265,29 +308,50 @@ function play() {
       frame = requestAnimationFrame(follow);
     };
     follow();
-    move(art.value.lastElementChild, beat.value, readingSeconds(parts.value.join(" ")));
+    carryOn();
   } else if (recorded) {
     go(at.value + 1);
   } else {
-    move(art.value.lastElementChild, beat.value, readingSeconds(parts.value.join(" ")));
+    carryOn();
     tell(Math.max(0, caption.value.k), mine);
   }
 }
+// the picture's camera moves again (the Earth's flight resumes by itself)
+function carryOn() {
+  if (!onGlobe.value) move(art.value.lastElementChild, beat.value, readingSeconds(parts.value.join(" ")));
+}
 const toggle = () => (paused.value ? play() : pause());
+function visit(p) {
+  paused.value = false;
+  go(placeStart(p), { announce: false });
+}
+function nextPlace() {
+  if (hasNextPlace.value) visit(beat.value.place + 1);
+  else go(beats.value.length);
+}
 function again() {
   paused.value = false;
   go(0, { announce: false });
 }
 
 // ── around the story ─────────────────────────────────────────────────────────
-const close = () => emit("close", beat.value.sceneId);
-watch(() => beat.value.sceneId, (sceneId) => {
-  emit("page", sceneId);
+// leaving lands on the picture reached, or on the Earth facing the place reached
+function close() {
+  const { sceneId, spot } = beat.value;
+  if (onGlobe.value && spot) emit("close", sceneId, { lat: +spot.lat, lng: +spot.lng, zoom: LANDING_ZOOM[spot.level] || 1 });
+  else emit("close", sceneId);
+}
+function centre(strip, current) {
+  if (current) strip.scrollTo?.({ left: current.offsetLeft - strip.clientWidth / 2, behavior: "smooth" });
+}
+function showCurrent() {
   nextTick(() => {
-    const current = film.value?.children[beat.value.n];
-    if (current) film.value.scrollTo?.({ left: current.offsetLeft - film.value.clientWidth / 2, behavior: "smooth" });
+    if (film.value) centre(film.value, film.value.querySelector('[aria-current="true"]'));
+    if (chips.value) centre(chips.value, chips.value.querySelector('[aria-current="true"]'));
   });
-});
+}
+watch(() => beat.value.sceneId, (sceneId) => emit("page", sceneId));
+watch(() => beat.value.n, showCurrent);
 // Back/Forward (or a link) moved the page under the story
 watch(() => props.sceneId, (sceneId) => { if (sceneId !== beat.value.sceneId) go(firstOf(sceneId), { announce: false }); });
 
@@ -328,6 +392,7 @@ onMounted(() => {
   document.addEventListener("visibilitychange", onVisibility);
   root.value?.focus?.({ preventScroll: true });
   go(firstOf(props.sceneId), { announce: false });
+  showCurrent();
   emit("talking", playing.value);
   keepAwake();
 });
@@ -347,6 +412,11 @@ defineExpose({ go, pause, play });
 <template>
   <div ref="root" class="st" role="dialog" aria-label="Story mode" tabindex="-1">
     <div ref="art" class="st-art" @click="toggle"></div>
+    <div v-if="isGlobe" class="st-earth" :class="{ on: onGlobe }" aria-hidden="true" inert @click="toggle">
+      <div class="st-planet">
+        <WikidoGlobe ref="globe" stage :topic="topic" :scene="hub" :focus-id="onGlobe && beat.spot ? beat.spot.id : ''" />
+      </div>
+    </div>
     <div class="st-shade"></div>
 
     <div class="st-top">
@@ -355,10 +425,10 @@ defineExpose({ go, pause, play });
       </div>
       <div class="st-row">
         <div class="st-name">
-          <small>{{ chapter || topic.title }}, picture {{ beat.n + 1 }} of {{ pages.length }}</small>
-          <h2>{{ scene.title }}</h2>
+          <small>{{ where }}</small>
+          <h2>{{ heading }}</h2>
         </div>
-        <BookModeSwitch mode="story" @pick="(m) => m === 'read' && close()" />
+        <BookModeSwitch mode="story" :explore="isGlobe" @pick="(m) => m === 'read' && close()" />
         <div class="st-tools">
           <slot name="tools" />
           <button type="button" class="st-round" aria-label="Copy link to this story" title="Copy link" @click="emit('share')">
@@ -366,7 +436,7 @@ defineExpose({ go, pause, play });
           </button>
         </div>
       </div>
-      <p class="st-chip" :class="{ on: beat.spot && !card }">{{ beat.spot?.label }}</p>
+      <p class="st-chip" :class="{ on: beat.spot && !card && !onGlobe }">{{ beat.spot?.label }}</p>
     </div>
 
     <div class="st-bot">
@@ -379,20 +449,31 @@ defineExpose({ go, pause, play });
         <button type="button" aria-label="Back" @click="go(at - 1)"><BookIcon name="skipBack" /></button>
         <button type="button" class="big" :aria-label="paused ? 'Play' : 'Pause'" @click="toggle"><BookIcon :name="paused ? 'triangle' : 'pause'" /></button>
         <button type="button" aria-label="Skip" @click="go(at + 1)"><BookIcon name="skip" /></button>
+        <button v-if="isGlobe" type="button" class="st-next" :disabled="!places.length" @click="nextPlace">
+          {{ hasNextPlace ? "Next place" : "Finish" }}<BookIcon name="next" />
+        </button>
       </div>
-      <div ref="film" class="st-film">
-        <button v-for="(p, n) in pages" :key="p.id" type="button" :aria-label="p.title" :aria-current="n === beat.n" @click="paused = false; go(firstOf(p.id), { announce: false })">
+      <nav v-if="isGlobe" ref="chips" class="st-places" aria-label="Choose a place">
+        <template v-for="(p, i) in places" :key="p.spot.id">
+          <span v-if="i === 0 || places[i - 1].continent !== p.continent" class="st-continent">{{ p.continent }}</span>
+          <button type="button" :aria-current="i === beat.place" @click="visit(i)">
+            <img v-if="p.image" :src="p.image" alt="" loading="lazy" />{{ p.spot.label }}
+          </button>
+        </template>
+      </nav>
+      <div v-if="!isGlobe || strip.length" ref="film" class="st-film">
+        <button v-for="p in strip" :key="p.id" type="button" :aria-label="p.title" :aria-current="p.n === beat.n" @click="paused = false; go(firstOf(p.id), { announce: false })">
           <img :src="p.image.src" alt="" loading="lazy" />
         </button>
       </div>
     </div>
 
     <div class="st-card" :class="{ on: card }">
-      <template v-if="card === 'next'"><small>Next picture</small><h2>{{ scene.title }}</h2></template>
+      <template v-if="card === 'next'"><small>Next picture</small><h2>{{ heading }}</h2></template>
       <template v-else-if="card === 'end'">
         <small>{{ topic.title }}</small><h2>The end</h2>
         <button type="button" @click="again">Watch again</button>
-        <button type="button" @click="close">Read the book</button>
+        <button type="button" @click="close">{{ isGlobe ? "Explore the Earth" : "Read the book" }}</button>
       </template>
     </div>
   </div>
@@ -430,6 +511,17 @@ defineExpose({ go, pause, play });
 .st-film button { flex: none; width: 96px; padding: 0; border: 3px solid transparent; border-radius: 12px; overflow: hidden; background: #000; cursor: pointer; opacity: .55; }
 .st-film button[aria-current="true"] { opacity: 1; border-color: #ffc94d; }
 .st-film img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+.st-earth { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 0%, #241548 0%, #191033 55%, #0D0719 100%); opacity: 0; visibility: hidden; transition: opacity 1.1s, visibility 0s 1.1s; cursor: pointer; }
+.st-earth { isolation: isolate; } /* its pins never climb over the story's words */
+.st-earth.on { opacity: 1; visibility: visible; transition: opacity 1.1s; }
+/* the planet sits a little high, clear of the words */
+.st-planet { position: absolute; left: 0; right: 0; top: 0; bottom: 16%; }
+.st-ctl .st-next { display: inline-flex; align-items: center; gap: 6px; width: auto; border-radius: 999px; padding: 0 18px; font: 700 16px "Literata Variable", Georgia, serif; white-space: nowrap; }
+.st-places { display: flex; align-items: center; gap: 8px; max-width: 100%; overflow-x: auto; padding: 3px 4px; scrollbar-width: none; }
+.st-continent { flex: none; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #ffd66b; padding-left: 8px; }
+.st-places button { flex: none; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px 4px 5px; border: 2px solid transparent; border-radius: 999px; background: rgba(20, 11, 32, .82); color: #fff3dc; font: 700 15px "Literata Variable", Georgia, serif; white-space: nowrap; cursor: pointer; }
+.st-places button[aria-current="true"] { background: #ffc94d; color: #2b2118; }
+.st-places img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .st-card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; background: rgba(8, 4, 15, .82); opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
 .st-card.on { opacity: 1; visibility: visible; transition: opacity .5s; }
 .st-card small { font-size: 18px; color: #ffd66b; font-weight: 700; }
@@ -446,6 +538,19 @@ defineExpose({ go, pause, play });
   .st-tools :deep(.music-toggle > span:last-child) { display: none; }
   .st-chip { margin-top: 10px; }
   .st-film button { width: 72px; }
-  .st-ctl { gap: 16px; }
+  .st-ctl { gap: 12px; }
+  .st-ctl .st-next { padding: 0 12px; font-size: 15px; }
 }
+/* "Explore | Story" is wider than "Read | Story": keep the tools on its row */
+@media (max-width: 420px) { .st-row > :deep(.sw button) { padding: 0 9px; gap: 6px; font-size: 16px; } }
+/* on a phone the name has a row of its own above the planet */
+@media (max-width: 700px) { .st-planet { top: 20%; bottom: 20%; } }
+@media (max-width: 360px) {
+  .st-ctl { gap: 8px; }
+  .st-ctl button { width: 46px; height: 46px; }
+  .st-ctl .big { width: 64px; height: 64px; }
+  .st-ctl .st-next { width: auto; padding: 0 10px; font-size: 14px; gap: 2px; }
+}
+@media (max-height: 640px) { .st-film { display: none; } }
+@media (prefers-reduced-motion: reduce) { .st-earth, .st-earth.on { transition-duration: .01s; transition-delay: 0s; } }
 </style>

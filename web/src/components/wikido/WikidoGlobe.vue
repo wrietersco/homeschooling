@@ -36,6 +36,10 @@ const props = defineProps({
   intro: { type: Boolean, default: null },
   // starting camera { lat, lng, zoom|null } from `?at=`; read once, on mount
   camera: { type: Object, default: null },
+  // story mode borrows the planet: no controls and no touching, the story flies
+  // the camera (flyTo) and `focusId` is the one pin shown
+  stage: { type: Boolean, default: false },
+  focusId: { type: String, default: "" },
 });
 const emit = defineEmits(["enter", "navigate", "exit", "card", "intro", "camera"]);
 const share = inject(WIKIDO_SHARE, null);
@@ -59,15 +63,15 @@ const startView = props.camera
 const rot = ref(clampRotation(startView ? { lambda: startView.lambda, phi: startView.phi } : { lambda: 70, phi: 22 }));
 const zoom = ref(startView?.zoom ? clampZoom(startView.zoom) : ZOOM_MIN);
 const selectedId = ref(props.cardId);
-const hasInteracted = ref(Boolean(startView));
+const hasInteracted = ref(Boolean(startView) || props.stage);
 const introOpen = ref(props.intro != null ? props.intro : true);
-const spinning = ref(!startView);
+const spinning = ref(!startView && !props.stage);
 let spinStartedAt = 0;
 
 function setZoom(z) {
   zoomTo(z);
 }
-defineExpose({ setZoom, zoom, rot, resize });
+defineExpose({ setZoom, zoom, rot, resize, flyTo, holdFlight });
 
 // ── spots: every hub doorway with a place on the planet ───────────────────────
 // Layers are exclusive: as the child zooms deeper, the parent layer's pins
@@ -87,10 +91,11 @@ const placed = computed(() => {
   const cx = w / 2;
   const cy = h / 2;
   const r = globeRadius();
-  return spots.value
+  const list = props.focusId ? spots.value.filter((s) => s.id === props.focusId) : spots.value;
+  return list
     .map((spot) => {
       const p = projectSpot(+spot.lat, +spot.lng, rot.value, { cx, cy, r });
-      const opacity = spotOpacityAtZoom(spot.level, zoom.value, { continents: hasContinents.value });
+      const opacity = props.focusId ? 1 : spotOpacityAtZoom(spot.level, zoom.value, { continents: hasContinents.value });
       // deep zoom throws far-off pins to absurd pixel positions: keep only those near the window
       const near = p.x > -200 && p.x < w + 200 && p.y > -200 && p.y < h + 200;
       return { spot, ...p, opacity, shown: p.visible && near && opacity > 0.02 };
@@ -220,7 +225,45 @@ function draw() {
   });
 }
 
+// ── a flight: turn to a place while zooming, pulling back on a long hop ───────
+let flight = null;
+let held = false;
+function flyTo({ lat, lng, zoom: toZoom }, seconds = 2.4) {
+  anim = null;
+  const to = clampRotation({ lambda: lng, phi: lat });
+  const target = clampZoom(toZoom);
+  if (!(seconds > 0)) {
+    flight = null;
+    rot.value = to;
+    zoom.value = target;
+    needsDraw = true;
+    return;
+  }
+  const from = { ...rot.value };
+  const dLambda = ((to.lambda - from.lambda + 540) % 360) - 180;
+  const dPhi = to.phi - from.phi;
+  flight = {
+    from, dLambda, dPhi, z0: zoom.value, z1: target, seconds, t: 0, last: 0,
+    dip: Math.min(1.2, Math.hypot(dLambda * Math.cos((from.phi * Math.PI) / 180), dPhi) / 60),
+  };
+}
+function holdFlight(value) {
+  held = Boolean(value);
+}
+function stepFlight(ts) {
+  const f = flight;
+  if (!held && f.last) f.t = Math.min(1, f.t + Math.min(0.25, (ts - f.last) / 1000) / f.seconds);
+  f.last = ts;
+  if (held) return;
+  const e = f.t < 0.5 ? 4 * f.t ** 3 : 1 - Math.pow(-2 * f.t + 2, 3) / 2;
+  rot.value = clampRotation({ lambda: f.from.lambda + f.dLambda * e, phi: f.from.phi + f.dPhi * e });
+  zoom.value = clampZoom(Math.exp(Math.log(f.z0) * (1 - e) + Math.log(f.z1) * e) / (1 + f.dip * Math.sin(Math.PI * e)));
+  needsDraw = true;
+  if (f.t >= 1) flight = null;
+}
+
 function frame(ts) {
+  if (flight) stepFlight(ts);
   if (spinning.value && !hasInteracted.value && !dragging.value && !anim) {
     if (!spinStartedAt) spinStartedAt = ts || 0;
     if (ts - spinStartedAt > IDLE_SPIN_MS) spinning.value = false;
@@ -273,7 +316,7 @@ function draggableTarget(e) {
 }
 
 function onPointerDown(e) {
-  if (!draggableTarget(e)) return;
+  if (props.stage || !draggableTarget(e)) return;
   e.target.setPointerCapture?.(e.pointerId);
   hasInteracted.value = true;
   dragging.value = false; // a stale swallow from a drag that ended off-button
@@ -290,6 +333,7 @@ function onPointerDown(e) {
 // Any pointer travel over the explorer retires the idle drift — a moving
 // target is impossible to tap precisely. Bubbled moves cover the pins too.
 function onPointerMove(e) {
+  if (props.stage) return;
   hasInteracted.value = true;
   spinning.value = false;
   if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -339,6 +383,7 @@ function onClickCapture(e) {
 
 function onWheel(e) {
   e.preventDefault();
+  if (props.stage) return;
   hasInteracted.value = true;
   hintVisible.value = false;
   const f = zoomFactor(zoom.value, 1.13);
@@ -364,6 +409,7 @@ function resetView() {
 }
 
 function onKey(e) {
+  if (props.stage) return;
   if (e.key === "Escape") selectedId.value = "";
   if (e.key === "+" || e.key === "=") zoomStep(1);
   if (e.key === "-") zoomStep(-1);
@@ -416,7 +462,7 @@ async function toggleFullscreen() {
 <template>
   <section
     class="wd-globe"
-    :class="{ 'has-open': Boolean(selected) }"
+    :class="{ 'has-open': Boolean(selected), stage }"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
@@ -459,7 +505,7 @@ async function toggleFullscreen() {
 
     <!-- invite to spin, until the first drag -->
     <Transition name="wd-fade">
-      <div v-if="hintVisible" class="wd-hint" role="note">
+      <div v-if="hintVisible && !stage" class="wd-hint" role="note">
         <span class="material-symbols-rounded" aria-hidden="true">swipe</span>
         Drag to spin the Earth
       </div>
@@ -467,14 +513,14 @@ async function toggleFullscreen() {
 
     <!-- zoom level discovery hint -->
     <Transition name="wd-fade">
-      <div v-if="zoomHint && !hintVisible" class="wd-zoom-hint" role="note">
+      <div v-if="zoomHint && !hintVisible && !stage" class="wd-zoom-hint" role="note">
         <span class="material-symbols-rounded" aria-hidden="true">zoom_in</span>
         {{ zoomHint }}
       </div>
     </Transition>
 
     <!-- top chrome -->
-    <header class="wd-top">
+    <header v-if="!stage" class="wd-top">
       <nav class="wd-crumbs" aria-label="Where you are">
         <button type="button" class="wd-home" aria-label="Back to all Wikido topics" title="All topics" @click="emit('exit')">
           <span class="material-symbols-rounded">home</span>
@@ -501,7 +547,7 @@ async function toggleFullscreen() {
     </header>
 
     <!-- zoom controls -->
-    <div class="wd-zoom" role="group" aria-label="Zoom">
+    <div v-if="!stage" class="wd-zoom" role="group" aria-label="Zoom">
       <button type="button" class="wd-zbtn" aria-label="Zoom in" :disabled="zoom >= ZOOM_MAX" @click="zoomStep(1)">
         <span class="material-symbols-rounded">add</span>
       </button>
@@ -529,7 +575,7 @@ async function toggleFullscreen() {
     </Transition>
 
     <!-- welcome narration -->
-    <footer class="wd-intro" :class="{ open: introOpen }">
+    <footer v-if="!stage" class="wd-intro" :class="{ open: introOpen }">
       <button type="button" class="wd-intro-head" :aria-expanded="introOpen" @click="toggleIntro">
         <h1 class="wd-title">{{ scene.title }}</h1>
         <span class="material-symbols-rounded wd-chev" aria-hidden="true">keyboard_arrow_down</span>
@@ -552,6 +598,9 @@ async function toggleFullscreen() {
 </template>
 
 <style scoped>
+.wd-globe.stage { background: none; }
+.wd-globe.stage .wd-spots, .wd-globe.stage .wd-spot-pos { pointer-events: none; }
+.wd-globe.stage .wd-planet { cursor: pointer; }
 .wd-globe {
   position: absolute;
   inset: 0;

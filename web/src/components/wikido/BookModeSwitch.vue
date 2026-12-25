@@ -5,13 +5,14 @@ import BookIcon from "./BookIcon.vue";
 defineProps({
   mode: { type: String, required: true }, // "read" | "story"
   hint: { type: Boolean, default: false }, // draw the eye to the other one, briefly
+  explore: { type: Boolean, default: false }, // on a globe world the first side is "Explore"
 });
 defineEmits(["pick"]);
 </script>
 
 <template>
   <nav class="sw" :class="{ hint }" aria-label="How to enjoy this page">
-    <button type="button" data-mode="read" :aria-pressed="mode === 'read'" @click="$emit('pick', 'read')"><BookIcon name="book" />Read</button>
+    <button type="button" data-mode="read" :aria-pressed="mode === 'read'" @click="$emit('pick', 'read')"><BookIcon :name="explore ? 'globe' : 'book'" />{{ explore ? "Explore" : "Read" }}</button>
     <button type="button" data-mode="story" :aria-pressed="mode === 'story'" @click="$emit('pick', 'story')"><BookIcon name="triangle" />Story</button>
   </nav>
 </template>

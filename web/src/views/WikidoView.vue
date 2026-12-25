@@ -30,6 +30,8 @@ import WikidoBook from "@/components/wikido/WikidoBook.vue";
 import WikidoBookPage from "@/components/wikido/WikidoBookPage.vue";
 import WikidoContents from "@/components/wikido/WikidoContents.vue";
 import WikidoStory from "@/components/wikido/WikidoStory.vue";
+import BookModeSwitch from "@/components/wikido/BookModeSwitch.vue";
+import { bookChapters } from "@/lib/wikido/shelves";
 import { primeStoryAudio } from "@/lib/wikido/story";
 import { bookPages } from "@/lib/wikido/book";
 import { ancestorChain } from "@/lib/wikido/tree";
@@ -165,7 +167,7 @@ const wrapLng = (lng) => ((((lng + 180) % 360) + 360) % 360) - 180;
 async function share({ withCard = false, camera = null, story = false } = {}) {
   const cur = loc.value;
   const at = camera ? { lat: camera.lat, lng: wrapLng(camera.lng), zoom: camera.zoom } : cur.at;
-  const target = locationFor({ ...cur, card: withCard ? cur.card : "", at, intro: null, explore: false, story });
+  const target = locationFor({ ...cur, card: withCard ? cur.card : "", at: story ? null : at, intro: null, explore: false, story });
   const url = new URL(router.resolve(target).href, window.location.origin).href;
   const coarse = window.matchMedia?.("(pointer: coarse)")?.matches;
   if (coarse && navigator.share) {
@@ -273,8 +275,7 @@ const immersive = computed(() => Boolean(scene.value && (isGlobeWorld.value || l
 const inBook = computed(() => !isGlobeWorld.value);
 const bookScene = computed(() => (topic.value && scene.value && !isGlobeWorld.value
   ? topic.value.scenes[baseSceneId(topic.value.scenes, scene.value.id)] : null));
-const chapters = computed(() => shelf.value.filter((t) => t.view !== "globe"));
-const globes = computed(() => shelf.value.filter((t) => t.view === "globe"));
+const chapters = computed(() => bookChapters(shelf.value)); // in the order the contents shows them
 const chapterIndex = computed(() => chapters.value.findIndex((t) => t.id === topic.value?.id));
 const pageList = computed(() => (bookScene.value ? bookPages(topic.value) : []));
 const pageIndex = computed(() => pageList.value.indexOf(bookScene.value?.id));
@@ -331,22 +332,30 @@ function openPage(sceneId) {
   router.push(locationFor({ topicId: topic.value.id, sceneId }));
 }
 
-// ── story mode: the chapter told from the page that is open ──────────────────
-const storyOpen = computed(() => Boolean(loc.value.story && bookScene.value && !immersive.value));
+// ── story mode: told from the page, the globe or the picture that is open ─────
+// the scene a story starts on and follows: the book's page, or — on a globe
+// world — the Earth itself or the picture open inside it
+const storyScene = computed(() => (isGlobeWorld.value
+  ? (scene.value ? baseSceneId(topic.value.scenes, scene.value.id) : "")
+  : bookScene.value?.id || ""));
+const storyOpen = computed(() => Boolean(
+  loc.value.story && storyScene.value && (isGlobeWorld.value ? !loc.value.card && !loc.value.lens : !immersive.value),
+));
 function openStory() {
-  if (!bookScene.value) return;
+  if (!storyScene.value) return;
   stop();
+  clearTimeout(camTimer);
   primeStoryAudio(); // inside the tap, so a phone lets it play
-  router.push(locationFor({ topicId: topic.value.id, sceneId: bookScene.value.id, story: true }));
+  router.push(locationFor({ topicId: topic.value.id, sceneId: storyScene.value, story: true }));
 }
 // the address follows the picture being told, without adding to the history
 function storyPage(sceneId) {
-  if (!storyOpen.value || sceneId === bookScene.value.id) return;
+  if (!storyOpen.value || sceneId === storyScene.value) return;
   router.replace(locationFor({ topicId: topic.value.id, sceneId, story: true }));
 }
-// "Read" lands on the page the story reached
-function closeStory(sceneId) {
-  const page = locationFor({ topicId: topic.value.id, sceneId });
+// leaving lands on what the story reached (`at`: the place on the globe)
+function closeStory(sceneId, at = null) {
+  const page = locationFor({ topicId: topic.value.id, sceneId, at });
   if (window.history.state?.back === router.resolve(page).fullPath) router.back();
   else router.replace(page);
 }
@@ -508,8 +517,7 @@ onBeforeUnmount(() => {
       />
       <WikidoContents
         v-else
-        :chapters="chapters"
-        :globes="globes"
+        :worlds="shelf"
         :total-for="totalFor"
         :loading="cloudLoading"
         @open="openTopic"
@@ -520,7 +528,7 @@ onBeforeUnmount(() => {
       <WikidoStory
         :key="topic.id"
         :topic="topic"
-        :scene-id="bookScene.id"
+        :scene-id="storyScene"
         @page="storyPage"
         @close="closeStory"
         @talking="(v) => (storyTalking = v)"
@@ -531,7 +539,11 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- ── explorer: one immersive scene — a picture, or the 3D globe ── -->
-    <div v-if="immersive" class="wd-immersive">
+    <div v-if="immersive && !storyOpen" class="wd-immersive" :class="{ 'wd-has-switch': isGlobeWorld }">
+      <!-- a globe world, and every picture inside it, can be explored or told -->
+      <div v-if="isGlobeWorld && !loc.card && !hallOpen" class="wd-switch">
+        <BookModeSwitch mode="read" explore hint @pick="(m) => m === 'story' && openStory()" />
+      </div>
       <WikidoGlobe
         v-if="onGlobe"
         :topic="topic"
@@ -652,6 +664,26 @@ onBeforeUnmount(() => {
 /* the immersive picture, over the book page */
 .wd-immersive { position: absolute; inset: 0; z-index: 40; }
 .wd-story { position: absolute; inset: 0; z-index: 45; }
+/* the Explore / Story switch of a globe world, where the book has Read / Story */
+.wd-switch { position: absolute; left: 0; right: 0; top: 10px; z-index: 36; display: flex; justify-content: center; pointer-events: none; }
+.wd-switch > * { pointer-events: auto; }
+.wd-has-switch :deep(.wd-hint), .wd-has-switch :deep(.wd-pan-hint) { top: 132px; }
+/* narrower screens have no room between the crumbs and the tools: the switch
+   takes the first row, as on the book, and that bar moves down */
+@media (max-width: 1140px) {
+  .wd-has-switch :deep(.wd-top) { top: 76px; }
+  .wd-has-switch :deep(.wd-hint), .wd-has-switch :deep(.wd-pan-hint) { top: 132px; }
+}
+/* phones: the crumbs and the tools each get their own row */
+@media (max-width: 700px) {
+  .wd-has-switch :deep(.wd-top) { flex-direction: column; align-items: stretch; gap: 8px; left: 10px; right: 10px; }
+  .wd-has-switch :deep(.wd-crumbs) { flex-wrap: nowrap; overflow: hidden; }
+  .wd-has-switch :deep(.wd-crumbs > *) { flex: 0 1 auto; min-width: 0; }
+  .wd-has-switch :deep(.wd-home), .wd-has-switch :deep(.wd-crumb-sep) { flex: none; }
+  .wd-has-switch :deep(.wd-tools) { justify-content: flex-end; }
+  .wd-has-switch :deep(.music-toggle > span:last-child) { display: none; }
+  .wd-has-switch :deep(.wd-hint), .wd-has-switch :deep(.wd-pan-hint) { top: 184px; }
+}
 
 /* the perspectives button: opens the hologram hall */
 .wd-hallbtn {
