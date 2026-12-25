@@ -7,7 +7,8 @@ import { installChunkReload } from "@/lib/chunkReload";
 // Phase 0 and get fleshed out in their respective phases. `meta.requiresAuth`
 // and `meta.role` drive the navigation guard below.
 const routes = [
-  { path: "/", name: "home", component: () => import("@/views/HomeView.vue") },
+  // `stage`: a full-bleed painted scene (App.vue).
+  { path: "/", name: "home", component: () => import("@/views/HomeView.vue"), meta: { stage: true } },
   { path: "/login", name: "login", component: () => import("@/views/LoginView.vue"), meta: { public: true } },
   { path: "/subscription", name: "subscription", component: () => import("@/views/SubscriptionView.vue"), meta: { requiresAuth: true } },
   {
@@ -20,7 +21,7 @@ const routes = [
     path: "/dashboard",
     name: "dashboard",
     component: () => import("@/views/DashboardView.vue"),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, stage: true },
   },
   {
     path: "/profile",

@@ -11,7 +11,7 @@ const route = useRoute();
     <AppNav v-if="!route.meta.immersive" />
     <main
       class="app-main"
-      :class="{ 'app-main-wide': route.meta.wide, 'app-main-immersive': route.meta.immersive, 'app-main-stage': route.path === '/' }"
+      :class="{ 'app-main-wide': route.meta.wide, 'app-main-immersive': route.meta.immersive, 'app-main-stage': route.meta.stage }"
     >
       <RouterView />
     </main>
@@ -36,6 +36,6 @@ const route = useRoute();
 <style scoped>
 .app-main-wide { max-width: none; padding: 0; background: #f5f6fa; }
 .app-main-immersive { max-width: none; padding: 0; overflow: hidden; }
-/* The landing page lays out its own full-width sections. */
-.app-main-stage { max-width: none; padding: 0; background: var(--paper); }
+/* Home is one full-bleed painted scene. */
+.app-main-stage { max-width: none; padding: 0; }
 </style>

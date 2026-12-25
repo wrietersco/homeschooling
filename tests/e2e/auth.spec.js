@@ -36,6 +36,8 @@ test("register → onboarding → dashboard, then sign out", async ({ page }) =>
 
   // Once the package is active: the dashboard, with family + guiding light + owner member.
   await expect(page.getByRole("heading", { name: "Dar-al-Hikmah" })).toBeVisible();
+  // Family details are one press away from today's plan.
+  await page.getByRole("button", { name: "Our family" }).click();
   await expect(page.getByText("The Quran and prophetic example.")).toBeVisible();
   await expect(page.getByText(/Members \(1\)/)).toBeVisible();
   // The single member is the owner, shown with name + role in the list.

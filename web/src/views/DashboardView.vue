@@ -1,6 +1,6 @@
 <script setup>
-// The signed-in home: what each child is doing today, and the way into it.
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+// The signed-in home: the painted world, with what each child is doing today.
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useFamilyStore } from "@/stores/family";
@@ -8,14 +8,22 @@ import { useProfilesStore } from "@/stores/profiles";
 import { useActivityStore } from "@/stores/activities";
 import { usePlannerStore } from "@/stores/planner";
 import { planByChild } from "@/lib/todayPlan";
-import ChildAvatar from "@/components/ChildAvatar.vue";
-import HikmahOwl from "@/components/home/HikmahOwl.vue";
+import { characterFor, LEARNING_LINKS } from "@/lib/homeWorld";
+import WorldScene from "@/components/home/WorldScene.vue";
 
 const auth = useAuthStore();
 const family = useFamilyStore();
 const profiles = useProfilesStore();
 const activityStore = useActivityStore();
 const planner = usePlannerStore();
+
+const PLACES = [
+  { id: "observatory", name: "Wikido", to: "/wikido" },
+  { id: "library", name: "Learning", menu: LEARNING_LINKS },
+  { id: "tent", name: "Games", to: "/games" },
+  { id: "garden", name: "Planner", to: "/planner" },
+  { id: "lighthouse", name: "Guide", to: "/guide" },
+];
 
 const pad = (n) => String(n).padStart(2, "0");
 const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -33,20 +41,22 @@ watch(
   ([familyId, key]) => { if (familyId) planner.bind(familyId, [key]); },
   { immediate: true }
 );
-onBeforeUnmount(() => {
-  clearInterval(clock);
-  planner.unbind();
-});
 
 const blocks = computed(() => planner.dayBlocks[todayKey.value] || []);
 const failed = computed(() => planner.error || profiles.childrenError || activityStore.error);
 const loading = computed(() =>
   !profiles.childrenLoaded || activityStore.loading || !planner.loadedKeys.includes(todayKey.value)
 );
-const plan = computed(() => planByChild(blocks.value, profiles.children));
+const plan = computed(() =>
+  planByChild(blocks.value, profiles.children).map((row, i) => {
+    const done = row.items.filter((x) => x.done).length;
+    return { ...row, done, next: row.items.findIndex((x) => !x.done), character: characterFor(i) };
+  })
+);
 
-// Which single thing the "Today" panel should ask for.
+// Which single thing the panel should ask for.
 const state = computed(() => {
+  if (!auth.familyId) return "no-family";
   if (failed.value) return "error";
   if (loading.value) return "loading";
   if (!profiles.children.length) return "no-children";
@@ -55,8 +65,30 @@ const state = computed(() => {
   return "nothing-today";
 });
 
+const greeting = computed(() => {
+  const name = family.family?.name;
+  return name && auth.familyId ? `As-salaamu alaykum, ${name}!` : "As-salaamu alaykum!";
+});
+const owlSays = computed(() => {
+  if (state.value === "planned") {
+    const left = plan.value.reduce((n, row) => n + row.items.length - row.done, 0);
+    if (!left) return "All done for today. Well done!";
+    return left === 1 ? "1 adventure today." : `${left} adventures today.`;
+  }
+  return {
+    loading: "Getting today ready…",
+    error: "I couldn't fetch today's plan.",
+    "no-children": "Who are we teaching? Add a child.",
+    "no-syllabus": "Let's find things to learn.",
+    "nothing-today": "Shall we plan something?",
+    "no-family": "This account has no family yet.",
+  }[state.value];
+});
+
 const reload = () => window.location.reload();
 
+// ── the family, one press away from today's plan ──
+const showFamily = ref(false);
 function ageOf(child) {
   if (!child.dob) return "";
   const born = new Date(`${child.dob}T00:00:00`);
@@ -68,209 +100,183 @@ function ageOf(child) {
   if (beforeBirthday) years -= 1;
   return years > 0 ? `Age ${years}` : "";
 }
+
+// ── long days: say what is still below the fold of the panel ──
+const list = ref(null);
+const more = ref("");
+function measure() {
+  const el = list.value;
+  if (!el || el.scrollHeight - el.scrollTop - el.clientHeight < 8) { more.value = ""; return; }
+  const edge = el.getBoundingClientRect().bottom;
+  const hidden = [...el.querySelectorAll(".kid")]
+    .filter((k) => k.querySelector("header").getBoundingClientRect().bottom > edge + 1)
+    .map((k) => k.getAttribute("aria-label"));
+  more.value = hidden.length ? `Also today: ${hidden.join(", ")}` : "More below";
+}
+const scrollMore = () => list.value?.scrollBy({ top: list.value.clientHeight * 0.8, behavior: "smooth" });
+const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+watch(list, (el) => { observer?.disconnect(); if (el) observer?.observe(el); }, { flush: "post" });
+watch([plan, showFamily], () => nextTick(measure), { flush: "post" });
+onMounted(() => window.addEventListener("resize", measure));
+
+onBeforeUnmount(() => {
+  clearInterval(clock);
+  planner.unbind();
+  observer?.disconnect();
+  window.removeEventListener("resize", measure);
+});
 </script>
 
 <template>
-  <section class="home">
-    <div v-if="!auth.familyId" class="panel empty">
-      <h1>No family on this account</h1>
-      <p>Family pages appear here once an account belongs to a family.</p>
-      <RouterLink v-if="auth.isSuperAdmin" to="/platform" class="primary">Open Platform</RouterLink>
-    </div>
+  <WorldScene :places="PLACES">
+    <template #greeting>
+      <h1>{{ greeting }}</h1>
+      <p>{{ owlSays }}</p>
+    </template>
 
-    <template v-else>
-      <header class="greeting">
-        <div>
-          <h1>As-salaamu alaykum, {{ family.family?.name || "your family" }}</h1>
+    <template #panel>
+      <section class="plan today" aria-labelledby="today-h">
+        <template v-if="!showFamily">
+          <h2 id="today-h">Today's plan</h2>
           <p class="date">{{ dateLabel }}</p>
-        </div>
-        <HikmahOwl class="greeting-owl" />
-      </header>
 
-      <div class="columns">
-        <div class="panel today" aria-live="polite">
-          <div class="today-head">
-            <h2>Today's plan</h2>
-            <RouterLink v-if="state === 'planned'" to="/session" class="primary">
-              <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>Start today
-            </RouterLink>
+          <div v-if="state === 'no-family'" class="empty">
+            <p>No family on this account. Family pages appear here once an account belongs to a family.</p>
+            <RouterLink v-if="auth.isSuperAdmin" to="/platform" class="start">Open Platform</RouterLink>
           </div>
 
-          <p v-if="state === 'loading'" class="note">Loading today's plan…</p>
+          <p v-else-if="state === 'loading'" class="empty" role="status">Loading today's plan…</p>
 
           <div v-else-if="state === 'error'" class="empty" role="alert">
             <p>Today's plan didn't load. Check your connection, then try again.</p>
-            <button type="button" class="primary" @click="reload">Try again</button>
+            <button type="button" class="start" @click="reload">Try again</button>
           </div>
 
           <div v-else-if="state === 'no-children'" class="empty">
             <p>Add your first child, and their day will show up here.</p>
-            <RouterLink to="/children" class="primary">Add a child</RouterLink>
+            <RouterLink to="/children" class="start">Add a child</RouterLink>
           </div>
 
           <div v-else-if="state === 'no-syllabus'" class="empty">
             <p>There are no activities yet. Build a syllabus to get some to plan.</p>
-            <RouterLink to="/syllabus" class="primary">Build a syllabus</RouterLink>
+            <RouterLink to="/syllabus" class="start">Build a syllabus</RouterLink>
           </div>
 
           <div v-else-if="state === 'nothing-today'" class="empty">
             <p>Nothing is planned for today.</p>
-            <RouterLink to="/planner" class="primary">Open the planner</RouterLink>
+            <RouterLink to="/planner" class="start">Open the planner</RouterLink>
           </div>
 
           <template v-else>
-            <section v-for="row in plan" :key="row.child.id" class="child-day">
-              <h3>
-                <ChildAvatar :child="row.child" :size="36" />
-                <span>{{ row.child.name }}</span>
-              </h3>
-              <ul v-if="row.items.length">
-                <li v-for="item in row.items" :key="item.id" :class="{ done: item.done }">
-                  <span class="time">{{ item.time }}</span>
-                  <span class="what">
+            <RouterLink to="/session" class="start">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" /></svg>
+              Start today
+            </RouterLink>
+            <div ref="list" class="kids" tabindex="0" role="region" aria-label="Today's lessons" @scroll="measure">
+              <section v-for="row in plan" :key="row.child.id" class="kid" :aria-label="row.child.name">
+                <header>
+                  <span class="face" :style="{ background: row.character.tint }">
+                    <img v-if="row.child.photo" class="photo" :src="row.child.photo" alt="" />
+                    <img v-else class="pet" :src="row.character.src" alt="" />
+                  </span>
+                  <h3>{{ row.child.name }}</h3>
+                  <span v-if="row.items.length" class="stars" role="img" :aria-label="`${row.done} of ${row.items.length} finished`">
+                    <template v-if="row.items.length > 5">
+                      <svg class="lit" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" /></svg>
+                      <b>{{ row.done }} of {{ row.items.length }}</b>
+                    </template>
+                    <template v-else>
+                      <svg v-for="(item, n) in row.items" :key="item.id" :class="{ lit: n < row.done }" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z" />
+                      </svg>
+                    </template>
+                  </span>
+                </header>
+                <ol v-if="row.items.length">
+                  <li v-for="(item, n) in row.items" :key="item.id" :class="{ done: item.done, next: n === row.next }">
+                    <span class="dot" aria-hidden="true">
+                      <svg v-if="item.done" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" /></svg>
+                    </span>
                     <span class="title">{{ item.title }}</span>
-                    <span v-if="item.subject" class="subject">{{ item.subject }}</span>
-                  </span>
-                  <span v-if="item.done" class="done-mark">
-                    <span class="material-symbols-rounded" aria-hidden="true">check</span>Done
-                  </span>
-                </li>
-              </ul>
-              <p v-else class="note">Nothing planned for {{ row.child.name }} today.</p>
-            </section>
+                    <span class="when">{{ item.done ? "Done" : n === row.next ? "Next" : item.time }}</span>
+                  </li>
+                </ol>
+                <p v-else class="none">Nothing planned for {{ row.child.name }} today.</p>
+              </section>
+            </div>
+            <button v-if="more" type="button" class="more" @click="scrollMore">{{ more }}</button>
+          </template>
+        </template>
+
+        <div v-else class="family">
+          <h2 id="today-h">Our family</h2>
+          <h3>Children</h3>
+          <ul v-if="profiles.children.length">
+            <li v-for="child in profiles.children" :key="child.id"><span>{{ child.name }}</span><small>{{ ageOf(child) }}</small></li>
+          </ul>
+          <p v-else-if="profiles.childrenLoaded">No children added yet.</p>
+          <RouterLink to="/children" class="text-link">Manage children</RouterLink>
+
+          <template v-if="family.profile?.guidingLight">
+            <h3>Guiding light</h3>
+            <p class="guiding">{{ family.profile.guidingLight }}</p>
+          </template>
+
+          <template v-if="family.members.length">
+            <h3>Members ({{ family.members.length }})</h3>
+            <ul>
+              <li v-for="m in family.members" :key="m.uid"><span>{{ m.displayName || m.email }}</span><small>{{ m.role }}</small></li>
+            </ul>
           </template>
         </div>
 
-        <div class="side">
-          <section aria-labelledby="children-h">
-            <h2 id="children-h">Children</h2>
-            <ul v-if="profiles.children.length" class="children">
-              <li v-for="child in profiles.children" :key="child.id">
-                <ChildAvatar :child="child" :size="40" />
-                <span class="name">{{ child.name }}</span>
-                <span class="age">{{ ageOf(child) }}</span>
-              </li>
-            </ul>
-            <p v-else-if="profiles.childrenLoaded" class="note">No children added yet.</p>
-            <RouterLink to="/children" class="text-link">Manage children</RouterLink>
-          </section>
-
-          <nav aria-label="Shortcuts">
-            <h2>Shortcuts</h2>
-            <ul class="shortcuts">
-              <li><RouterLink to="/planner"><span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>Plan the week</RouterLink></li>
-              <li><RouterLink to="/syllabus"><span class="material-symbols-rounded" aria-hidden="true">format_list_bulleted</span>Syllabus</RouterLink></li>
-              <li><RouterLink to="/guide"><span class="material-symbols-rounded" aria-hidden="true">chat_bubble</span>Ask the guide</RouterLink></li>
-              <li><RouterLink to="/games"><span class="material-symbols-rounded" aria-hidden="true">sports_esports</span>Children's games</RouterLink></li>
-            </ul>
-          </nav>
-
-          <section v-if="family.profile?.guidingLight" class="guiding">
-            <h2>Guiding light</h2>
-            <p>{{ family.profile.guidingLight }}</p>
-          </section>
-
-          <section v-if="family.members.length">
-            <h2>Members ({{ family.members.length }})</h2>
-            <ul class="members">
-              <li v-for="m in family.members" :key="m.uid">
-                <span class="name">{{ m.displayName || m.email }}</span>
-                <span class="role">{{ m.role }}</span>
-              </li>
-            </ul>
-          </section>
-        </div>
-      </div>
+        <button v-if="auth.familyId" type="button" class="family-toggle" :aria-expanded="showFamily" @click="showFamily = !showFamily">
+          {{ showFamily ? "Back to today" : "Our family" }}
+        </button>
+      </section>
     </template>
-  </section>
+  </WorldScene>
 </template>
 
 <style scoped>
-.home { color: var(--ink); }
-h1, h2, h3 { margin: 0; font-family: var(--font-display); line-height: 1.2; }
-h1 { font-size: clamp(1.7rem, 3.4vw, 2.4rem); text-wrap: balance; overflow-wrap: anywhere; }
-h2 { font-size: 1.2rem; }
-h3 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.15rem; }
-p { margin: 0; line-height: 1.6; }
-ul { list-style: none; margin: 0; padding: 0; }
+.date { font-size: 14px; color: var(--soft); padding: 0 4px; }
+.empty { display: flex; flex-direction: column; gap: 6px; padding: 12px 4px 2px; line-height: 1.45; }
 
-.greeting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
-.date { color: var(--ink-2); font-size: 1.05rem; margin-top: 0.25rem; }
-.greeting-owl { width: 96px; flex-shrink: 0; }
+.kids { overflow-y: auto; min-height: 0; margin: 6px -6px 0; padding: 0 6px; scrollbar-width: thin; }
+.kid { padding: 8px 0 4px; }
+.kid + .kid { border-top: 1px solid #EBDDC8; }
+.kid header { display: flex; align-items: center; gap: 10px; }
+.face { flex: none; width: 52px; height: 52px; border-radius: 50%; overflow: hidden; box-shadow: 0 3px 8px rgba(92, 60, 50, .22); }
+.face img { display: block; }
+.face .photo { width: 100%; height: 100%; object-fit: cover; }
+.face .pet { width: 108%; margin: 2px 0 0 -4%; }
+.kid h3 { flex: 1; min-width: 0; font: 700 21px "Baloo 2", system-ui, sans-serif; overflow-wrap: anywhere; }
+.stars { display: flex; align-items: center; color: #B9A88F; }
+.stars svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
+.stars svg.lit { color: #B77400; fill: #FFC33D; }
+.stars b { margin-left: 5px; font-size: 14px; color: var(--ink); white-space: nowrap; }
+.kid ol { margin-top: 4px; }
+.kid li { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 8px; border-radius: 14px; font-size: clamp(14px, 1.2vw, 15px); line-height: 1.25; }
+.dot { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #C8B594; }
+.dot svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.done .dot { border-color: #2E7D4F; background: #2E7D4F; color: #fff; }
+.done .title, .done .when { color: #4F6B55; }
+.title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.when { font-size: 13px; color: var(--soft); white-space: nowrap; }
+.kid li.next { background: #FFEDB8; box-shadow: 0 0 0 2px #E8A522, 0 0 14px rgba(255, 185, 40, .55); margin: 3px 0; }
+.next .dot { border-color: #A96A00; background: #FFC33D; }
+.next .when { color: #5B3600; background: #fff; border-radius: 999px; padding: 1px 9px; font-weight: 800; }
+.none { font-size: 14px; color: var(--soft); padding: 6px 8px; }
 
-.columns { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
-.panel { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.5rem; }
-.today-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; min-height: 48px; }
-.today-head h2 { font-size: 1.45rem; }
+.more, .family-toggle { flex: none; min-height: 44px; border-radius: 14px; font-weight: 800; font-size: 14px; }
+.plan .more { margin-top: 6px; background: #F3E7FF; color: #4B2478; }
+.plan .family-toggle { margin: 6px 0 -6px; color: #4B2478; text-decoration: underline; text-underline-offset: 4px; }
 
-.primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  min-height: 48px;
-  padding: 0 1.4rem;
-  border: none;
-  border-radius: 12px;
-  background: var(--accent);
-  color: #fff;
-  font: inherit;
-  font-weight: 700;
-  font-size: 1.05rem;
-  text-decoration: none;
-  cursor: pointer;
-}
-.primary:hover { background: var(--accent-strong); }
-
-.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; margin-top: 1rem; }
-.empty p { font-size: 1.1rem; color: var(--ink-2); max-width: 32rem; }
-.note { color: var(--ink-2); margin-top: 0.75rem; }
-
-.child-day { margin-top: 1.5rem; }
-.child-day ul { margin-top: 0.6rem; }
-.child-day li {
-  display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
-  gap: 0.75rem;
-  align-items: baseline;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--line);
-}
-.time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-strong); }
-.what { display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.title { font-size: 1.05rem; font-weight: 600; }
-.subject { font-size: 0.9rem; color: var(--ink-2); }
-.done .title { color: var(--ink-2); }
-.done-mark { display: inline-flex; align-items: center; gap: 0.15rem; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--mint); color: var(--mint-text); font-size: 0.85rem; font-weight: 700; }
-.done-mark .material-symbols-rounded { font-size: 16px; }
-
-.side { display: flex; flex-direction: column; gap: 2rem; padding-top: 0.5rem; min-width: 0; }
-.side h2 { margin-bottom: 0.5rem; }
-.children li { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0; }
-.name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.age { color: var(--ink-2); font-size: 0.9rem; }
-.text-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-strong); font-weight: 600; }
-.shortcuts a {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 48px;
-  border-top: 1px solid var(--line);
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: none;
-}
-.shortcuts a:hover { color: var(--accent-strong); }
-.shortcuts .material-symbols-rounded { font-size: 22px; color: var(--accent); }
-.guiding { border-left: 3px solid var(--pink); padding-left: 1rem; }
-.guiding p { color: var(--ink-2); white-space: pre-wrap; font-size: 0.95rem; }
-.members li { display: flex; gap: 0.5rem; padding: 0.3rem 0; font-size: 0.95rem; }
-.role { color: var(--ink-2); font-size: 0.85rem; text-transform: capitalize; }
-
-@media (max-width: 860px) {
-  .columns { grid-template-columns: minmax(0, 1fr); }
-  .panel { padding: 1.1rem; }
-  .today-head .primary { width: 100%; }
-  .greeting-owl { width: 68px; }
-}
+.family { overflow-y: auto; min-height: 0; }
+.family h3 { margin-top: 14px; padding: 0 4px; font: 700 18px "Baloo 2", system-ui, sans-serif; }
+.family ul, .family p { padding: 0 4px; }
+.family li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; overflow-wrap: anywhere; }
+.family small { color: var(--soft); font-size: 13px; text-transform: capitalize; white-space: nowrap; }
+.guiding { white-space: pre-wrap; font-size: 14px; line-height: 1.5; }
+.plan .text-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: #4B2478; font-weight: 800; text-decoration: underline; }
 </style>
