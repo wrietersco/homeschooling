@@ -155,7 +155,7 @@ export async function generate({
     for (const scene of world.scenes.values()) {
       const name = scene.isRoot ? world.title : scene.title;
       if (scene.hasPage) {
-        const m = meta(titleOfScene(world, scene), describeScene(world, scene), scene.isRoot ? world.title : `${world.title} – ${scene.id.replace(/-/g, " ")}`);
+        const m = meta(titleOfScene(world, scene), describeScene(scene), scene.isRoot ? world.title : `${world.title} – ${scene.id.replace(/-/g, " ")}`);
         const card = scene.isRoot ? worldCard(world) : cardFor(scene) || worldCard(world);
         await write(pageFile(scene.path), scenePage({ assets, pictures, worldById, guidesByScene, ...m, card }, world, scene));
         counts[scene.isRoot ? "world" : "scene"]++;
@@ -167,7 +167,7 @@ export async function generate({
       await shell(path, {
         ...meta(
           `${shorten(name, 70)} – interactive picture | ${SITE_NAME}`,
-          shorten(`Tap around ${name} in Wikido: ${scene.narration}`, 158),
+          `${describeScene(scene)} Interactive picture in Wikido.`,
           `${world.title} – ${scene.id.replace(/-/g, " ")}`,
         ),
         canonical: scene.hasPage ? scene.path : path,

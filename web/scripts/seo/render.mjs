@@ -2,7 +2,8 @@
 // work under a CSP of default-src 'none' and without JavaScript.
 import { html, jsonLd, raw, safeHref, shorten } from "./safe.mjs";
 import { AI_NOTICE, ORG_NAME, SITE_NAME, SITE_ORIGIN } from "./config.mjs";
-import { ancestorsOf, sentences } from "./model.mjs";
+import { ancestorsOf } from "./model.mjs";
+import { pickLead, splitSentences, summary, withoutAppOnly } from "./lead.mjs";
 
 export const abs = (path) => `${SITE_ORIGIN}${path}`;
 
@@ -109,6 +110,12 @@ export function picture(pic, alt, { sizes, eager = false, cls = "" }) {
 
 const audio = (url, label) => html`<div class="listen"><span>${label}</span><audio controls preload="none" src="${safeHref(url)}" aria-label="${label}"></audio></div>`;
 
+const paragraphs = (list) => list.map(withoutAppOnly).filter(Boolean).map((p) => html`<p>${p}</p>`);
+const funFact = (fact) => {
+  const text = withoutAppOnly(fact);
+  return text ? html`<p class="fact"><strong>Fun fact:</strong> ${text}</p>` : "";
+};
+
 const CLIP_LABEL = { card: "Listen", body: "Listen", fact: "Hear the fun fact", narration: "Listen to the story" };
 
 const crumbsNav = (crumbs) => html`<nav class="crumbs" aria-label="Breadcrumb"><ol>${crumbs.map(([name, path], i) => (i === crumbs.length - 1
@@ -139,25 +146,27 @@ export const titleOfScene = (world, scene) => {
   return within ? `${shorten(scene.title, 80)} | ${SITE_NAME}` : `${shorten(scene.title, 70)} | ${shorten(world.title, 30)} – ${SITE_NAME}`;
 };
 
-export const describeScene = (world, scene) => shorten(
-  scene.isRoot && world.view === "globe"
-    ? `${world.title}: ${scene.narration}`
-    : `${scene.narration} Explore ${listWords(scene.spots.slice(0, 4).map((s) => s.label))}.`,
-  158,
-);
+// what a scene page opens with
+export const leadOf = (scene) => pickLead(scene.narration, scene.spots.map((s) => s.body.join(" ")));
 
-// The opening answer: what this page shows, from the scene's own labels
-function answer(world, scene) {
+export const describeScene = (scene) => {
+  const { sentences: chosen } = leadOf(scene);
+  // a very short answer borrows the start of the first card
+  const more = chosen.join(" ").length < 70 ? splitSentences(withoutAppOnly(scene.spots[0]?.body.join(" "))) : [];
+  return summary([...chosen, ...more.filter((s) => !chosen.includes(s))]);
+};
+
+// the book and what is on the page: a small line under the answer, not the lead
+const aboutLine = (world, scene) => {
   const labels = scene.spots.map((s) => s.label);
   const what = listWords(labels.length > 6 ? [...labels.slice(0, 5), "more"] : labels);
-  if (scene.isRoot) {
-    return `${world.title} is a Wikido picture book for children${world.tagline ? `: ${world.tagline.replace(/[.!]*$/, "")}` : ""}. This first picture introduces ${what}, with audio.`;
-  }
-  return `${scene.title} is a picture page from the ${world.title} book in Wikido. It explains ${what}, with audio for children.`;
-}
+  return html`<p class="inbook">${scene.isRoot ? "A Wikido picture book for children." : html`From the <a href="/learn/${world.id}">${world.title}</a> book.`} On this page: ${what}.</p>`;
+};
 
 export function scenePage(ctx, world, scene) {
   const { assets, pictures, worldById, guidesByScene, title, description } = ctx;
+  // structured data repeats only what the page shows
+  const shown = leadOf(scene).lead;
   const pic = scene.image ? pictures.get(scene.image.src) : null;
   const theme = `t-${world.id}`;
   const globeHub = scene.isRoot && world.view === "globe";
@@ -185,22 +194,25 @@ export function scenePage(ctx, world, scene) {
     .slice(0, 8);
   const guides = guidesByScene.get(`${world.id}/${scene.id}`) || [];
 
+  const { lead, rest } = leadOf(scene);
+  const tagline = withoutAppOnly(world.tagline);
   const sections = globeHub ? [] : scene.spots.map((spot) => {
     const to = door(spot);
     return html`<section class="spot" id="${spot.id}">
 <h2>${spot.title}</h2>
-${spot.body.map((p) => html`<p>${p}</p>`)}
-${spot.fact ? html`<p class="fact"><strong>Fun fact:</strong> ${spot.fact}</p>` : ""}
+${paragraphs(spot.body)}
+${funFact(spot.fact)}
 ${spot.clips.map((c) => audio(c.url, `${CLIP_LABEL[c.kind]}: ${spot.title}`))}
 ${to ? html`<p class="door"><a href="${to.href}">Step inside: ${to.title} →</a></p>` : ""}
 </section>`;
   });
 
   const inner = html`
-<p class="lead">${globeHub ? `${world.title} is a Wikido globe for children: pick a place and see it as a picture with things to discover and listen to.` : answer(world, scene)}</p>
+<p class="lead">${lead}</p>
+${aboutLine(world, scene)}
 ${pic ? html`<figure class="photo">${picture(pic, scene.image.alt, { sizes: "(max-width: 920px) 94vw, 820px", eager: true })}<figcaption>${scene.image.alt} <span>AI-generated illustration.</span></figcaption></figure>` : ""}
 <p class="cta"><a class="explore" href="${scene.appPath}">Explore this picture in Wikido</a></p>
-<p class="story">${scene.narration}</p>
+${rest ? html`<p class="story">${rest}</p>` : ""}
 ${scene.audio ? audio(scene.audio, CLIP_LABEL.narration) : ""}
 ${globeHub ? tileSection("Places to visit", children.map((s) => tileFor(s))) : sections}
 ${scene.isRoot && !globeHub ? tileSection("Step inside", children.map((s) => tileFor(s))) : ""}
@@ -229,7 +241,7 @@ ${dates(scene.published, scene.updated)}`;
     "@id": `${abs(scene.path)}#page`,
     url: abs(scene.path),
     name: scene.isRoot ? world.title : scene.title,
-    description,
+    description: shown,
     inLanguage: "en",
     isPartOf: { "@id": siteLd["@id"] },
     publisher: { "@id": orgLd["@id"] },
@@ -268,7 +280,7 @@ ${dates(scene.published, scene.updated)}`;
     body: sheet({
       crumbs: scene.isRoot ? crumbs.slice(0, 2) : crumbs,
       heading: scene.isRoot ? world.title : scene.title,
-      sub: scene.isRoot && world.tagline ? html`<p class="tag">${world.tagline}</p>` : "",
+      sub: scene.isRoot && tagline ? html`<p class="tag">${tagline}</p>` : "",
       inner,
     }),
   });
@@ -280,10 +292,12 @@ export function hubPage(ctx, worlds, guides) {
     const root = w.scenes.get(w.rootId);
     const cover = root.image || [...w.scenes.values()].find((s) => s.hasPage && s.image)?.image;
     const count = [...w.scenes.values()].filter((s) => s.hasPage).length;
-    return tile({ href: `/learn/${w.id}`, title: w.title, pic: cover ? pictures.get(cover.src) : null, note: `${w.tagline} · ${count} ${count === 1 ? "page" : "pages"}`, theme: `t-${w.id}` });
+    const note = [withoutAppOnly(w.tagline), `${count} ${count === 1 ? "page" : "pages"}`].filter(Boolean).join(" · ");
+    return tile({ href: `/learn/${w.id}`, title: w.title, pic: cover ? pictures.get(cover.src) : null, note, theme: `t-${w.id}` });
   });
+  const lead = "Wikido is a free picture encyclopedia for children. Each page is one illustration with things to discover, explained in short, plain words you can read or play aloud.";
   const inner = html`
-<p class="lead">Wikido is a free picture encyclopedia for children. Each page is one illustration with things to discover, explained in short, plain words you can read or play aloud.</p>
+<p class="lead">${lead}</p>
 <p class="cta"><a class="explore" href="/wikido">Explore the pictures in Wikido</a></p>
 ${tileSection("The books", books)}
 ${guides.length ? html`<section class="shelf" id="guides"><h2>Guides for parents and teachers</h2><ul class="guides">${guides.map((g) => html`<li><a href="/learn/guides/${g.slug}"><strong>${g.heading}</strong><span>${g.description}</span></a></li>`)}</ul></section>` : ""}
@@ -300,7 +314,7 @@ ${dates(null, ctx.updated)}`;
       "@id": `${abs("/learn")}#page`,
       url: abs("/learn"),
       name: "Wikido books",
-      description,
+      description: lead,
       inLanguage: "en",
       isAccessibleForFree: true,
       isPartOf: { "@id": siteLd["@id"] },
@@ -321,8 +335,8 @@ export function guidePage(ctx, guide) {
 ${pic ? html`<a class="thumb" href="${href}" tabindex="-1" aria-hidden="true">${picture(pic, "", { sizes: "(max-width: 620px) 92vw, 280px" })}</a>` : ""}
 <div>
 <h3><a href="${href}">${spot ? spot.title : scene.title}</a></h3>
-${spot ? spot.body.map((p) => html`<p>${p}</p>`) : html`<p>${scene.narration}</p>`}
-${spot?.fact ? html`<p class="fact"><strong>Fun fact:</strong> ${spot.fact}</p>` : ""}
+${paragraphs(spot ? spot.body : [scene.narration])}
+${funFact(spot?.fact)}
 ${spot ? spot.clips.map((c) => audio(c.url, `${CLIP_LABEL[c.kind]}: ${spot.title}`)) : (scene.audio ? audio(scene.audio, `Listen: ${scene.title}`) : "")}
 <p class="from">From <a href="${href}">${scene.title}</a> in ${world.title}</p>
 </div>
@@ -348,7 +362,7 @@ ${dates(null, guide.updated)}`;
       "@id": `${abs(path)}#page`,
       url: abs(path),
       name: guide.heading,
-      description,
+      description: guide.intro[0],
       inLanguage: "en",
       isAccessibleForFree: true,
       isPartOf: { "@id": siteLd["@id"] },
@@ -381,6 +395,5 @@ export function notFoundPage({ assets }) {
 export function pickAnswer(entry, part, range) {
   const source = part === "narration" ? entry.scene.narration : part === "fact" ? entry.spot?.fact : entry.spot?.body.join(" ");
   if (!source) return "";
-  if (!range) return source;
-  return sentences(source).slice(...range).join(" ");
+  return withoutAppOnly(range ? splitSentences(source).slice(...range).join(" ") : source);
 }

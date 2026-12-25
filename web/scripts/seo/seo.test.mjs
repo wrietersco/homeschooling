@@ -9,7 +9,8 @@ import { classifyMedia, escapeHtml, html, insideDir, isSlug, jsonLd, safeHref, s
 import { createFirestoreSource, createFixtureSource, decodeFields, fetchRetry, snapshot } from "./firestore.mjs";
 import { loadWorlds } from "./model.mjs";
 import { generate, resolveGuides } from "./build.mjs";
-import { checkSite } from "./check.mjs";
+import { checkSite, openingSignature } from "./check.mjs";
+import { isAppOnly, isInformative, pickLead, splitSentences, summary, withoutAppOnly } from "./lead.mjs";
 import { appShell, sitemap } from "./site.mjs";
 import { BUCKET, GUIDES, fixture, scene, spot, storage, worldDoc } from "./fixtures/worlds.mjs";
 
@@ -227,6 +228,84 @@ describe("which worlds and scenes get pages", () => {
     await expect(load({ topics: [worldDoc("plants", { "../../x": scene("x", [spot("a")]) }, { rootSceneId: "../../x" })] })).rejects.toThrow(/validation/);
     await expect(load({ topics: [{ ...worldDoc("plants", fixture().topics[0].data.scenes), id: "../escape" }] })).rejects.toThrow(/does not match/);
   });
+});
+
+describe("the answer-first lead", () => {
+  it("skips greetings, questions and in-app instructions", () => {
+    const out = pickLead("Brrr! Welcome to Antarctica, the coldest continent on Earth! There are no countries here, just ice and animals. Tap each animal to learn more!");
+    expect(out.lead).toBe("Welcome to Antarctica, the coldest continent on Earth! There are no countries here, just ice and animals.");
+    expect(out.rest).toBe("Brrr!");
+    const glacier = pickLead("Wow, look at this glacier! It might look still, but it moves. Glaciers shape our planet and give drinking water to many people. Let's explore!");
+    expect(glacier.lead).toBe("Glaciers shape our planet and give drinking water to many people.");
+    expect(glacier.rest).not.toContain(glacier.lead);
+  });
+
+  it("falls back to the first card when the narration says nothing", () => {
+    const card = "Stars are giant balls of gas that make their own light and heat. More here.";
+    const out = pickLead("What if we could fly beyond the clouds and see what is out there?", [card]);
+    expect(out.lead).toBe("Stars are giant balls of gas that make their own light and heat.");
+    expect(out.rest).toContain("What if");
+    expect(pickLead("These hunters rule their wild kingdoms!", [card]).lead).toContain("Stars are giant");
+  });
+
+  it("uses only the page's own sentences, at most three", () => {
+    const text = "Plants make their own food from sunlight. Trees are very large plants with trunks. Mosses are small plants that like shade. Ferns are old plants with fronds.";
+    const out = pickLead(text);
+    expect(out.sentences).toHaveLength(3);
+    expect(out.rest).toBe("Ferns are old plants with fronds.");
+    for (const s of out.sentences) expect(text).toContain(s);
+  });
+
+  it("never opens on, or jumps to, a sentence that points back", () => {
+    const out = pickLead("Meet the Markhor, the national animal of Pakistan! Look at its horns. These are not just for show. Markhor horns grow in a long twisting spiral.", []);
+    expect(out.lead).toBe("Meet the Markhor, the national animal of Pakistan! Markhor horns grow in a long twisting spiral.");
+    expect(pickLead("Instead, fungi break down dead things for their food. Fungi are neither plants nor animals at all.").lead).toBe("Fungi are neither plants nor animals at all.");
+    expect(pickLead("Our air is like a giant invisible shield around us.", ["This is the lowest layer, where all the weather happens."]).lead).toBe("Our air is like a giant invisible shield around us.");
+    expect(isInformative("The drops grow bigger and bigger until...")).toBe(false);
+  });
+
+  it("drops whole in-app sentences and leaves other text alone", () => {
+    for (const s of ["Tap each part of the body to learn what it does!", "Spin the globe, zoom in close, and tap a glowing spot to step inside!", "Step inside the hall!", "Click the lion."]) {
+      expect(isAppOnly(s), s).toBe(true);
+    }
+    for (const s of ["Turn on the tap and water flows.", "The Moon drifts 3.8 centimetres a year."]) expect(isAppOnly(s), s).toBe(false);
+    expect(withoutAppOnly("It drifts 3.8 cm a year. Tap the Moon!")).toBe("It drifts 3.8 cm a year.");
+    expect(splitSentences("It is 3.8 cm. Poof! Done.")).toEqual(["It is 3.8 cm.", "Poof!", "Done."]);
+    expect(isInformative("Welcome to our special lab where we peek inside the magic!")).toBe(false);
+  });
+
+  it("ends a description cleanly", () => {
+    expect(summary(["One two three.", "Four five six."], 20)).toBe("One two three.");
+    const long = `${"Alpha beta gamma delta ".repeat(4)}epsilon, ${"and more words ".repeat(10)}end.`;
+    expect(summary([long])).toMatch(/epsilon\.$/);
+    expect(summary(["word ".repeat(60)], 40)).toMatch(/word…$/);
+  });
+
+  it("the checker fails when many pages open the same way", async () => {
+    const page = (t) => `<h1>${t}</h1><p class="lead">${t} is a picture page from the book.</p>`;
+    expect(openingSignature(page("Lions"))).toBe(openingSignature(page("Tigers")));
+    const { distDir, run, read } = await site();
+    await run();
+    const leaf = await read("learn/plants/leaf/index.html");
+    for (let i = 0; i < 9; i++) {
+      await mkdir(join(distDir, "learn/plants", `p${i}`), { recursive: true });
+      await writeFile(join(distDir, "learn/plants", `p${i}`, "index.html"), leaf.replace(/<p class="lead">[\s\S]*?<\/p>/, `<p class="lead">Here is a page about item ${i}.</p>`));
+    }
+    expect(checkSite(distDir).errors.join("\n")).toContain('pages open the same way ("here is a page');
+  }, 60000);
+
+  it("does not repeat the lead under the picture", async () => {
+    const data = fixture();
+    data.topics[0].data.scenes.leaf.narration = "Leaves make food for the whole plant by using sunlight, water and air. Tap a leaf to see more.";
+    const { run, read } = await site(data);
+    await run();
+    const leaf = await read("learn/plants/leaf/index.html");
+    const lead = "Leaves make food for the whole plant by using sunlight, water and air.";
+    expect(leaf).toContain(`<p class="lead">${lead}</p>`);
+    expect(leaf).not.toContain('class="story"');
+    expect(leaf).not.toContain("Tap a leaf");
+    expect(leaf).toContain(`"description":"${lead}"`);
+  }, 60000);
 });
 
 describe("building the site", () => {

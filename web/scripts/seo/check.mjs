@@ -24,6 +24,19 @@ function tags(source) {
   return out;
 }
 
+const MAX_SAME_OPENING = 8;
+
+// the first words of a page's lead, with its own names blanked out
+export function openingSignature(source) {
+  const strip = (s) => unescape(s.replace(/<[^>]*>/g, "")).trim();
+  let lead = strip(source.match(/<p class="lead">([\s\S]*?)<\/p>/)?.[1] || "");
+  if (!lead) return "";
+  const crumbs = [...(source.match(/<nav class="crumbs"[\s\S]*?<\/nav>/)?.[0] || "").matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g)].map((m) => strip(m[1]));
+  const names = [strip(source.match(/<h1>([\s\S]*?)<\/h1>/)?.[1] || ""), ...crumbs].filter((n) => n.length > 2);
+  for (const name of names.sort((a, b) => b.length - a.length)) lead = lead.split(name).join("X");
+  return lead.toLowerCase().split(/\s+/).slice(0, 4).join(" ");
+}
+
 export function checkSite(distDir, { excludedIds = [], excludedTexts = [] } = {}) {
   const errors = [];
   const rel = (f) => relative(distDir, f).split(sep).join("/");
@@ -134,6 +147,18 @@ export function checkSite(distDir, { excludedIds = [], excludedTexts = [] } = {}
         if (hash && pages.has(target) && !pages.get(target).ids.has(hash)) errors.push(`${name}: no element for ${url}`);
       }
     }
+  }
+
+  // pages that all open the same way read as boilerplate and answer nothing
+  const openings = new Map();
+  for (const [file, page] of pages) {
+    if (shellSet.has(file) || page.noindex) continue;
+    const signature = openingSignature(page.source);
+    if (signature) openings.set(signature, [...(openings.get(signature) || []), rel(file)]);
+  }
+  const allowed = Math.max(MAX_SAME_OPENING, Math.ceil(pages.size * 0.03));
+  for (const [signature, names] of openings) {
+    if (names.length > allowed) errors.push(`${names.length} pages open the same way ("${signature}…"), e.g. ${names.slice(0, 3).join(", ")}`);
   }
 
   // sitemap, robots, llms

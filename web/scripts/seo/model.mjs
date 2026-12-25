@@ -3,11 +3,9 @@
 import { normalizePackForLoad, validateTopicPack } from "../../src/lib/wikido/schema.js";
 import { reachableSceneIds, buildWikidoLocation } from "../../src/lib/wikido/urlState.js";
 import { findParentSceneId } from "../../src/lib/wikido/tree.js";
-import { bookPages, sentences, tidyFact } from "../../src/lib/wikido/book.js";
+import { bookPages, tidyFact } from "../../src/lib/wikido/book.js";
 import { classifyMedia, clean, isSlug } from "./safe.mjs";
 import { EXCLUDED_TOPICS, MIN_SCENE_WORDS, RESERVED_SCENE_IDS, RESERVED_TOPIC_IDS } from "./config.mjs";
-
-export { sentences };
 
 const text = (v) => (typeof v === "string" ? clean(v).trim() : "");
 const countWords = (s) => s.split(/\s+/).filter(Boolean).length;
