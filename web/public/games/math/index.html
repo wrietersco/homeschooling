@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"/>
-<link rel="stylesheet" href="games.css"/>
+<link rel="stylesheet" href="games.css?v=20261225"/>
 </head>
 <body class="hub">
 
@@ -33,6 +33,12 @@
     <div class="icon">✂️</div>
     <div class="gname">Division Playland</div>
     <div class="gdesc">Cut rulers into equal pieces and watch the math appear!</div>
+    <div class="play">▶ Play</div>
+  </a>
+  <a class="gameCard share" href="share.html" style="animation-delay:.1s">
+    <div class="icon">🧺</div>
+    <div class="gname">Break &amp; Share</div>
+    <div class="gdesc">Break big numbers apart and share them with friends!</div>
     <div class="play">▶ Play</div>
   </a>
   <div class="gameCard soon" style="animation-delay:.15s">
@@ -73,7 +79,7 @@
       }
     }
     // carry the context into the games too, so their home buttons return here correctly
-    if (q) { const c = document.querySelector("a.gameCard.division"); if (c) c.href += q; }
+    if (q) for (const game of ["division", "share"]) { const c = document.querySelector("a.gameCard." + game); if (c) c.href += q; }
   }
 </script>
 

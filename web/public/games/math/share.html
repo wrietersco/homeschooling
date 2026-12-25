@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"/>
+<meta name="theme-color" content="#FFF9EC"/>
+<title>Math Games · Break &amp; Share</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"/>
+<link rel="stylesheet" href="share.css?v=20261225"/>
+</head>
+<body class="share">
+
+<header>
+  <a id="backBtn" href="index.html" title="Back to games" aria-label="Back to games">🏠</a>
+  <div id="logo">Break &amp; Share</div>
+</header>
+<div id="tools">
+  <button id="btnSkip" title="New number" aria-label="New number">🔄</button>
+  <button id="btnSound" title="Sound on/off" aria-label="Sound on/off" aria-pressed="true">🔊</button>
+</div>
+
+<main id="play">
+  <div id="levels" role="group" aria-label="Level">
+    <button class="lvl" data-level="1"><b>1</b> Shares evenly</button>
+    <button class="lvl" data-level="2"><b>2</b> Crack it</button>
+  </div>
+  <p id="say" aria-live="polite"></p>
+
+  <section id="stage">
+    <div id="big"></div>
+    <div id="pile"></div>
+    <div id="joinBox" hidden></div>
+    <div id="sums" aria-live="polite"></div>
+  </section>
+
+  <section id="friends" aria-label="Friends"></section>
+  <div id="dock"></div>
+</main>
+
+<div id="fx"></div>
+
+<!-- Intro screen -->
+<div id="intro">
+  <a class="introBack" href="index.html">🏠 All Games</a>
+  <div class="ititle">Math Games</div>
+  <div class="isub">🧺 Break &amp; Share</div>
+  <button class="lvlBig one" data-level="1">▶ Level 1<small>Shares evenly</small></button>
+  <button class="lvlBig two" data-level="2">▶ Level 2<small>Crack it</small></button>
+  <div class="inote">Break a big number apart and share it with friends!</div>
+</div>
+
+<script src="share.js?v=20261225"></script>
+</body>
+</html>

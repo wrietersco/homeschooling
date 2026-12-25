@@ -16,7 +16,7 @@ a.gameCard,a.gameCard:visited{color:inherit;text-decoration:none}
 .hubSub{font-family:'Patrick Hand','Comic Sans MS',cursive;color:#E67E22;font-size:clamp(18px,4.5vw,25px);margin-top:2px}
 
 .grid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:28px;width:100%;max-width:780px}
-@media (min-width:700px){.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}}
+@media (min-width:700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}}
 
 .gameCard{position:relative;background:#FFFDF6;border-radius:28px;padding:20px 12px 16px;display:flex;flex-direction:column;align-items:center;gap:7px;box-shadow:0 10px 22px #00000014;animation:cardIn .55s cubic-bezier(.2,1.4,.4,1) both;transition:transform .16s}
 .gameCard .icon{width:68px;height:68px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:36px;background:#FFE9B8;box-shadow:inset 0 -5px 0 #00000010}
@@ -26,6 +26,8 @@ a.gameCard,a.gameCard:visited{color:inherit;text-decoration:none}
 .soonTag{position:absolute;top:12px;right:12px;background:#EDE7F3;color:#8a7a8d;font-size:10.5px;font-weight:600;padding:4px 9px;border-radius:999px}
 .gameCard.division{background:linear-gradient(180deg,#FFFDF6,#FFF4D6)}
 .gameCard.division .icon{background:linear-gradient(135deg,#FFE29A,#FFC94D)}
+.gameCard.share{background:linear-gradient(180deg,#FFFDF6,#E3F5EA)}
+.gameCard.share .icon{background:linear-gradient(135deg,#BFEBD3,#6FD6A8)}
 a.gameCard{cursor:pointer}
 a.gameCard:hover{transform:translateY(-5px) rotate(-1.2deg);box-shadow:0 16px 30px #00000020}
 a.gameCard:active{transform:scale(.94)}

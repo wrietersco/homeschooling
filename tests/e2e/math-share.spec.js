@@ -1,0 +1,281 @@
+import { test, expect } from "@playwright/test";
+
+// Break & Share (static vanilla-JS game under /games/math/): division by
+// partial quotients — see, break, share (with a light prediction), join.
+
+const PAGE = "/games/math/share.html";
+const FROM = "?from=/games";
+const SIZES = [
+  { width: 375, height: 812 },
+  { width: 375, height: 667 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 720 },
+];
+
+const body = page => page.locator("body");
+const chunk = (page, place) => page.locator(`.chunk[data-place="${place}"]`);
+const totals = page => page.locator(".friend .total").allTextContents();
+
+async function open(page, level) {
+  await page.goto(`${PAGE}${FROM}&level=${level}`);
+  await expect(body(page)).toHaveAttribute("data-phase", "see");
+}
+async function breakApart(page) {
+  const count = await page.locator(".chunk").count();
+  for (let i = 0; i < count; i++) await page.locator(".chunk:not(.broken)").first().click();
+  await expect(body(page)).toHaveAttribute("data-phase", "share");
+}
+async function share(page, place, { right = true } = {}) {
+  await chunk(page, place).click();
+  await expect(page.locator(".guess")).toHaveCount(3);
+  await page.locator(`.guess[data-right="${right ? 1 : 0}"]`).first().click();
+  await expect(chunk(page, place)).toHaveCount(0, { timeout: 15_000 });
+}
+async function join(page) {
+  await page.click("#btnJoin");
+  await expect(body(page)).toHaveAttribute("data-phase", "done");
+}
+// nothing sticks out sideways, and the whole game fits the screen
+async function expectFits(page) {
+  const o = await page.evaluate(() => ({
+    w: document.documentElement.scrollWidth - innerWidth,
+    h: document.documentElement.scrollHeight - innerHeight,
+  }));
+  expect(o.w, "no sideways overflow").toBeLessThanOrEqual(0);
+  expect(o.h, "fits the screen").toBeLessThanOrEqual(0);
+}
+
+let errors;
+test.beforeEach(({ page }) => {
+  errors = [];
+  page.on("pageerror", e => errors.push(String(e)));
+});
+test.afterEach(() => expect(errors).toEqual([]));
+
+test("468 ÷ 2: intro, break, share by tapping, join", async ({ page }) => {
+  await page.goto(PAGE + FROM);
+  await page.click('.lvlBig[data-level="1"]');
+  await expect(page.locator("#big")).toHaveText("468");
+  await expect(page.locator("#pile .blk.h")).toHaveCount(4);
+  await expect(page.locator("#pile .blk.t")).toHaveCount(6);
+  await expect(page.locator("#pile .blk.o")).toHaveCount(8);
+  await expect(page).toHaveURL(/\?from=\/games&level=1$/);
+
+  await breakApart(page);
+  await expect(page.locator(".chunk .tag")).toHaveText(["400", "60", "8"]);
+  await share(page, "t"); // any order
+  await share(page, "h");
+  await share(page, "o");
+  await expect(page.locator("#sums .sum")).toHaveText(["60 ÷ 2 = 30", "400 ÷ 2 = 200", "8 ÷ 2 = 4"]);
+  expect(await totals(page)).toEqual(["200 + 30 + 4", "200 + 30 + 4"]);
+  await expect(page.locator(".basket .blk.half")).toHaveCount(0);
+  await expect(page.locator(".basket").first().locator(".blk.h")).toHaveCount(2);
+
+  await join(page);
+  await expect(page.locator(".addline")).toHaveText("200+30+4=234");
+  await expect(page.locator(".answer")).toHaveText("468 ÷ 2 = 234");
+  await expect(page.locator("#btnNext")).toBeVisible();
+  await page.goBack(); // Back returns to the intro
+  await expect(page.locator("#intro")).not.toHaveClass(/hide/);
+});
+
+for (const size of SIZES) {
+  test(`567 ÷ 2 cracks and ends in 283.5, fitting ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, 2);
+    await expect(page.locator("#big")).toHaveText("567");
+    await expectFits(page);
+    await breakApart(page);
+    await expect(page.locator(".chunk .tag")).toHaveText(["500", "60", "7"]);
+    await expectFits(page);
+    await chunk(page, "h").click();
+    await expectFits(page);
+    await page.click('.guess[data-right="1"]');
+    await expect(page.locator(".halfValue")).toHaveText(["50", "50"]);
+    await expect(page.locator("#say")).toHaveText("100 cracks into 50 and 50.");
+    await expectFits(page);
+    await expect(chunk(page, "h")).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator(".halfValue")).toHaveCount(0);
+    await expect(page.locator("#sums .sum")).toHaveText(["500 ÷ 2 = 250"]);
+    await share(page, "t");
+    await chunk(page, "o").click();
+    await page.click('.guess[data-right="1"]');
+    await expect(page.locator(".halfValue")).toHaveText(["0.5", "0.5"]);
+    await expect(page.locator("#say")).toHaveText("1 cracks into 0.5 and 0.5.");
+    await expect(chunk(page, "o")).toHaveCount(0, { timeout: 15_000 });
+    for (const basket of await page.locator(".basket").all()) {
+      await expect(basket.locator(".blk.h.half")).toHaveCount(1); // 100 → 50 + 50
+      await expect(basket.locator(".blk.t.half")).toHaveCount(0); // six tens share evenly
+      await expect(basket.locator(".blk.o.half")).toHaveCount(1); // 1 → 0.5 + 0.5
+    }
+    expect(await totals(page)).toEqual(["250 + 30 + 3.5", "250 + 30 + 3.5"]);
+    await expectFits(page);
+    await join(page);
+    await expect(page.locator(".addline")).toHaveText("250+30+3.5=283.5");
+    await expect(page.locator(".answer")).toHaveText("567 ÷ 2 = 283.5");
+    await expectFits(page);
+  });
+}
+
+test("dragging pulls a chunk off and shares it; a stray drop does nothing", async ({ page }) => {
+  await open(page, 2);
+  const drag = async (place, to) => {
+    const b = await chunk(page, place).boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to?.x ?? b.x + b.width / 2 + 40, to?.y ?? b.y + b.height / 2 + 20, { steps: 8 });
+    await page.mouse.up();
+  };
+  await drag("h");
+  await expect(chunk(page, "h")).toHaveClass(/broken/);
+  await drag("t");
+  await drag("o");
+  await expect(body(page)).toHaveAttribute("data-phase", "share");
+  await drag("h", { x: 30, y: 200 }); // not on the friends
+  await expect(body(page)).toHaveAttribute("data-phase", "share");
+  const f = await page.locator("#friends").boundingBox();
+  await drag("h", { x: f.x + f.width / 2, y: f.y + f.height / 2 });
+  await expect(body(page)).toHaveAttribute("data-phase", "predict");
+});
+
+test("a 3-friend round", async ({ page }) => {
+  await open(page, 1);
+  await page.click("#btnSkip");
+  await page.click("#btnSkip"); // every third round has 3 friends
+  await expect(body(page)).toHaveAttribute("data-friends", "3");
+  await expect(page.locator(".friend")).toHaveCount(3);
+  const n = Number(await body(page).getAttribute("data-number"));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await breakApart(page);
+  for (const place of await page.locator(".chunk").evaluateAll(els => els.map(e => e.dataset.place))) {
+    await share(page, place);
+  }
+  await expectFits(page);
+  await join(page);
+  await expect(page.locator(".answer")).toHaveText(`${n} ÷ 3 = ${n / 3}`);
+  await expectFits(page);
+});
+
+test("a cracked ten shows 5 and 5", async ({ page }) => {
+  await open(page, 2);
+  await page.evaluate(() => {   // next numbers until the tens digit is odd
+    while (Math.floor(+document.body.dataset.number / 10) % 2 === 0) document.querySelector("#btnSkip").click();
+  });
+  await breakApart(page);
+  await chunk(page, "t").click();
+  await page.click('.guess[data-right="1"]');
+  await expect(page.locator(".halfValue")).toHaveText(["5", "5"]);
+  await expect(page.locator("#say")).toHaveText("10 cracks into 5 and 5.");
+  await expect(chunk(page, "t")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator(".basket .blk.t.half")).toHaveCount(2);
+});
+
+test("a wrong prediction does not block the game", async ({ page }) => {
+  await open(page, 2);
+  await breakApart(page);
+  await chunk(page, "h").click();
+  await page.click('.guess[data-right="0"] >> nth=0');
+  await expect(page.locator("#say")).toContainText("Good try");
+  await expect(chunk(page, "h")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator("#sums .sum")).toHaveText(["500 ÷ 2 = 250"]);
+  await share(page, "o", { right: false });
+  await share(page, "t", { right: false });
+  await join(page);
+  await expect(page.locator(".answer")).toHaveText("567 ÷ 2 = 283.5");
+});
+
+test("generated numbers obey each level's rules", async ({ page }) => {
+  for (const level of [1, 2]) {
+    await open(page, level);
+    const rounds = await page.evaluate(() => {
+      const out = [];
+      for (let i = 0; i < 300; i++) {
+        document.querySelector("#btnSkip").click();
+        const d = document.body.dataset;
+        out.push({
+          n: +d.number, friends: +d.friends,
+          shown: document.querySelector("#big").textContent,
+          chunks: [...document.querySelectorAll(".chunk .tag")].map(t => +t.textContent),
+          empty: [...document.querySelectorAll(".chunk")].some(c => !c.querySelector(".blk")),
+        });
+      }
+      return out;
+    });
+    for (const r of rounds) {
+      const digits = [...r.shown].map(Number);
+      expect(r.n).toBeGreaterThanOrEqual(100);
+      expect(r.n).toBeLessThanOrEqual(999);
+      expect(r.chunks.length, `${r.n} has something to join`).toBeGreaterThanOrEqual(2);
+      expect(r.chunks, "no zero chunk").not.toContain(0);
+      expect(r.chunks.reduce((a, b) => a + b)).toBe(r.n);
+      expect(r.empty).toBe(false);
+      if (level === 1) {
+        expect([2, 3]).toContain(r.friends);
+        expect(digits.every(d => d % r.friends === 0), `${r.n} ÷ ${r.friends}`).toBe(true);
+      } else {
+        expect(r.friends).toBe(2);
+        expect(digits.some(d => d % 2), `${r.n} must crack`).toBe(true);
+      }
+    }
+    expect(new Set(rounds.map(r => r.n)).size, "numbers vary").toBeGreaterThan(30);
+    if (level === 1) {
+      const three = rounds.filter(r => r.friends === 3).length;
+      expect(three).toBeGreaterThan(0);
+      expect(three).toBeLessThan(rounds.length / 2);
+    }
+  }
+});
+
+test("sound toggle and level switch", async ({ page }) => {
+  await open(page, 1);
+  await page.click("#btnSound");
+  await expect(page.locator("#btnSound")).toHaveText("🔇");
+  await page.click('.lvl[data-level="2"]');
+  await expect(page.locator("#big")).toHaveText("567");
+  await expect(page).toHaveURL(/level=2$/);
+});
+
+test("the menu links to the game and keeps the return link", async ({ page }) => {
+  await page.goto("/games/math/index.html?from=/games");
+  await page.click("a.gameCard.share");
+  await expect(page).toHaveURL(/share(\.html)?\?from=\/games$/);
+  await expect(page.locator("#intro")).toBeVisible();
+  expect(await page.getAttribute("#backBtn", "href")).toMatch(/math\/index\.html\?from=\/games$/);
+  await page.click(".introBack");
+  await expect(page.locator("#returnPill")).toHaveAttribute("href", "/games");
+});
+
+test.describe("touch screen with reduced motion", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 }, contextOptions: { reducedMotion: "reduce" } });
+
+  test("finger taps and drags play a whole round without flying blocks", async ({ page, context }) => {
+    await open(page, 2);
+    const touch = await context.newCDPSession(page);
+    const centre = async loc => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+    const swipe = async (a, b) => {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a] });
+      for (let i = 1; i <= 8; i++) {
+        await new Promise(r => setTimeout(r, 16));   // a real finger takes time
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove",
+          touchPoints: [{ x: a.x + (b.x - a.x) * i / 8, y: a.y + (b.y - a.y) * i / 8 }] });
+      }
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    for (const place of ["h", "t", "o"]) await chunk(page, place).tap();
+    await expect(body(page)).toHaveAttribute("data-phase", "share");
+
+    await swipe(await centre(chunk(page, "h")), await centre(page.locator("#friends")));
+    await expect(body(page)).toHaveAttribute("data-phase", "predict");
+    await page.locator('.guess[data-right="1"]').tap();
+    await expect(chunk(page, "h")).toHaveCount(0);
+    await expect(page.locator(".flyer:not(.cracker), .conf")).toHaveCount(0);
+    for (const place of ["t", "o"]) {
+      await chunk(page, place).tap();
+      await page.locator('.guess[data-right="1"]').tap();
+      await expect(chunk(page, place)).toHaveCount(0);
+    }
+    await page.locator("#btnJoin").tap();
+    await expect(page.locator(".answer")).toHaveText("567 ÷ 2 = 283.5");
+    await expect(page.locator(".conf")).toHaveCount(0);
+  });
+});
