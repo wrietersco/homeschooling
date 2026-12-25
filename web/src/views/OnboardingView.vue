@@ -13,6 +13,7 @@ const error = ref("");
 const busy = ref(false);
 
 async function submit() {
+  if (busy.value) return;
   error.value = "";
   if (!familyName.value.trim()) {
     error.value = "Please give your family a name.";
@@ -20,32 +21,47 @@ async function submit() {
   }
   busy.value = true;
   try {
-    await createFamily({
-      familyName: familyName.value.trim(),
-      guidingLight: guidingLight.value.trim(),
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      displayName: auth.user?.displayName || "",
-    });
+    let existing = false;
+    try {
+      await createFamily({
+        familyName: familyName.value.trim(),
+        guidingLight: guidingLight.value.trim(),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        displayName: auth.user?.displayName || "",
+      });
+    } catch (e) {
+      // An earlier attempt already made the family: carry on into the app.
+      if (e?.code !== "functions/already-exists") throw e;
+      existing = true;
+    }
     // Pull the new familyId claim, then wait for the users/{uid} pointer
     // snapshot to flip hasFamily before navigating.
     await auth.refreshClaims();
-    await waitForFamily();
-    router.replace({ name: "dashboard" });
+    if (!(await waitForFamily())) {
+      throw new Error(
+        existing
+          ? "You already belong to a family, but we couldn't load it. Please reload the page, or sign out and sign in again."
+          : "Your family was created, but it is taking too long to load. Please reload the page.",
+      );
+    }
+    // Resolves only when the route guard has finished; a value means we stayed here.
+    const failure = await router.replace({ name: "dashboard" });
+    if (failure) throw new Error("Your family is ready, but the next page didn't open. Please try again.");
+    // Success: stay busy until this view is replaced.
   } catch (e) {
     error.value = e?.message || "Could not create your family. Please try again.";
-  } finally {
     busy.value = false;
   }
 }
 
 function waitForFamily(timeoutMs = 8000) {
   return new Promise((resolve) => {
-    if (auth.hasFamily) return resolve();
+    if (auth.hasFamily) return resolve(true);
     const start = Date.now();
     const id = setInterval(() => {
       if (auth.hasFamily || Date.now() - start > timeoutMs) {
         clearInterval(id);
-        resolve();
+        resolve(!!auth.hasFamily);
       }
     }, 120);
   });
@@ -81,6 +97,8 @@ function waitForFamily(timeoutMs = 8000) {
       <button class="btn primary" type="submit" :disabled="busy">
         {{ busy ? "Creating…" : "Create family" }}
       </button>
+
+      <p class="status" role="status">{{ busy ? "Setting up your family. This can take a few seconds." : "" }}</p>
     </form>
   </section>
 </template>
@@ -96,4 +114,7 @@ small { color: #94a3b8; }
 .btn.primary { background: #0b1f3a; color: #fff; }
 .btn:disabled { opacity: 0.6; cursor: progress; }
 .error { color: #b91c1c; font-size: 0.85rem; margin: 0; }
+.status { color: #475569; font-size: 0.85rem; text-align: center; margin: 0; }
+/* kept in the page so it is announced; out of the column's spacing while empty */
+.status:empty { position: absolute; }
 </style>

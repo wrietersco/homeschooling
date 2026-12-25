@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Explore (/explore) — live voice companion. The Gemini Live round trip needs a
 // real API key + microphone, so here we cover the auth guard, the setup UI for
@@ -23,8 +24,7 @@ async function registerAndOnboard(page) {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("Explore Test");
-  await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await createActiveFamily(page);
 }
 
 test("explore route requires auth", async ({ page }) => {

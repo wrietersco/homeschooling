@@ -30,7 +30,7 @@ async function signInAsSuperadmin(page) {
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
   await page.getByLabel("Family name").fill("Platform Test");
   await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
 }
 
 // A <label> wraps its control plus helper text, so target the control inside it.

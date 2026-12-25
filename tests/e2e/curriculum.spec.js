@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Phase 4: the curriculum UI is reachable, the chat sends a message, and the
 // askCurriculum callable responds. The emulator has no GEMINI_API_KEY so the
@@ -18,8 +19,7 @@ async function registerAndOnboard(page) {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("Curriculum Test");
-  await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await createActiveFamily(page);
 }
 
 test("curriculum page is reachable via nav and renders chat UI", async ({ page }) => {

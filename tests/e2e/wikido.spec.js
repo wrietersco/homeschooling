@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createActiveFamily, submitNewFamily } from "./helpers/onboarding.js";
 
 // Wikido (/wikido) — the picture encyclopedia. Wikido is public: nobody signs
 // in (and a signed-in account needs no family or subscription). Covers that,
@@ -10,34 +11,6 @@ import { test, expect } from "@playwright/test";
 
 function uniqueEmail(tag) {
   return `${tag}.${Date.now()}.${Math.floor(Math.random() * 1e6)}@example.com`;
-}
-
-// The app gates family pages on an active learning package (router guard →
-// getMySubscription), and billing docs are superadmin-only by security rules.
-// E2E runs against the Firestore emulator, so activate every family there via
-// the admin SDK — which bypasses rules and only ever touches emulator data.
-async function activateEmulatorSubscriptions() {
-  process.env.FIRESTORE_EMULATOR_HOST ||= "127.0.0.1:8080";
-  const { initializeApp, getApps } = await import("firebase-admin/app");
-  const { getFirestore } = await import("firebase-admin/firestore");
-  const app = getApps().length ? getApps()[0] : initializeApp({ projectId: "homeschooling-b3e57" });
-  const db = getFirestore(app);
-  const now = Date.now();
-  const families = await db.collection("families").get();
-  const batch = db.batch();
-  for (const family of families.docs) {
-    batch.set(family.ref.collection("billing").doc("subscription"), {
-      planId: "basic",
-      status: "active",
-      startsAt: new Date(now - 86_400_000),
-      endsAt: new Date(now + 30 * 86_400_000),
-      agreedPrice: 4500,
-      currency: "PKR",
-      paymentStatus: "paid",
-      updatedAt: new Date(),
-    });
-  }
-  await batch.commit();
 }
 
 // a chapter opens on its first book page; Explore opens the immersive picture over it
@@ -64,12 +37,7 @@ async function registerAndOnboard(page) {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("Wikido Test");
-  await page.getByRole("button", { name: "Create family" }).click();
-  // the guard may land the fresh (unsubscribed) family on /subscription first
-  await page.waitForURL(/\/(dashboard|subscription)$/, { timeout: 15_000 });
-  await activateEmulatorSubscriptions();
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await createActiveFamily(page);
 }
 
 test("a signed-out visitor gets the contents, a book page and the picture — no sign-in, no cloud speech", async ({ page }) => {
@@ -136,8 +104,7 @@ test("a family without an active subscription still plays wikido", async ({ page
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("No Billing Family");
-  await page.getByRole("button", { name: "Create family" }).click();
-  await page.waitForURL(/\/(dashboard|subscription)$/, { timeout: 15_000 });
+  await submitNewFamily(page);
   // other pages would bounce to /subscription — wikido must not
   await page.goto("/wikido");
   await expect(page).toHaveURL(/\/wikido$/);

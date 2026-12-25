@@ -1,5 +1,5 @@
 import { test, expect, devices } from "@playwright/test";
-import { activateEmulatorSubscriptions } from "../helpers/emulatorSubscription.js";
+import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Phonics Playground (/phonics) — free-play sound building. Covers the auth
 // guard, the full-screen game shell, cross-panel filtering, drag-to-canvas,
@@ -21,12 +21,7 @@ async function registerAndOnboard(page, familyName = "Phonics Test") {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill(familyName);
-  await page.getByRole("button", { name: "Create family" }).click();
-  // Locally the form can stay on /onboarding after the family is created.
-  await page.waitForURL(/\/dashboard$/, { timeout: 15_000 }).catch(() => {});
-  await activateEmulatorSubscriptions(page.request);
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await createActiveFamily(page);
 }
 
 // Drag a panel element to a canvas position with real pointer events (the

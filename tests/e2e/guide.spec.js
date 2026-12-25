@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Phase 3: the guide agent UI is reachable and the askGuide callable responds.
 // The emulator has no GEMINI_API_KEY, so the callable returns its graceful
@@ -18,8 +19,7 @@ async function registerAndOnboard(page) {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("Guide Fam");
-  await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await createActiveFamily(page);
 }
 
 test("ask the guide a question and get a response", async ({ page }) => {

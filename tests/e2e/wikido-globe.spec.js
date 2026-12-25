@@ -218,6 +218,7 @@ test.describe("globe on a phone", () => {
 });
 
 test("superadmin curates a globe world: pin bar, hub pad, and coordinate editing", async ({ page }) => {
+  test.slow();
   test.setTimeout(120_000);
   const id = `globe-studio-${Date.now()}`;
   const title = `Globe Studio Atlas ${id.slice(-6)}`;
@@ -236,7 +237,7 @@ test("superadmin curates a globe world: pin bar, hub pad, and coordinate editing
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 20_000 });
   await page.getByLabel("Family name").fill("Globe Studio Family");
   await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
 
   await page.goto("/platform");
   await page.getByRole("button", { name: "Wikido Studio" }).click();

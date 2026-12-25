@@ -2,7 +2,7 @@
 // callable and the Gemini Live websocket are answered by the test, so the real
 // page, SDK and tool handling run and nothing is billed.
 import { test, expect } from "@playwright/test";
-import { activateEmulatorSubscriptions } from "../helpers/emulatorSubscription.js";
+import { createActiveFamily } from "./helpers/onboarding.js";
 
 const FIRESTORE = "http://127.0.0.1:8080/v1/projects/homeschooling-b3e57/databases/(default)/documents";
 const OWNER = { Authorization: "Bearer owner" }; // emulator-only admin access
@@ -24,9 +24,7 @@ async function openPlayground(page, { buddy }) {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill(familyName);
-  await page.getByRole("button", { name: "Create family" }).click();
-  await page.waitForURL(/\/dashboard$/, { timeout: 15_000 }).catch(() => {});
-  await activateEmulatorSubscriptions(page.request);
+  await createActiveFamily(page);
   const found = await (await page.request.post(`${FIRESTORE}:runQuery`, {
     headers: OWNER,
     data: { structuredQuery: {

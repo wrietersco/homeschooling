@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Phase 5: the syllabus UI is reachable, requires an active curriculum,
 // and the generate button wires through to the callable (graceful "not
@@ -17,8 +18,7 @@ async function registerAndOnboard(page) {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("Syllabus Test");
-  await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await createActiveFamily(page);
 }
 
 test("syllabus page is reachable via nav", async ({ page }) => {

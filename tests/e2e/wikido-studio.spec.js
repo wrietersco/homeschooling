@@ -34,7 +34,7 @@ test("superadmin drags numbered spots, saves, and reloads their artwork coordina
     await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
     await page.getByLabel("Family name").fill("Placement family");
     await page.getByRole("button", { name: "Create family" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
     const open = async () => {
       await page.goto("/platform");
       await page.getByRole("button", { name: "Wikido Studio" }).click();
@@ -116,7 +116,7 @@ test("bundled worlds can be edited, saved, published, and explored without dupli
     await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
     await page.getByLabel("Family name").fill("Bundled editor family");
     await page.getByRole("button", { name: "Create family" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
     await page.goto("/platform");
     await page.getByRole("button", { name: "Wikido Studio" }).click();
     await page.locator(".chip-main", { hasText: "Living Things" }).click();

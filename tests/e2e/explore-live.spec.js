@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Real end-to-end Gemini Live conversation for /explore. Needs a GEMINI_API_KEY
 // the emulator can read and spends a few cents, so it only runs on demand:
@@ -22,8 +23,7 @@ async function registerAndOnboard(page) {
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("Live Test");
-  await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await createActiveFamily(page);
 }
 
 test("the companion greets the child by name in a live voice session", async ({ page }) => {

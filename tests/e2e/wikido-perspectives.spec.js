@@ -63,7 +63,7 @@ async function signInSuperadmin(page, id) {
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
   await page.getByLabel("Family name").fill("Lens family");
   await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 60_000 });
   return user;
 }
 

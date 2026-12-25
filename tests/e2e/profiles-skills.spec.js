@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { COLD_START_MS, createActiveFamily } from "./helpers/onboarding.js";
 
 // Phase 2: family profile editing, guardian + child CRUD, and the skills module
 // (create global skill → adopt → bind to a child). Runs against the emulator
@@ -19,14 +20,14 @@ async function registerAndOnboard(page, familyName) {
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill(familyName);
   await page.getByLabel("Main guiding light").fill("Quran-centred upbringing.");
-  await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await createActiveFamily(page);
 }
 
 test("edit family profile (guiding light + goal mode persists)", async ({ page }) => {
   await registerAndOnboard(page, "Profile Fam");
   await page.getByRole("link", { name: "Profile" }).click();
-  await expect(page).toHaveURL(/\/profile$/);
+  // the route guard checks the subscription first: slow while Functions are cold
+  await expect(page).toHaveURL(/\/profile$/, { timeout: COLD_START_MS });
 
   await page.getByLabel("Main guiding light").fill("The Quran and the Sunnah, above all.");
   // Goal mode is a pair of checkboxes (individual / combined).

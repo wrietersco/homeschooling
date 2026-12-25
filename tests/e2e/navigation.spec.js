@@ -2,9 +2,9 @@ import { test, expect } from "@playwright/test";
 
 // Functional navigation + route-guard behavior using the real router.
 test.describe("navigation & route guards", () => {
-  test("Get started CTA routes to /login", async ({ page }) => {
+  test("home page CTA routes to /login", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("link", { name: "Get started" }).click();
+    await page.getByRole("link", { name: "Start the adventure" }).click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   });

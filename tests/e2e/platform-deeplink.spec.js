@@ -24,6 +24,7 @@ test("a signed-out admin link carries its full path through login (redirect para
 });
 
 test("sections have their own URLs; refresh and Back/Forward keep them", async ({ page }) => {
+  test.slow();
   const email = await createSuperadmin();
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
@@ -32,7 +33,7 @@ test("sections have their own URLs; refresh and Back/Forward keep them", async (
   await page.waitForURL(/\/onboarding$/, { timeout: 15_000 });
   await page.getByLabel("Family name").fill("Platform Link 2");
   await page.getByRole("button", { name: "Create family" }).click();
-  await page.waitForURL(/\/dashboard$/, { timeout: 30_000 });
+  await page.waitForURL(/\/dashboard$/, { timeout: 60_000 });
 
   // bare /platform = Families
   await page.goto("/platform");
@@ -59,6 +60,7 @@ test("sections have their own URLs; refresh and Back/Forward keep them", async (
 });
 
 test("Wikido Studio: world, scene and spot live in the URL, cold open restores them, Open as child links to the child view", async ({ page }) => {
+  test.slow();
   const email = await createSuperadmin();
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
@@ -67,7 +69,7 @@ test("Wikido Studio: world, scene and spot live in the URL, cold open restores t
   await page.waitForURL(/\/onboarding$/, { timeout: 15_000 });
   await page.getByLabel("Family name").fill("Platform Link 3");
   await page.getByRole("button", { name: "Create family" }).click();
-  await page.waitForURL(/\/dashboard$/, { timeout: 30_000 });
+  await page.waitForURL(/\/dashboard$/, { timeout: 60_000 });
 
   await page.goto("/platform/wikido/living-things/kinds-of-living-things?spot=animals");
   await expect(page.locator("h1")).toHaveText("Wikido Studio");

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createActiveFamily } from "./helpers/onboarding.js";
 
 // End-to-end auth + onboarding against the Firebase emulator suite. Uses a
 // unique email per run so repeated local runs don't collide in the Auth
@@ -30,10 +31,9 @@ test("register → onboarding → dashboard, then sign out", async ({ page }) =>
   // Complete onboarding.
   await page.getByLabel("Family name").fill("Dar-al-Hikmah");
   await page.getByLabel("Main guiding light").fill("The Quran and prophetic example.");
-  await page.getByRole("button", { name: "Create family" }).click();
+  await createActiveFamily(page);
 
-  // Lands on the dashboard showing the family + guiding light + owner member.
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  // Once the package is active: the dashboard, with family + guiding light + owner member.
   await expect(page.getByRole("heading", { name: "Dar-al-Hikmah" })).toBeVisible();
   await expect(page.getByText("The Quran and prophetic example.")).toBeVisible();
   await expect(page.getByText(/Members \(1\)/)).toBeVisible();
@@ -58,8 +58,7 @@ test("onboarded user signing in again goes straight to dashboard", async ({ page
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("Returning Fam");
-  await page.getByRole("button", { name: "Create family" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
+  await createActiveFamily(page);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
 
