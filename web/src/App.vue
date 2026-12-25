@@ -36,6 +36,6 @@ const route = useRoute();
 <style scoped>
 .app-main-wide { max-width: none; padding: 0; background: #f5f6fa; }
 .app-main-immersive { max-width: none; padding: 0; overflow: hidden; }
-/* Home is a full-bleed playground scene (sky spans edge to edge under the nav). */
-.app-main-stage { max-width: none; padding: 0; }
+/* The landing page lays out its own full-width sections. */
+.app-main-stage { max-width: none; padding: 0; background: var(--paper); }
 </style>

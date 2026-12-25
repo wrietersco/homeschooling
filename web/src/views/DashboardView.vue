@@ -1,138 +1,276 @@
 <script setup>
+// The signed-in home: what each child is doing today, and the way into it.
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { RouterLink } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useFamilyStore } from "@/stores/family";
 import { useProfilesStore } from "@/stores/profiles";
-import { RouterLink } from "vue-router";
+import { useActivityStore } from "@/stores/activities";
+import { usePlannerStore } from "@/stores/planner";
+import { planByChild } from "@/lib/todayPlan";
+import ChildAvatar from "@/components/ChildAvatar.vue";
+import HikmahOwl from "@/components/home/HikmahOwl.vue";
 
 const auth = useAuthStore();
 const family = useFamilyStore();
 const profiles = useProfilesStore();
+const activityStore = useActivityStore();
+const planner = usePlannerStore();
+
+const pad = (n) => String(n).padStart(2, "0");
+const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+// A tab left open overnight must move on to the new day.
+const now = ref(new Date());
+const clock = setInterval(() => { now.value = new Date(); }, 60_000);
+const todayKey = computed(() => keyOf(now.value));
+const dateLabel = computed(() =>
+  now.value.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })
+);
+
+watch(
+  [() => auth.familyId, todayKey],
+  ([familyId, key]) => { if (familyId) planner.bind(familyId, [key]); },
+  { immediate: true }
+);
+onBeforeUnmount(() => {
+  clearInterval(clock);
+  planner.unbind();
+});
+
+const blocks = computed(() => planner.dayBlocks[todayKey.value] || []);
+const failed = computed(() => planner.error || profiles.childrenError || activityStore.error);
+const loading = computed(() =>
+  !profiles.childrenLoaded || activityStore.loading || !planner.loadedKeys.includes(todayKey.value)
+);
+const plan = computed(() => planByChild(blocks.value, profiles.children));
+
+// Which single thing the "Today" panel should ask for.
+const state = computed(() => {
+  if (failed.value) return "error";
+  if (loading.value) return "loading";
+  if (!profiles.children.length) return "no-children";
+  if (blocks.value.length) return "planned";
+  if (!activityStore.activities.length) return "no-syllabus";
+  return "nothing-today";
+});
+
+const reload = () => window.location.reload();
+
+function ageOf(child) {
+  if (!child.dob) return "";
+  const born = new Date(`${child.dob}T00:00:00`);
+  if (Number.isNaN(born.getTime())) return "";
+  let years = now.value.getFullYear() - born.getFullYear();
+  const beforeBirthday =
+    now.value.getMonth() < born.getMonth() ||
+    (now.value.getMonth() === born.getMonth() && now.value.getDate() < born.getDate());
+  if (beforeBirthday) years -= 1;
+  return years > 0 ? `Age ${years}` : "";
+}
 </script>
 
 <template>
-  <section class="dash">
-    <!-- Welcome banner -->
-    <div class="banner">
-      <div class="banner-left">
-        <span class="material-symbols-rounded banner-icon">waving_hand</span>
+  <section class="home">
+    <div v-if="!auth.familyId" class="panel empty">
+      <h1>No family on this account</h1>
+      <p>Family pages appear here once an account belongs to a family.</p>
+      <RouterLink v-if="auth.isSuperAdmin" to="/platform" class="primary">Open Platform</RouterLink>
+    </div>
+
+    <template v-else>
+      <header class="greeting">
         <div>
-          <h1>{{ family.family?.name || "Your family" }}</h1>
-          <p class="sub">
-            {{ auth.user?.displayName || auth.user?.email }}
-            <span class="role-badge" :class="auth.role">{{ auth.role }}</span>
-          </p>
+          <h1>As-salaamu alaykum, {{ family.family?.name || "your family" }}</h1>
+          <p class="date">{{ dateLabel }}</p>
+        </div>
+        <HikmahOwl class="greeting-owl" />
+      </header>
+
+      <div class="columns">
+        <div class="panel today" aria-live="polite">
+          <div class="today-head">
+            <h2>Today's plan</h2>
+            <RouterLink v-if="state === 'planned'" to="/session" class="primary">
+              <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>Start today
+            </RouterLink>
+          </div>
+
+          <p v-if="state === 'loading'" class="note">Loading today's plan…</p>
+
+          <div v-else-if="state === 'error'" class="empty" role="alert">
+            <p>Today's plan didn't load. Check your connection, then try again.</p>
+            <button type="button" class="primary" @click="reload">Try again</button>
+          </div>
+
+          <div v-else-if="state === 'no-children'" class="empty">
+            <p>Add your first child, and their day will show up here.</p>
+            <RouterLink to="/children" class="primary">Add a child</RouterLink>
+          </div>
+
+          <div v-else-if="state === 'no-syllabus'" class="empty">
+            <p>There are no activities yet. Build a syllabus to get some to plan.</p>
+            <RouterLink to="/syllabus" class="primary">Build a syllabus</RouterLink>
+          </div>
+
+          <div v-else-if="state === 'nothing-today'" class="empty">
+            <p>Nothing is planned for today.</p>
+            <RouterLink to="/planner" class="primary">Open the planner</RouterLink>
+          </div>
+
+          <template v-else>
+            <section v-for="row in plan" :key="row.child.id" class="child-day">
+              <h3>
+                <ChildAvatar :child="row.child" :size="36" />
+                <span>{{ row.child.name }}</span>
+              </h3>
+              <ul v-if="row.items.length">
+                <li v-for="item in row.items" :key="item.id" :class="{ done: item.done }">
+                  <span class="time">{{ item.time }}</span>
+                  <span class="what">
+                    <span class="title">{{ item.title }}</span>
+                    <span v-if="item.subject" class="subject">{{ item.subject }}</span>
+                  </span>
+                  <span v-if="item.done" class="done-mark">
+                    <span class="material-symbols-rounded" aria-hidden="true">check</span>Done
+                  </span>
+                </li>
+              </ul>
+              <p v-else class="note">Nothing planned for {{ row.child.name }} today.</p>
+            </section>
+          </template>
+        </div>
+
+        <div class="side">
+          <section aria-labelledby="children-h">
+            <h2 id="children-h">Children</h2>
+            <ul v-if="profiles.children.length" class="children">
+              <li v-for="child in profiles.children" :key="child.id">
+                <ChildAvatar :child="child" :size="40" />
+                <span class="name">{{ child.name }}</span>
+                <span class="age">{{ ageOf(child) }}</span>
+              </li>
+            </ul>
+            <p v-else-if="profiles.childrenLoaded" class="note">No children added yet.</p>
+            <RouterLink to="/children" class="text-link">Manage children</RouterLink>
+          </section>
+
+          <nav aria-label="Shortcuts">
+            <h2>Shortcuts</h2>
+            <ul class="shortcuts">
+              <li><RouterLink to="/planner"><span class="material-symbols-rounded" aria-hidden="true">calendar_month</span>Plan the week</RouterLink></li>
+              <li><RouterLink to="/syllabus"><span class="material-symbols-rounded" aria-hidden="true">format_list_bulleted</span>Syllabus</RouterLink></li>
+              <li><RouterLink to="/guide"><span class="material-symbols-rounded" aria-hidden="true">chat_bubble</span>Ask the guide</RouterLink></li>
+              <li><RouterLink to="/games"><span class="material-symbols-rounded" aria-hidden="true">sports_esports</span>Children's games</RouterLink></li>
+            </ul>
+          </nav>
+
+          <section v-if="family.profile?.guidingLight" class="guiding">
+            <h2>Guiding light</h2>
+            <p>{{ family.profile.guidingLight }}</p>
+          </section>
+
+          <section v-if="family.members.length">
+            <h2>Members ({{ family.members.length }})</h2>
+            <ul class="members">
+              <li v-for="m in family.members" :key="m.uid">
+                <span class="name">{{ m.displayName || m.email }}</span>
+                <span class="role">{{ m.role }}</span>
+              </li>
+            </ul>
+          </section>
         </div>
       </div>
-    </div>
-
-    <!-- Guiding light -->
-    <div v-if="family.profile?.guidingLight" class="card guiding-card">
-      <div class="card-head">
-        <span class="material-symbols-rounded card-icon" style="color:#9D174D">psychology</span>
-        <h2>Guiding light</h2>
-      </div>
-      <p class="guiding-text">{{ family.profile.guidingLight }}</p>
-    </div>
-
-    <!-- Quick links grid -->
-    <div class="quick-grid">
-      <RouterLink to="/children" class="quick-tile tile-mint">
-        <span class="material-symbols-rounded">child_care</span>
-        <strong>{{ profiles.children.length }} Children</strong>
-      </RouterLink>
-      <RouterLink to="/curriculum" class="quick-tile tile-rose">
-        <span class="material-symbols-rounded">menu_book</span>
-        <strong>Curriculum</strong>
-      </RouterLink>
-      <RouterLink to="/planner" class="quick-tile tile-peach">
-        <span class="material-symbols-rounded">calendar_month</span>
-        <strong>Planner</strong>
-      </RouterLink>
-      <RouterLink to="/syllabus" class="quick-tile tile-teal">
-        <span class="material-symbols-rounded">format_list_bulleted</span>
-        <strong>Syllabus</strong>
-      </RouterLink>
-      <RouterLink to="/phonics" class="quick-tile tile-sky">
-        <span class="material-symbols-rounded">abc</span>
-        <strong>Sound Splash</strong>
-      </RouterLink>
-      <RouterLink to="/explore" class="quick-tile tile-peach">
-        <span class="material-symbols-rounded">rocket_launch</span>
-        <strong>Explore</strong>
-      </RouterLink>
-    </div>
-
-    <!-- Members -->
-    <div class="card">
-      <div class="card-head">
-        <span class="material-symbols-rounded card-icon" style="color:#1E40AF">group</span>
-        <h2>Members ({{ family.members.length }})</h2>
-      </div>
-      <ul class="members">
-        <li v-for="m in family.members" :key="m.uid" class="member-row">
-          <span class="material-symbols-rounded avatar-icon">account_circle</span>
-          <span class="member-name">{{ m.displayName || m.email }}</span>
-          <span class="role-badge" :class="m.role">{{ m.role }}</span>
-        </li>
-      </ul>
-    </div>
+    </template>
   </section>
 </template>
 
 <style scoped>
-.dash { display: flex; flex-direction: column; gap: 1rem; }
+.home { color: var(--ink); }
+h1, h2, h3 { margin: 0; font-family: var(--font-display); line-height: 1.2; }
+h1 { font-size: clamp(1.7rem, 3.4vw, 2.4rem); text-wrap: balance; overflow-wrap: anywhere; }
+h2 { font-size: 1.2rem; }
+h3 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.15rem; }
+p { margin: 0; line-height: 1.6; }
+ul { list-style: none; margin: 0; padding: 0; }
 
-/* Banner */
-.banner {
-  background: linear-gradient(135deg, #9333EA 0%, #C026D3 100%);
-  border-radius: 20px;
-  padding: 1.5rem 1.75rem;
+.greeting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.date { color: var(--ink-2); font-size: 1.05rem; margin-top: 0.25rem; }
+.greeting-owl { width: 96px; flex-shrink: 0; }
+
+.columns { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 2rem; align-items: start; }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.5rem; }
+.today-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; min-height: 48px; }
+.today-head h2 { font-size: 1.45rem; }
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 48px;
+  padding: 0 1.4rem;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
   color: #fff;
-  box-shadow: 0 4px 20px rgba(147,51,234,.3);
-}
-.banner-left { display: flex; align-items: center; gap: 1rem; }
-.banner-icon { font-size: 36px; }
-h1 { margin: 0; font-size: 1.5rem; color: #fff; }
-.sub { margin: 0.2rem 0 0; font-size: 0.875rem; color: rgba(255,255,255,.8); display: flex; align-items: center; gap: 0.5rem; }
-
-/* Role badges */
-.role-badge { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; padding: 0.1rem 0.5rem; border-radius: 999px; }
-.role-badge.owner  { background: #DDD6FE; color: #4C1D95; }
-.role-badge.parent { background: #BBF7D0; color: #065F46; }
-.role-badge.viewer { background: #FEF08A; color: #854D0E; }
-
-/* Cards */
-.card { background: #fff; border: 1px solid #EDE9FE; border-radius: 16px; padding: 1.1rem 1.25rem; }
-.card-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
-.card-head h2 { margin: 0; font-size: 1rem; color: #3B0764; }
-.card-icon { font-size: 22px; }
-
-/* Guiding light */
-.guiding-card { border-left: 4px solid #FBCFE8; }
-.guiding-text { white-space: pre-wrap; color: #4B5563; margin: 0; line-height: 1.6; font-style: italic; }
-
-/* Quick tiles */
-.quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
-.quick-tile {
-  display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
-  padding: 1.1rem 0.75rem;
-  border-radius: 16px;
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.05rem;
   text-decoration: none;
-  font-size: 0.82rem;
-  transition: filter .15s, transform .15s;
+  cursor: pointer;
 }
-.quick-tile:hover { filter: brightness(.95); transform: translateY(-2px); }
-.quick-tile .material-symbols-rounded { font-size: 28px; }
-.quick-tile strong { text-align: center; }
-.tile-mint  { background: #BBF7D0; color: #065F46; }
-.tile-rose  { background: #FECDD3; color: #9F1239; }
-.tile-peach { background: #FED7AA; color: #9A3412; }
-.tile-teal  { background: #99F6E4; color: #134E4A; }
-.tile-sky   { background: #BAE6FD; color: #0C4A6E; }
+.primary:hover { background: var(--accent-strong); }
 
-/* Members */
-.members { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-.member-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.6rem; background: #FAFAFA; border-radius: 10px; }
-.avatar-icon { font-size: 22px; color: #C4B5FD; }
-.member-name { flex: 1; font-size: 0.875rem; color: #3B0764; font-weight: 500; }
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; margin-top: 1rem; }
+.empty p { font-size: 1.1rem; color: var(--ink-2); max-width: 32rem; }
+.note { color: var(--ink-2); margin-top: 0.75rem; }
+
+.child-day { margin-top: 1.5rem; }
+.child-day ul { margin-top: 0.6rem; }
+.child-day li {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+.time { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-strong); }
+.what { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.title { font-size: 1.05rem; font-weight: 600; }
+.subject { font-size: 0.9rem; color: var(--ink-2); }
+.done .title { color: var(--ink-2); }
+.done-mark { display: inline-flex; align-items: center; gap: 0.15rem; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--mint); color: var(--mint-text); font-size: 0.85rem; font-weight: 700; }
+.done-mark .material-symbols-rounded { font-size: 16px; }
+
+.side { display: flex; flex-direction: column; gap: 2rem; padding-top: 0.5rem; min-width: 0; }
+.side h2 { margin-bottom: 0.5rem; }
+.children li { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0; }
+.name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.age { color: var(--ink-2); font-size: 0.9rem; }
+.text-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-strong); font-weight: 600; }
+.shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.shortcuts a:hover { color: var(--accent-strong); }
+.shortcuts .material-symbols-rounded { font-size: 22px; color: var(--accent); }
+.guiding { border-left: 3px solid var(--pink); padding-left: 1rem; }
+.guiding p { color: var(--ink-2); white-space: pre-wrap; font-size: 0.95rem; }
+.members li { display: flex; gap: 0.5rem; padding: 0.3rem 0; font-size: 0.95rem; }
+.role { color: var(--ink-2); font-size: 0.85rem; text-transform: capitalize; }
+
+@media (max-width: 860px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .panel { padding: 1.1rem; }
+  .today-head .primary { width: 100%; }
+  .greeting-owl { width: 68px; }
+}
 </style>

@@ -1,83 +1,7 @@
-<script setup>
-// Hikmah the owl — the Home mascot. A wise little scholar owl whose pupils
-// follow the cursor, who blinks every few seconds, waves her wing on hover /
-// tap, and chats through a speech bubble with rotating encouragements.
-// Kids notice the eyes following them within about two seconds — that's the
-// "this app is alive" moment the old home screen never had.
-import { onBeforeUnmount, onMounted, ref } from "vue";
-
-const emit = defineEmits(["cheep"]);
-
-const LINES = [
-  "As-salaamu alaykum, explorer!",
-  "Ready for today's adventure?",
-  "Every book is a magic doorway!",
-  "Small steps grow BIG wisdom!",
-  "Did you know? Owls love asking questions!",
-  "Let's make today amazing!",
-];
-
-const lineIndex = ref(0);
-const waving = ref(false);
-const root = ref(null);
-
-// Pupil tracking: normalised offset from the owl's centre, clamped to a
-// ±5px wander so the pupils stay inside the eyes. rAF-throttled.
-const look = ref({ x: 0, y: 0 });
-let raf = 0;
-let waveTimer = 0;
-
-function onMove(e) {
-  if (raf) return;
-  raf = requestAnimationFrame(() => {
-    raf = 0;
-    const el = root.value;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const cx = r.left + r.width / 2;
-    const cy = r.top + r.height / 2;
-    const dx = (e.clientX - cx) / Math.max(r.width, 1);
-    const dy = (e.clientY - cy) / Math.max(r.height, 1);
-    look.value = {
-      x: Math.max(-5, Math.min(5, dx * 14)),
-      y: Math.max(-4, Math.min(4, dy * 10)),
-    };
-  });
-}
-
-function nextLine() {
-  lineIndex.value = (lineIndex.value + 1) % LINES.length;
-}
-
-function cheep(e) {
-  waving.value = true;
-  clearTimeout(waveTimer);
-  waveTimer = setTimeout(() => (waving.value = false), 1300);
-  nextLine();
-  emit("cheep", e);
-}
-
-onMounted(() => {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  window.addEventListener("mousemove", onMove, { passive: true });
-});
-onBeforeUnmount(() => {
-  window.removeEventListener("mousemove", onMove);
-  cancelAnimationFrame(raf);
-  clearTimeout(waveTimer);
-});
-</script>
-
+<!-- Hikmah the owl, the brand character. Quiet: it only breathes and blinks. -->
 <template>
-  <div ref="root" class="owl" :class="{ waving }" role="img" aria-label="Hikmah the owl mascot" :style="{ '--lx': look.x + 'px', '--ly': look.y + 'px' }">
-    <div class="bubble" @click="cheep">
-      <Transition name="pop" mode="out-in">
-        <span :key="lineIndex" class="bubble-line">{{ LINES[lineIndex] }}</span>
-      </Transition>
-      <span class="tail" />
-    </div>
-
-    <svg viewBox="0 0 240 256" class="owl-svg" @click="cheep">
+  <div class="owl" role="img" aria-label="Hikmah the owl">
+    <svg viewBox="0 0 240 256" class="owl-svg">
       <defs>
         <linearGradient id="owl-body" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#A78BFA" />
@@ -102,11 +26,11 @@ onBeforeUnmount(() => {
         <circle cx="95" cy="112" r="36" fill="#FFF6E5" />
         <circle cx="145" cy="112" r="36" fill="#FFF6E5" />
 
-        <!-- eyes: lids blink, pupils follow the cursor -->
+        <!-- eyes: the lids blink -->
         <g>
           <circle cx="95" cy="110" r="23" fill="#fff" />
           <circle cx="145" cy="110" r="23" fill="#fff" />
-          <g class="pupils">
+          <g>
             <circle cx="95" cy="110" r="11" fill="#3A2C5F" />
             <circle cx="145" cy="110" r="11" fill="#3A2C5F" />
             <circle cx="99" cy="106" r="3.6" fill="#fff" />
@@ -132,9 +56,9 @@ onBeforeUnmount(() => {
           <path d="M120,182 Q126,188 132,182" opacity="0.7" />
         </g>
 
-        <!-- wings: right rests, left waves on hover/tap -->
-        <path class="wing-r" d="M194,134 Q212,162 199,194 Q184,210 165,199 Q180,170 178,142 Q186,128 194,134 Z" fill="#6D28D9" />
-        <path class="wing-l" d="M46,134 Q28,162 41,194 Q56,210 75,199 Q60,170 62,142 Q54,128 46,134 Z" fill="#6D28D9" />
+        <!-- wings -->
+        <path d="M194,134 Q212,162 199,194 Q184,210 165,199 Q180,170 178,142 Q186,128 194,134 Z" fill="#6D28D9" />
+        <path d="M46,134 Q28,162 41,194 Q56,210 75,199 Q60,170 62,142 Q54,128 46,134 Z" fill="#6D28D9" />
 
         <!-- feet -->
         <g fill="#FF9F45">
@@ -158,83 +82,21 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.owl {
-  position: relative;
-  width: 230px;
-  flex-shrink: 0;
-  cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-.owl-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 14px 18px rgba(59, 7, 100, 0.28));
-}
-
-.bob { transform-box: fill-box; transform-origin: center; animation: owl-bob 3.2s ease-in-out infinite alternate; }
-.pupils { transform: translate(var(--lx, 0px), var(--ly, 0px)); transition: transform 0.12s ease-out; }
+.owl-svg { display: block; width: 100%; height: auto; }
+.bob { transform-box: fill-box; transform-origin: center; animation: owl-bob 4s ease-in-out infinite alternate; }
 .lid { transform-box: fill-box; transform-origin: center top; transform: scaleY(0.05); animation: owl-blink 5.2s infinite; }
 .lid-r { animation-delay: 0.06s; }
-.wing-l { transform-box: fill-box; transform-origin: 78% 12%; }
-.owl:hover .wing-l, .owl.waving .wing-l { animation: owl-wave 0.9s ease-in-out; }
-.tassel { transform-box: fill-box; transform-origin: top left; animation: owl-tassel 3.6s ease-in-out infinite alternate; }
+.tassel { transform-box: fill-box; transform-origin: top left; }
 
-@keyframes owl-bob { from { transform: translateY(-5px); } to { transform: translateY(5px); } }
+@keyframes owl-bob { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
 @keyframes owl-blink {
   0%, 91%, 100% { transform: scaleY(0.05); }
   94.5% { transform: scaleY(1); }
   97% { transform: scaleY(0.05); }
 }
-@keyframes owl-wave {
-  0% { transform: rotate(0); }
-  25% { transform: rotate(-52deg); }
-  50% { transform: rotate(-8deg); }
-  75% { transform: rotate(-48deg); }
-  100% { transform: rotate(0); }
-}
-@keyframes owl-tassel { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
-
-/* Speech bubble */
-.bubble {
-  position: absolute;
-  top: -64px;
-  left: 12px;
-  z-index: 2;
-  max-width: 250px;
-  background: #fff;
-  border: 3px solid #F1DEB8;
-  border-radius: 18px;
-  padding: 0.5rem 0.8rem;
-  font-family: "Baloo 2", system-ui, sans-serif;
-  font-weight: 700;
-  font-size: 0.92rem;
-  line-height: 1.3;
-  color: #6D28D9;
-  box-shadow: 0 8px 18px rgba(59, 7, 100, 0.18);
-  animation: owl-float 3.2s ease-in-out infinite alternate;
-}
-.tail {
-  position: absolute;
-  bottom: -10px;
-  left: 34px;
-  width: 16px;
-  height: 16px;
-  background: #fff;
-  border-right: 3px solid #F1DEB8;
-  border-bottom: 3px solid #F1DEB8;
-  transform: rotate(45deg);
-  border-bottom-right-radius: 4px;
-}
-@keyframes owl-float { from { transform: translateY(-3px); } to { transform: translateY(3px); } }
-
-.pop-enter-active { animation: owl-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
-.pop-leave-active { animation: owl-pop 0.18s reverse; }
-@keyframes owl-pop { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .bob, .lid, .tassel, .bubble { animation: none !important; }
+  .bob, .lid { animation: none; }
   .lid { transform: scaleY(0); }
 }
 </style>
