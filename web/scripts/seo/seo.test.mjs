@@ -317,7 +317,7 @@ describe("building the site", () => {
     const leaf = await read("learn/plants/leaf/index.html");
     await writeFile(
       join(distDir, "learn/plants/leaf/index.html"),
-      leaf.replace(/<title>.*<\/title>/, "<title>Page not found | Wikido</title>").replace("</main>", '<a href="/learn/nope">x</a><script>1</script><p style="x" onclick="y"></p></main>'),
+      leaf.replace(/<title>.*<\/title>/, "<title>Page not found | Dar-al-Hikmah</title>").replace("</main>", '<a href="/learn/nope">x</a><script>1</script><p style="x" onclick="y"></p></main>'),
     );
     const { errors } = checkSite(distDir);
     for (const want of ["broken link /learn/nope", "script element", "inline style", "inline event handler", "same title"]) {

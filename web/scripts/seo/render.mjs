@@ -360,18 +360,19 @@ ${dates(null, guide.updated)}`;
   });
 }
 
+// Hosting serves this for EVERY unknown address, not only under /learn
 export function notFoundPage({ assets }) {
   return layout({
     assets,
-    title: `Page not found | ${SITE_NAME}`,
-    description: "This page does not exist. Browse the Wikido picture books for children.",
+    title: `Page not found | ${ORG_NAME}`,
+    description: "There is no page at this address. Go to the home page, or browse the Wikido picture books for children.",
     path: "/404",
     noindex: true,
     body: sheet({
-      heading: "This page has turned",
-      inner: html`<p class="lead">We could not find that page. It may have moved, or the address has a typing mistake.</p>
-<p class="cta"><a class="explore" href="/learn">Browse the picture books</a></p>
-<p class="back"><a href="/wikido">Open Wikido</a> · <a href="/">Go to the home page</a></p>`,
+      heading: "Page not found",
+      inner: html`<p class="lead">There is no page at this address. It may have moved, or the address has a typing mistake.</p>
+<p class="cta"><a class="explore" href="/">Go to the home page</a></p>
+<p class="back"><a href="/learn">Browse the picture books</a> · <a href="/wikido">Open Wikido</a></p>`,
     }),
   });
 }
