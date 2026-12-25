@@ -1,45 +1,50 @@
-/* ============ Math Games · Break & Share (loads after style.css) ============ */
+/* ============ Math Games · Break & Share (loads after style.css) ============
+   Mobile first: the plain rules below are a phone held upright. Further down,
+   body.land rearranges them for a phone on its side and body.wide for tablets
+   and computers. Sizes are set from the window by fit() in share.js.        */
 html,body{overflow-x:hidden;overflow-y:auto}
-body.share{
-  min-height:100%;height:auto;--u:5.5px;--bu:4px;
-  background:linear-gradient(160deg,#FFE9C7 0%,#FFF9EC 45%,#DFF3FF 100%) fixed;
-  color:#3a2e39;
-}
-#tools{position:fixed;top:12px;right:14px;z-index:20;display:flex;gap:8px}
+body.share{min-height:100%;height:auto;
+  background:linear-gradient(160deg,#FFE9C7 0%,#FFF9EC 45%,#DFF3FF 100%) fixed;color:#3a2e39}
+
+/* ---------- top bar: home, levels, new number, sound ---------- */
+body.share header{left:6px;top:4px}
+body.share #backBtn{width:44px;height:44px}
+#logo{display:none}
+#tools{position:fixed;top:4px;right:6px;z-index:20;display:flex;gap:4px}
 #tools button{width:44px;height:44px;border:0;border-radius:14px;background:#ffffffe6;font-size:20px;cursor:pointer;box-shadow:0 3px 10px #00000018}
 #tools button:active{transform:scale(.9)}
-
-#play{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:760px;margin:0 auto;padding:64px 12px calc(10px + env(safe-area-inset-bottom));min-height:100vh;min-height:100dvh}
-
-#levels{display:flex;gap:8px;width:100%;justify-content:center}
-.lvl{flex:1;max-width:220px;min-height:44px;border:0;border-radius:999px;background:#ffffffcc;color:#6b5a70;font:600 15px 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 3px 0 #00000012}
-.lvl b{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#EEE3F7;margin-right:4px}
+#levels{position:absolute;top:4px;left:54px;right:102px;display:flex;gap:4px;justify-content:center}
+.lvl{flex:1;min-width:0;min-height:44px;padding:0 4px;border:0;border-radius:16px;background:#ffffffcc;color:#6b5a70;font:600 14px/1.1 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 3px 0 #00000012}
+.lvl b{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;background:#EEE3F7;margin-right:2px}
 .lvl[aria-pressed="true"]{background:#FFC94D;color:#3a2e39}
 .lvl[aria-pressed="true"] b{background:#fff}
 
-#say{margin:0;min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center;background:#fff;border:3px solid #FFC94D;border-radius:22px;padding:4px 16px;font-size:16px;font-weight:600;line-height:1.25;color:#5b4a5e;width:100%;max-width:560px}
+#play{display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:var(--gap);margin:0 auto;
+  padding:52px 6px calc(8px + env(safe-area-inset-bottom));min-height:100vh;min-height:100svh;min-height:100dvh}
+#say{margin:0;flex:none;min-height:var(--sayh);width:100%;display:flex;align-items:center;justify-content:center;text-align:center;background:#fff;border:3px solid #FFC94D;border-radius:22px;padding:2px 8px;font-size:var(--f,18px);font-weight:600;line-height:1.25;color:#5b4a5e}
 
-/* ---------- the number and its blocks ---------- */
-#stage{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:286px}
-#big{font-size:54px;font-weight:700;line-height:1.05;letter-spacing:2px}
+/* ---------- the number and its blocks: hundreds left; number, tens and ones right ---------- */
+#stage{flex:none;width:100%;display:grid;justify-content:center;justify-items:center;column-gap:6px;row-gap:8px;
+  grid-template-columns:var(--hw) var(--rw);grid-template-rows:auto auto 1fr var(--sumh);height:var(--stage)}
+#pile{display:contents}
+#big{grid-area:1 / 2;font-size:var(--n);font-weight:700;line-height:1.05;letter-spacing:1px}
 .d-h{color:#E86A6A}.d-t{color:#2E86C9}.d-o{color:#23885A}
-
-#pile{display:flex;justify-content:center;align-items:flex-end;flex-wrap:wrap;width:100%;min-height:186px;column-gap:4px;row-gap:8px}
-#pile.whole{align-self:center}
-#pile.apart{column-gap:14px}
-.chunk{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:48px;min-height:48px;padding:8px 6px;border:3px solid transparent;border-radius:18px;background:none;font-family:'Fredoka',sans-serif;cursor:grab;touch-action:none;position:relative}
+.c-h{grid-area:1 / 1 / 4 / 2;align-self:center}
+.c-t{grid-area:2 / 2}
+.c-o{grid-area:3 / 2;align-self:start}
+.chunk{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;min-width:48px;min-height:48px;padding:var(--cpy) var(--cpx);border:3px solid transparent;border-radius:18px;background:none;font-family:'Fredoka',sans-serif;cursor:grab;touch-action:none;position:relative}
 #pile.whole .chunk:not(.broken){border-style:dashed;border-color:#d8cbda}
 .chunk.broken{background:#fff;border-color:#e4d8e6;box-shadow:0 5px 0 #00000012}
 .chunk.chosen{border-color:#FFC94D;background:#FFF6D9}
 .chunk.drag{z-index:40;cursor:grabbing;box-shadow:0 14px 24px #00000030}
-.chunk .tag{font-size:24px;font-weight:700;line-height:1;visibility:hidden;pointer-events:none}
+.chunk .tag{font-size:var(--tag);font-weight:700;line-height:1;visibility:hidden;pointer-events:none}
 .chunk.broken .tag{visibility:visible}
 .c-h .tag,.sum.c-h,.part.c-h{color:#C64545}
 .c-t .tag,.sum.c-t,.part.c-t{color:#2673AE}
 .c-o .tag,.sum.c-o,.part.c-o{color:#1D7A4E}
 
 .blocks{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-end;gap:3px;pointer-events:none}
-.c-h .blocks{max-width:calc(var(--u) * 30 + 6px)}
+.c-h .blocks{max-width:var(--pilew)}
 .c-t .blocks{max-width:calc(var(--u) * 9 + 24px)}
 .c-o .blocks{max-width:calc(var(--u) * 5.4 + 6px);min-width:calc(var(--u) * 1.8)}
 
@@ -58,37 +63,47 @@ body.share{
 .blk.t.half{height:calc(var(--u) * 5);background-size:100% 20%}
 .blk.o.half{height:calc(var(--u) * .9)}
 
-#sums{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
-.sum{background:#fff;border-radius:999px;padding:4px 12px;font:500 16px 'Fredoka',sans-serif;white-space:nowrap;box-shadow:0 3px 0 #00000012}
+#sums{grid-area:4 / 1 / 5 / 3;display:flex;width:max-content;justify-content:center;align-items:flex-start;gap:6px}
+.sum{background:#fff;border-radius:999px;padding:4px 9px;font:500 var(--sumf)/1.25 'Fredoka',sans-serif;white-space:nowrap;box-shadow:0 3px 0 #00000012}
+
+/* short phones: tens and ones side by side under the number */
+.pair #stage{grid-template-columns:var(--hw) var(--tw) var(--ow)}
+.pair #big{grid-area:1 / 2 / 2 / 4}
+.pair .c-h{grid-area:1 / 1 / 4 / 2}
+.pair .c-o{grid-area:2 / 3 / 4 / 4}
+.pair #sums{grid-column:1 / 4}
+.pair #joinBox{grid-column:1 / 4}
 
 /* ---------- join ---------- */
-#joinBox{width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:150px}
-.addline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;font-size:26px;font-weight:700}
+#joinBox{grid-area:1 / 1 / 4 / 3;align-self:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.addline{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;font-size:min(max(26px,calc(var(--f) * 1.4)),6.6vw);font-weight:700}
 .part{display:inline-block;background:#fff;border-radius:14px;padding:4px 9px;box-shadow:0 4px 0 #00000012}
 .total-part{background:#2FA86B;color:#fff;animation:grow .45s cubic-bezier(.2,1.8,.4,1)}
-.answer{font:600 clamp(30px,9vw,42px) 'Fredoka',sans-serif;background:#FFF0C7;border-radius:22px;padding:6px 20px;white-space:nowrap;animation:grow .55s .1s cubic-bezier(.2,1.8,.4,1) both}
+.answer{font:600 max(34px,calc(var(--n) * .7)) 'Fredoka',sans-serif;background:#FFF0C7;border-radius:22px;padding:6px 16px;white-space:nowrap;animation:grow .55s .1s cubic-bezier(.2,1.8,.4,1) both}
 @keyframes grow{from{transform:scale(.3);opacity:0}}
+#stage.done #big{visibility:hidden}   /* the full sentence shows the number */
 
 /* ---------- friends ---------- */
-#friends{display:flex;gap:8px;width:100%;max-width:620px;justify-content:center;border-radius:22px;border:3px dashed transparent;padding:2px}
+#friends{--bu:var(--bu2);flex:none;display:flex;gap:var(--fg);width:100%;justify-content:center;border-radius:22px;border:var(--fb) dashed transparent}
+#friends.n3{--bu:var(--bu3)}
 #friends.over{border-color:#FFC94D;background:#FFF3D6aa}
-.friend{flex:1;min-width:0;max-width:290px;display:flex;flex-direction:column;align-items:center}
-.face{font-size:36px;line-height:1.1}
-.basket{width:100%;min-height:148px;display:flex;flex-direction:column;justify-content:flex-end;gap:5px;padding:8px 4px;border:3px solid #C99A5B;border-top-width:7px;border-radius:10px 10px 30px 30px;background:#FFF1DA}
-.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:3px}
+.friend{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto auto 1fr;grid-template-rows:auto auto auto;column-gap:8px;align-items:center;align-content:end}
+.face{grid-area:1 / 1 / 2 / -1;justify-self:center;position:relative;z-index:1;margin-bottom:-14px;font-size:var(--face);line-height:1.1;pointer-events:none}
+.basket{grid-area:2 / 1 / 3 / -1;width:100%;min-width:0;min-height:var(--bh);display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;align-content:flex-end;column-gap:7px;row-gap:6px;padding:8px var(--bpx);border:var(--bbw) solid #C99A5B;border-top-width:7px;border-radius:10px 10px 30px 30px;background:#FFF1DA}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:3px;max-width:100%}
 .row:empty{display:none}
 .basket .blk{--u:var(--bu)}
 .basket .blk.half{box-shadow:0 0 0 2px #FFC94D,0 0 0 3px #3a2e39;margin:0 3px}   /* a ringed piece is a half */
-.total{min-height:28px;margin-top:3px;font-size:18px;font-weight:700;text-align:center;line-height:1.3}
+.total{grid-area:3 / 1 / 4 / -1;justify-self:center;min-height:calc(var(--total) * 1.4);font-size:var(--total);font-weight:700;text-align:center;line-height:1.4;white-space:nowrap}
 
-/* ---------- dock: guesses, join, next ---------- */
-#dock{position:sticky;bottom:8px;z-index:30;display:flex;gap:10px;justify-content:center;align-items:center;width:100%;min-height:72px}
-.guess{flex:1;max-width:150px;min-height:62px;border:0;border-radius:20px;background:#fff;color:#3a2e39;font:700 26px 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 5px 0 #e4dae6}
+/* ---------- dock: guesses, join, next — at the bottom, under the thumbs ---------- */
+#dock{flex:none;position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:calc(var(--dh) * .16);justify-content:center;align-items:center;width:100%;min-height:calc(var(--dh) + 6px)}
+.guess{flex:1;max-width:calc(var(--dh) * 2.6);min-height:var(--dh);border:0;border-radius:calc(var(--dh) * .32);background:#fff;color:#3a2e39;font:700 max(26px,calc(var(--dh) * .42)) 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 5px 0 #e4dae6}
 .guess:active{transform:translateY(3px);box-shadow:0 2px 0 #e4dae6}
 .guess.yes{background:#BFEBD3;box-shadow:0 5px 0 #2FA86B}
 .guess.no{background:#FFE7B3;box-shadow:0 5px 0 #E0A52E}
 .guess:disabled{cursor:default}
-.action{min-height:62px;border:0;border-radius:999px;padding:0 40px;background:#2FA86B;color:#fff;font:600 24px 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 6px 0 #1d7a4e}
+.action{min-height:var(--dh);border:0;border-radius:999px;padding:0 calc(var(--dh) * .65);background:#2FA86B;color:#fff;font:600 max(24px,calc(var(--dh) * .38)) 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 6px 0 #1d7a4e}
 .action:active{transform:translateY(4px);box-shadow:0 2px 0 #1d7a4e}
 
 /* ---------- flying & cracking blocks ---------- */
@@ -102,51 +117,77 @@ body.share{
 .cracker{animation:shiver .35s linear}
 @keyframes shiver{25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
 /* the two halves, side by side, each with what it is worth */
-.halves{position:absolute;display:flex;gap:14px}
-.halfCard{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:96px;padding:10px 8px;background:#fff;border:3px solid #FFC94D;border-radius:18px;box-shadow:0 10px 22px #00000030;animation:grow .3s cubic-bezier(.2,1.6,.4,1)}
-.halfArt{height:84px;display:flex;align-items:center;justify-content:center}
-.halves .blk{--u:8px}
-.halves.t .blk{--u:14px}
-.halves.o .blk{--u:22px}
-.halfValue{font-size:34px;line-height:1;color:#3a2e39}
+.halves{position:absolute;display:flex;gap:calc(var(--f) * .9)}
+.halfCard{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:max(96px,calc(var(--unit) * 13));padding:10px 8px;background:#fff;border:3px solid #FFC94D;border-radius:18px;box-shadow:0 10px 22px #00000030;animation:grow .3s cubic-bezier(.2,1.6,.4,1)}
+.halfArt{height:max(84px,calc(var(--unit) * 12.5));display:flex;align-items:center;justify-content:center}
+.halves .blk{--u:max(8px,calc(var(--unit) * 1.2))}
+.halves.t .blk{--u:max(14px,calc(var(--unit) * 1.5))}
+.halves.o .blk{--u:max(22px,calc(var(--unit) * 3))}
+.halfValue{font-size:max(34px,calc(var(--n) * .65));line-height:1;color:#3a2e39}
 .conf{animation:none}
+
+/* ============ phone on its side: blocks left, baskets and buttons right ============ */
+.land #levels{right:auto;width:var(--lw)}
+.land #say{position:absolute;top:2px;left:calc(62px + var(--lw));right:104px;width:auto}
+.land #play{display:grid;grid-template-columns:var(--leftw) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;column-gap:8px;row-gap:4px;
+  grid-template-areas:"stage friends" "stage dock";align-items:end;justify-items:stretch;padding-top:calc(var(--sayh) + 6px)}
+.land #stage{grid-area:stage;align-self:center}
+.land #friends{grid-area:friends}
+.land #dock{grid-area:dock}
+.land .addline{font-size:22px;gap:3px}
+
+/* ============ tablets and computers ============ */
+body.wide header{left:20px;top:14px}
+body.wide #backBtn{width:40px;height:40px}
+.wide #logo{display:block}
+.wide #tools{top:12px;right:14px;gap:8px}
+.wide #levels{position:static;width:100%;gap:8px}
+.wide .lvl{max-width:220px;border-radius:999px;font-size:clamp(15px,calc(var(--f) * .75),20px)}
+.wide .lvl b{width:22px;height:22px;line-height:22px;margin-right:4px}
+.wide #play{padding:56px var(--px) calc(8px + env(safe-area-inset-bottom))}
+.wide #say{width:min(100%,36em);border-radius:999px;padding:4px 14px}
+.wide #stage{column-gap:0;row-gap:0;height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:calc(var(--n) * 1.05) var(--ph) var(--sumh)}
+.wide #big{grid-area:1 / 1;letter-spacing:2px}
+.wide #pile{grid-area:2 / 1;justify-self:stretch;align-self:stretch;display:flex;justify-content:center;align-items:flex-end;align-content:flex-end;flex-wrap:wrap;column-gap:var(--cg);row-gap:6px}
+.wide #pile.whole{column-gap:calc(var(--cg) * .5)}
+.wide .chunk{align-self:auto}
+.wide #sums{grid-area:3 / 1;width:auto;flex-wrap:wrap}
+.wide #joinBox{grid-area:1 / 1 / 3 / 2}
+.wide .answer{padding:6px 20px}
+.wide.footin .face{grid-area:3 / 2;margin:0}
+.wide.footin .total{grid-area:3 / 3}
+.wide:not(.phone) .basket .r-o{max-width:calc(var(--u) * 3.6 + 9px)}
+/* hundreds on their own line, tens and ones under them */
+.wide.stack #pile::after{content:'';flex-basis:100%;height:0}
+.wide.stack #pile .c-h{order:-1}
+.wide.stack #pile .chunk:not(.c-h){order:1}
+/* title, levels (and on very wide screens the instruction) on one line */
+body.wide.onebar #play{padding-top:8px}
+body.wide.saybar #play{padding-top:calc(8px + max(48px,var(--sayh)) + var(--gap))}
+.wide.onebar #levels{max-width:420px}
+.wide.onebar .lvl{min-height:48px}
+.wide.saybar #levels{position:absolute;top:8px;left:262px;width:360px}
+.wide.saybar #say{position:absolute;top:8px;left:636px;right:124px;width:auto}
+/* number and sums beside the blocks */
+.wide.side #stage{justify-content:center;grid-template-columns:var(--sidew) minmax(0,var(--pw)) var(--spacer);grid-template-rows:calc(var(--n) * 1.1) minmax(0,1fr);height:var(--stage)}
+.wide.side #big{align-self:center}
+.wide.side #pile{grid-area:1 / 2 / 3 / 3;align-content:center}
+.wide.side #sums{grid-area:2 / 1;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:8px}
+.wide.side #joinBox{grid-area:1 / 2 / 3 / 3}
 
 /* ---------- intro ---------- */
 #intro{overflow-y:auto}
-.lvlBig{display:flex;flex-direction:column;align-items:center;width:min(280px,80vw);border:0;border-radius:28px;padding:12px 20px;color:#fff;font:600 26px 'Fredoka',sans-serif;cursor:pointer}
-.lvlBig small{font-size:16px;font-weight:500}
+#intro .ititle{font-size:clamp(44px,min(9vw,12vh),140px)}
+#intro .isub{font-size:clamp(22px,min(5vw,5.5vh),64px)}
+#intro .inote{font-size:clamp(16px,min(4vw,2.8vh),30px)}
+.lvlBig{display:flex;flex-direction:column;align-items:center;width:min(80vw,clamp(280px,48vh,520px));border:0;border-radius:28px;padding:max(12px,1.6vh) 20px;color:#fff;font:600 clamp(26px,4.4vh,52px) 'Fredoka',sans-serif;cursor:pointer}
+.lvlBig small{font-size:.62em;font-weight:500}
 .lvlBig.one{background:#1F8555;box-shadow:0 7px 0 #146040;margin-top:10px}
 .lvlBig.two{background:#B65C12;box-shadow:0 7px 0 #86420a;margin-top:6px}
 .lvlBig:active{transform:translateY(4px)}
 
-/* ---------- sizes ---------- */
-@media (min-width:701px){
-  body.share{--u:6.5px;--bu:5px}
-  #say{font-size:18px}
-  .basket{min-height:170px}
-}
-/* short phones (browser bars eat the height) */
-@media (max-width:700px) and (max-height:760px){
-  body.share{--u:4.5px;--bu:3.2px}
-  #play{gap:4px;padding-top:60px}
-  #stage{min-height:226px}
-  #big{font-size:40px}
-  #pile{min-height:148px}
-  .face{font-size:28px}
-  .basket{min-height:110px}
-}
-/* short desktop windows: keep the whole game on one screen */
-@media (min-width:701px) and (max-height:860px){
-  body.share{--u:5px;--bu:4px}
-  #play{gap:5px;padding-top:58px}
-  #stage{min-height:250px}
-  #big{font-size:44px}
-  #pile{min-height:168px}
-  .face{font-size:28px}
-  .basket{min-height:128px}
-}
 /* joining: the full sentence shows the number, so the big one steps aside */
-#stage.done #big{display:none}
+#stage.done #big{visibility:hidden}
 
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}

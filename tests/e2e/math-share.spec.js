@@ -5,12 +5,25 @@ import { test, expect } from "@playwright/test";
 
 const PAGE = "/games/math/share.html";
 const FROM = "?from=/games";
+// the phone is the main design: upright first, then on its side, then bigger screens
 const SIZES = [
   { width: 375, height: 812 },
+  { width: 360, height: 640 },
   { width: 375, height: 667 },
+  { width: 390, height: 844 },
+  { width: 412, height: 915 },
+  { width: 667, height: 375 },
+  { width: 812, height: 375 },
   { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
   { width: 1280, height: 720 },
+  { width: 1366, height: 650 },
+  { width: 1920, height: 940 },
+  { width: 2560, height: 1300 },
 ];
+
+const isPhone = s => Math.min(s.width, s.height) < 500;
+const screen = s => ({ viewport: s, hasTouch: isPhone(s), isMobile: isPhone(s) });
 
 const body = page => page.locator("body");
 const chunk = (page, place) => page.locator(`.chunk[data-place="${place}"]`);
@@ -35,14 +48,46 @@ async function join(page) {
   await page.click("#btnJoin");
   await expect(body(page)).toHaveAttribute("data-phase", "done");
 }
-// nothing sticks out sideways, and the whole game fits the screen
+// no page scroll, no overlapping parts, nothing spilling out of the play area
 async function expectFits(page) {
-  const o = await page.evaluate(() => ({
-    w: document.documentElement.scrollWidth - innerWidth,
-    h: document.documentElement.scrollHeight - innerHeight,
-  }));
-  expect(o.w, "no sideways overflow").toBeLessThanOrEqual(0);
-  expect(o.h, "fits the screen").toBeLessThanOrEqual(0);
+  const problems = await page.evaluate(() => {
+    const out = [], d = document.documentElement;
+    if (d.scrollWidth > innerWidth || d.scrollHeight > innerHeight) out.push(`page scrolls: ${d.scrollWidth}x${d.scrollHeight}`);
+    const rect = s => document.querySelector(s).getBoundingClientRect();
+    const hit = (a, b) => a.width && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    const parts = ["#backBtn", "#logo", "#tools", "#levels", "#say", "#stage", "#friends", "#dock"];
+    parts.forEach((p, i) => parts.slice(i + 1).forEach(q => { if (hit(rect(p), rect(q))) out.push(`${p} overlaps ${q}`); }));
+    const stage = rect("#stage");
+    const inside = [...document.querySelectorAll("#pile:not([hidden]) .chunk, #sums .sum, #joinBox:not([hidden]) > *")];
+    inside.forEach((e, i) => {
+      const r = e.getBoundingClientRect();
+      if (r.left < -1 || r.right > innerWidth + 1 || r.top < stage.top - 2 || r.bottom > stage.bottom + 3) out.push(`${e.className} leaves the stage`);
+      inside.slice(i + 1).forEach(o => { if (hit(r, o.getBoundingClientRect())) out.push(`${e.className} overlaps ${o.className}`); });
+    });
+    // on a phone: big enough for a child's finger and eyes
+    if (Math.min(innerWidth, innerHeight) < 500) {
+      for (const c of document.querySelectorAll(".chunk")) {
+        const r = c.getBoundingClientRect();
+        if (r.width < 48 || r.height < 48) out.push(`${c.className} too small to touch`);
+      }
+      for (const b of document.querySelectorAll("#dock button")) {
+        const r = b.getBoundingClientRect();
+        if (r.height < 56) out.push("button under 56px");
+        if (r.bottom > innerHeight - 4) out.push("button against the bottom edge");
+      }
+      if (parseFloat(getComputedStyle(document.querySelector("#say")).fontSize) < 18) out.push("instruction under 18px");
+    }
+    return out;
+  });
+  expect(problems).toEqual([]);
+}
+const unit = page => page.evaluate(() => parseFloat(document.body.style.getPropertyValue("--u")));
+// press "new number" until the wanted one comes up
+async function goTo(page, number) {
+  await page.evaluate(n => {
+    for (let i = 0; i < 50000 && document.body.dataset.number !== n; i++) document.querySelector("#btnSkip").click();
+  }, number);
+  await expect(body(page)).toHaveAttribute("data-number", number);
 }
 
 let errors;
@@ -80,42 +125,123 @@ test("468 ÷ 2: intro, break, share by tapping, join", async ({ page }) => {
 });
 
 for (const size of SIZES) {
-  test(`567 ÷ 2 cracks and ends in 283.5, fitting ${size.width}x${size.height}`, async ({ page }) => {
-    await page.setViewportSize(size);
-    await open(page, 2);
-    await expect(page.locator("#big")).toHaveText("567");
-    await expectFits(page);
-    await breakApart(page);
-    await expect(page.locator(".chunk .tag")).toHaveText(["500", "60", "7"]);
-    await expectFits(page);
-    await chunk(page, "h").click();
-    await expectFits(page);
-    await page.click('.guess[data-right="1"]');
-    await expect(page.locator(".halfValue")).toHaveText(["50", "50"]);
-    await expect(page.locator("#say")).toHaveText("100 cracks into 50 and 50.");
-    await expectFits(page);
-    await expect(chunk(page, "h")).toHaveCount(0, { timeout: 15_000 });
-    await expect(page.locator(".halfValue")).toHaveCount(0);
-    await expect(page.locator("#sums .sum")).toHaveText(["500 ÷ 2 = 250"]);
-    await share(page, "t");
-    await chunk(page, "o").click();
-    await page.click('.guess[data-right="1"]');
-    await expect(page.locator(".halfValue")).toHaveText(["0.5", "0.5"]);
-    await expect(page.locator("#say")).toHaveText("1 cracks into 0.5 and 0.5.");
-    await expect(chunk(page, "o")).toHaveCount(0, { timeout: 15_000 });
-    for (const basket of await page.locator(".basket").all()) {
-      await expect(basket.locator(".blk.h.half")).toHaveCount(1); // 100 → 50 + 50
-      await expect(basket.locator(".blk.t.half")).toHaveCount(0); // six tens share evenly
-      await expect(basket.locator(".blk.o.half")).toHaveCount(1); // 1 → 0.5 + 0.5
-    }
-    expect(await totals(page)).toEqual(["250 + 30 + 3.5", "250 + 30 + 3.5"]);
-    await expectFits(page);
-    await join(page);
-    await expect(page.locator(".addline")).toHaveText("250+30+3.5=283.5");
-    await expect(page.locator(".answer")).toHaveText("567 ÷ 2 = 283.5");
-    await expectFits(page);
+  test.describe(() => {
+    test.use(screen(size));
+
+    test(`567 ÷ 2 cracks and ends in 283.5, fitting ${size.width}x${size.height}`, async ({ page }) => {
+      await open(page, 2);
+      await expect(page.locator("#big")).toHaveText("567");
+      await expectFits(page);
+      await breakApart(page);
+      await expect(page.locator(".chunk .tag")).toHaveText(["500", "60", "7"]);
+      await expectFits(page);
+      await chunk(page, "h").click();
+      await expectFits(page);
+      await page.click('.guess[data-right="1"]');
+      await expect(page.locator(".halfValue")).toHaveText(["50", "50"]);
+      await expect(page.locator("#say")).toHaveText("100 cracks into 50 and 50.");
+      await expectFits(page);
+      await expect(chunk(page, "h")).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.locator(".halfValue")).toHaveCount(0);
+      await expect(page.locator("#sums .sum")).toHaveText(["500 ÷ 2 = 250"]);
+      await share(page, "t");
+      await chunk(page, "o").click();
+      await page.click('.guess[data-right="1"]');
+      await expect(page.locator(".halfValue")).toHaveText(["0.5", "0.5"]);
+      await expect(page.locator("#say")).toHaveText("1 cracks into 0.5 and 0.5.");
+      await expect(chunk(page, "o")).toHaveCount(0, { timeout: 15_000 });
+      for (const basket of await page.locator(".basket").all()) {
+        await expect(basket.locator(".blk.h.half")).toHaveCount(1); // 100 → 50 + 50
+        await expect(basket.locator(".blk.t.half")).toHaveCount(0); // six tens share evenly
+        await expect(basket.locator(".blk.o.half")).toHaveCount(1); // 1 → 0.5 + 0.5
+      }
+      expect(await totals(page)).toEqual(["250 + 30 + 3.5", "250 + 30 + 3.5"]);
+      await expectFits(page);
+      await join(page);
+      await expect(page.locator(".addline")).toHaveText("250+30+3.5=283.5");
+      await expect(page.locator(".answer")).toHaveText("567 ÷ 2 = 283.5");
+      await expectFits(page);
+    });
   });
 }
+
+// the busiest rounds there are: the most blocks in the pile and in the baskets
+for (const size of SIZES) {
+  test.describe(() => {
+    test.use(screen(size));
+
+    test(`worst-case numbers fit every phase at ${size.width}x${size.height}`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const units = [];
+      for (const [level, number, friends] of [[2, "999", 2], [1, "888", 2], [1, "999", 3]]) {
+        await open(page, level);
+        await goTo(page, number);
+        await expect(body(page)).toHaveAttribute("data-friends", String(friends));
+        units.push(await unit(page));
+        await expectFits(page);
+        await breakApart(page);
+        await expectFits(page);
+        for (const place of ["o", "t", "h"]) { // hundreds last: the tallest the screen gets
+          await chunk(page, place).click();
+          await expectFits(page);
+          await page.click('.guess[data-right="1"]');
+          await expect(chunk(page, place)).toHaveCount(0, { timeout: 20_000 });
+          await expectFits(page);
+        }
+        await join(page);
+        await expectFits(page);
+      }
+      expect(new Set(units).size, "blocks stay the same size from round to round").toBe(1);
+    });
+  });
+}
+
+test("a phone gives the blocks and baskets the room", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, 2);
+  const box = sel => page.locator(sel).first().boundingBox();
+  expect((await box("#pile .blk.o")).width, "single cube").toBeGreaterThanOrEqual(12);
+  expect((await box("#pile .blk.h")).width, "hundred block").toBeGreaterThanOrEqual(70);
+  expect((await box(".basket")).height, "basket").toBeGreaterThanOrEqual(225);
+});
+
+test("fills a 1920x940 screen with child-sized things", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 940 });
+  await open(page, 2);
+  const height = async sel => (await page.locator(sel).first().boundingBox()).height;
+  const font = sel => page.locator(sel).evaluate(e => parseFloat(getComputedStyle(e).fontSize));
+  expect(await height("#pile .blk.o"), "single cube").toBeGreaterThanOrEqual(26);
+  expect(await font("#say"), "instruction").toBeGreaterThanOrEqual(26);
+  expect(await font("#big"), "big number").toBeGreaterThanOrEqual(90);
+  const friends = await page.locator("#friends").boundingBox();
+  expect(friends.width / 1920, "width used").toBeGreaterThanOrEqual(.75);
+  const cube = await height("#pile .blk.o");
+  await breakApart(page);
+  await chunk(page, "o").click();
+  expect(await height(".guess"), "guess button").toBeGreaterThanOrEqual(80);
+  const top = (await page.locator("#backBtn").boundingBox()).y;
+  const dock = await page.locator("#dock").boundingBox();
+  expect((dock.y + dock.height - top) / 940, "height used").toBeGreaterThanOrEqual(.9);
+  await page.click('.guess[data-right="1"]');
+  await expect(chunk(page, "o")).toHaveCount(0, { timeout: 15_000 });
+  expect(await height(".basket .blk.o"), "same size in the basket").toBeCloseTo(cube, 0);
+});
+
+test("turning or resizing the screen mid-round reflows cleanly", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 940 });
+  await open(page, 2);
+  await goTo(page, "999");
+  await breakApart(page);
+  await share(page, "t");
+  for (const size of [{ width: 375, height: 812 }, { width: 1024, height: 768 }, { width: 768, height: 1024 }, { width: 1920, height: 940 }]) {
+    await page.setViewportSize(size);
+    await expectFits(page);
+  }
+  await share(page, "h");
+  await share(page, "o");
+  await join(page);
+  await expect(page.locator(".answer")).toHaveText("999 ÷ 2 = 499.5");
+});
 
 test("dragging pulls a chunk off and shares it; a stray drop does nothing", async ({ page }) => {
   await open(page, 2);
