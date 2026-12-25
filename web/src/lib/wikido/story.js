@@ -1,26 +1,60 @@
 // Story mode: a chapter of the book told picture by picture. Pure helpers —
 // what is said, in what order, and where the camera looks.
 import { bookPages, sentences } from "./book.js";
+import { tripGroups } from "./trip.js";
 
 // A "beat" is one thing said: a page's narration, then each of its spots.
 // The story tells everything, the fact included.
-export function storyBeats(pack) {
-  return bookPages(pack).flatMap((sceneId, n) => {
-    const scene = pack.scenes[sceneId];
-    return [
-      { sceneId, n, k: 0, spot: null, head: scene.title, body: scene.narration || "", audio: scene.audio || "" },
-      ...(scene.hotspots || []).map((spot, i) => ({
-        sceneId,
-        n,
-        k: i + 1,
-        spot,
-        head: spot.info?.title || spot.label,
-        body: [...(spot.info?.body || []), spot.info?.fact ? `Fun fact! ${spot.info.fact}` : ""].filter(Boolean).join(" "),
-        audio: spot.audio || "",
-      })),
-    ];
-  });
+const spotWords = (spot) => ({
+  head: spot.info?.title || spot.label,
+  body: [...(spot.info?.body || []), spot.info?.fact ? `Fun fact! ${spot.info.fact}` : ""].filter(Boolean).join(" "),
+  audio: spot.audio || "",
+});
+
+function pictureBeats(pack, sceneId, n) {
+  const scene = pack.scenes[sceneId];
+  return [
+    { sceneId, n, k: 0, spot: null, head: scene.title, body: scene.narration || "", audio: scene.audio || "" },
+    ...(scene.hotspots || []).map((spot, i) => ({ sceneId, n, k: i + 1, spot, ...spotWords(spot) })),
+  ];
 }
+
+export function storyBeats(pack) {
+  return bookPages(pack).flatMap((sceneId, n) => pictureBeats(pack, sceneId, n));
+}
+
+/**
+ * A globe world's story is a trip round the world: the Earth, then for each
+ * place its pin (told on the globe: `globe: true`) and the pictures inside it.
+ * → { beats, places: [{ spot, continent, image }] }; `place` indexes `places`.
+ */
+export function globeStory(pack) {
+  const rootId = pack.rootSceneId;
+  const hub = pack.scenes[rootId];
+  const stops = tripGroups(hub, pack.id).flatMap((g) => g.spots.map((spot) => ({ spot, continent: g.name })))
+    .filter(({ spot }) => pack.scenes[spot.childSceneId]);
+  // every place keeps its own pictures for its own stop
+  const seen = new Set([rootId, ...stops.map((s) => s.spot.childSceneId)]);
+  const beats = [{ sceneId: rootId, n: 0, k: 0, place: -1, globe: true, spot: null, head: pack.title || hub.title, body: hub.narration || "", audio: hub.audio || "" }];
+  const places = [];
+  let n = 0;
+  stops.forEach(({ spot, continent }, place) => {
+    beats.push({ sceneId: rootId, n: ++n, k: 0, place, globe: true, spot, ...spotWords(spot) });
+    seen.delete(spot.childSceneId);
+    for (const sceneId of bookPages(pack, spot.childSceneId, seen)) {
+      if (!pack.scenes[sceneId].image?.src) continue;
+      n += 1;
+      beats.push(...pictureBeats(pack, sceneId, n).map((b) => ({ ...b, place })));
+    }
+    places.push({ spot, continent, image: pack.scenes[spot.childSceneId].image?.src || "" });
+  });
+  return { beats, places };
+}
+
+// how close the story's camera comes to a place, and the zoom that leaves its
+// pin showing when the child lands back on the globe
+export const FLIGHT_ZOOM = { continent: 1.3, country: 3, city: 7, location: 10 };
+export const LANDING_ZOOM = { continent: 1, country: 1.75, city: 2.7, location: 4 };
 
 // a long sentence is shown a phrase at a time, so it never buries the picture
 const LONG = 70;

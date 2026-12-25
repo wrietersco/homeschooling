@@ -17,11 +17,11 @@ export function chapterTheme(topicId) {
 
 // Scene ids in reading order: the root, then depth-first along this world's own
 // doorways (including doorways that only a perspective picture has). Perspective
-// pictures are ways of looking, not pages.
-export function bookPages(pack) {
+// pictures are ways of looking, not pages. `from` and `seen` let a caller read
+// one branch at a time.
+export function bookPages(pack, from = pack?.rootSceneId, seen = new Set()) {
   const scenes = pack?.scenes || {};
   const out = [];
-  const seen = new Set();
   (function walk(id) {
     const scene = scenes[id];
     if (!scene || seen.has(id) || scene.perspectiveOf) return;
@@ -31,15 +31,17 @@ export function bookPages(pack) {
     for (const view of views) {
       for (const h of view.hotspots || []) if (h.childSceneId && !h.childTopicId) walk(h.childSceneId);
     }
-  })(pack?.rootSceneId);
+  })(from);
   return out;
 }
 
-// Contents tiles: the root's own doorways, one level down.
+// Contents tiles: the root's own doorways, one level down. A scene that two
+// doorways open is shown once.
 export function chapterTiles(root, childById) {
-  return (root?.hotspots || [])
-    .filter((h) => h.childSceneId && !h.childTopicId && childById(h.childSceneId)?.image?.src)
-    .map((h) => childById(h.childSceneId))
+  const ids = (root?.hotspots || []).filter((h) => h.childSceneId && !h.childTopicId).map((h) => h.childSceneId);
+  return [...new Set(ids)]
+    .map((id) => childById(id))
+    .filter((s) => s?.image?.src)
     .map((s) => ({ id: s.id, title: s.title, img: s.image.src }));
 }
 

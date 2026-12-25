@@ -118,3 +118,11 @@ describe("factAudio, the recording of a fact on its own", () => {
     expect(merged.scenes.two.hotspots[0]).toMatchObject({ factAudio: "https://x/fact.mp3", bodyAudio: "https://x/body.mp3", info: { fact: "A new fact." } });
   });
 });
+
+describe("contents tiles", () => {
+  it("shows a scene once even when two spots open it", () => {
+    const root = { hotspots: [{ childSceneId: "star" }, { childSceneId: "moon" }, { childSceneId: "star" }, { childSceneId: "far", childTopicId: "other" }] };
+    const scene = (id) => ({ id, title: id, image: { src: `/${id}.jpg` } });
+    expect(chapterTiles(root, scene).map((t) => t.id)).toEqual(["star", "moon"]);
+  });
+});
