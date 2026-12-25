@@ -18,6 +18,12 @@
     "public": "web/dist",
     "trailingSlash": false,
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "redirects": [
+      { "source": "/learn/pakistans-wonders", "destination": "/learn/our-earth/pakistan-land-of-mountains-and-flavor", "type": 302 },
+      { "source": "/learn/pakistans-wonders/**", "destination": "/learn/our-earth/pakistan-land-of-mountains-and-flavor", "type": 302 },
+      { "source": "/wikido/pakistans-wonders", "destination": "/wikido/our-earth/pakistan-land-of-mountains-and-flavor", "type": 302 },
+      { "source": "/wikido/pakistans-wonders/**", "destination": "/wikido/our-earth/pakistan-land-of-mountains-and-flavor", "type": 302 }
+    ],
     "rewrites": [
       { "source": "/@(login|subscription|onboarding|dashboard|profile|guardians|children|skills|guide|phonics|explore|games|curriculum|syllabus|planner|session)", "destination": "/index.html" },
       { "source": "/@(wikido|platform|activity|invite|play)", "destination": "/index.html" },
