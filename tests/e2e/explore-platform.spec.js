@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 
@@ -37,7 +38,7 @@ async function signInAsSuperadmin(page) {
 const field = (card, label) => card.locator("label", { hasText: new RegExp(`^${label}`) }).locator("select, input, textarea").first();
 
 async function openExploreCard(page) {
-  await page.locator("header.nav").getByRole("link", { name: "Platform" }).click();
+  await clickNav(page, "Platform");
   await page.getByRole("button", { name: "LLM config" }).click();
   const card = page.locator(".llm-card", { has: page.locator("code.agent-key", { hasText: /^explore$/ }) });
   await expect(card).toBeVisible({ timeout: 60_000 });
@@ -47,7 +48,7 @@ async function openExploreCard(page) {
 test("Models & pricing tab shows every text, speech and image model with its price, and flags retired models", async ({ page }) => {
   test.setTimeout(180_000);
   await signInAsSuperadmin(page);
-  await page.locator("header.nav").getByRole("link", { name: "Platform" }).click();
+  await clickNav(page, "Platform");
   await page.getByRole("button", { name: "Models & pricing" }).click();
 
   // Text models: all 25 (incl. the newest Gemini 3.x and OpenAI GPT-5.6 / GPT-6), grouped by provider, with per-1M-token input / output.
@@ -106,7 +107,7 @@ test("Models & pricing tab shows every text, speech and image model with its pri
 test("Live models tab lists every Live model with pricing and what Explore currently uses", async ({ page }) => {
   test.setTimeout(180_000);
   await signInAsSuperadmin(page);
-  await page.locator("header.nav").getByRole("link", { name: "Platform" }).click();
+  await clickNav(page, "Platform");
   await page.getByRole("button", { name: "Models & pricing" }).click();
 
   // Conversational models (selectable as the buddy): 6 rows.
@@ -138,7 +139,7 @@ test("Live models tab lists every Live model with pricing and what Explore curre
 test("LLM config defaults to the latest image model and offers every current model", async ({ page }) => {
   test.setTimeout(180_000);
   await signInAsSuperadmin(page);
-  await page.locator("header.nav").getByRole("link", { name: "Platform" }).click();
+  await clickNav(page, "Platform");
   await page.getByRole("button", { name: "LLM config" }).click();
   const cardFor = (key) => page.locator(".llm-card", { has: page.locator("code.agent-key", { hasText: new RegExp(`^${key}$`) }) });
 

@@ -2,7 +2,7 @@
 // Membership/role for access decisions is enforced server-side by Security
 // Rules; this store just drives UI and routing.
 import { defineStore } from "pinia";
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import {
   onAuthStateChanged,
   signOut,
@@ -105,8 +105,18 @@ export const useAuthStore = defineStore("auth", () => {
     const cred = await signInWithPopup(auth, new GoogleAuthProvider());
     return cred.user;
   }
+  // Resolves only once the store shows nobody signed in. Callers navigate
+  // straight afterwards, and the route guard must not see the old user.
   async function logout() {
     await signOut(auth);
+    if (!user.value) return;
+    await new Promise((resolve) => {
+      const stop = watch(user, (u) => {
+        if (u) return;
+        stop();
+        resolve();
+      });
+    });
   }
   // Pull fresh custom claims after a server-side claim change (e.g. onboarding).
   async function refreshClaims() {

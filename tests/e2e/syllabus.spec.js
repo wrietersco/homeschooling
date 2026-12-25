@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Phase 5: the syllabus UI is reachable, requires an active curriculum,
@@ -23,7 +24,7 @@ async function registerAndOnboard(page) {
 
 test("syllabus page is reachable via nav", async ({ page }) => {
   await registerAndOnboard(page);
-  await page.locator("header.nav").getByRole("link", { name: "Syllabus" }).click();
+  await clickNav(page, "Syllabus");
   await expect(page).toHaveURL(/\/syllabus$/);
   await expect(page.getByRole("heading", { name: "Your Activities" })).toBeVisible();
 });

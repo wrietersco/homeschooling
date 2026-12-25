@@ -153,6 +153,19 @@ describe("AppNav closing and sign-out", () => {
     expect(wrapper.find(".panel").exists()).toBe(false);
   });
 
+  it("keeps a menu open when the first page arrives late", async () => {
+    signIn();
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: PATHS.map((path) => ({ path, component: { template: "<div />" } })),
+    });
+    wrapper = mount(AppNav, { global: { plugins: [router] }, attachTo: document.body });
+    await wrapper.find(".learning-toggle").trigger("click");
+    await router.push("/dashboard");
+    await flushPromises();
+    expect(wrapper.find(".panel").exists()).toBe(true);
+  });
+
   it("goes to / after signing out", async () => {
     signIn();
     const { router } = await mountNav("/planner");

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 
@@ -48,7 +48,9 @@ function onKeydown(e) {
   opener?.focus();
 }
 
-watch(() => route.fullPath, closeAll);
+// Close on navigation, but not when the first page arrives: on a slow load the
+// header is usable before then, and a menu just opened must stay open.
+const stopClosing = router.afterEach((to, from) => { if (from.matched.length) closeAll(); });
 
 async function signOut() {
   closeAll();
@@ -61,6 +63,7 @@ onMounted(() => {
   document.addEventListener("keydown", onKeydown);
 });
 onBeforeUnmount(() => {
+  stopClosing();
   document.removeEventListener("click", onDocClick);
   document.removeEventListener("keydown", onKeydown);
 });
