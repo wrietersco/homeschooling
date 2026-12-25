@@ -1,4 +1,10 @@
-@import "@fontsource-variable/fraunces/soft.css";
+@import "@fontsource/baloo-2/latin-600.css";
+@import "@fontsource/baloo-2/latin-700.css";
+@import "@fontsource/baloo-2/latin-800.css";
+@import "@fontsource/baloo-2/latin-ext-600.css";
+@import "@fontsource/baloo-2/latin-ext-700.css";
+@import "@fontsource/baloo-2/latin-ext-800.css";
+@import "@fontsource-variable/nunito/wght.css";
 
 :root {
   /* Baby color swatches */
@@ -27,17 +33,6 @@
   --text:  #3B0764;
   --text2: #4B5563;
   --muted: #9CA3AF;
-
-  /* Home and navigation: flat plum accent on a near-white page. All text
-     pairings here pass WCAG AA. */
-  --ink:           #2A1B45;
-  --ink-2:         #514A66;
-  --paper:         #FAF8FD;
-  --line:          #E6E0F0;
-  --accent:        #6D28D9;
-  --accent-strong: #5B21B6;
-  --accent-wash:   #F1EAFD;
-  --font-display:  "Fraunces Variable", Georgia, serif;
 }
 
 * { box-sizing: border-box; }
