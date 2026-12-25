@@ -31,6 +31,6 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: "jsdom",
     globals: true,
-    include: ["src/**/*.{test,spec}.{js,mjs}", "vite/**/*.{test,spec}.{js,mjs}"],
+    include: ["src/**/*.{test,spec}.{js,mjs}", "vite/**/*.{test,spec}.{js,mjs}", "scripts/**/*.{test,spec}.mjs"],
   },
 }));

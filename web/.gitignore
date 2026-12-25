@@ -6,3 +6,6 @@ dist
 !.env.example
 .vite
 coverage
+
+# search-page picture derivatives (rebuilt as needed)
+.seo-cache/

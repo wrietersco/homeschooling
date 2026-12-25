@@ -569,3 +569,34 @@ Wikido is public: no sign-in. Firestore rules let anyone read PUBLISHED worlds
 (world and scene documents); drafts, `editBackups` and all writes are
 superadmin-only. No callable is open to anonymous visitors, so they hear the
 recordings, and the device's own voice where there is none.
+
+## Search pages (`/learn`)
+
+`npm run build` writes static, script-free pages into `web/dist` after Vite, so
+search engines and AI answer engines can read Wikido. Code:
+`web/scripts/build-seo.mjs`, `web/scripts/seo/`.
+
+- **What:** `/learn`, `/learn/<topic>`, `/learn/<topic>/<scene>` (a perspective
+  has its own page), `/learn/guides/<slug>`, `sitemap.xml`, `robots.txt`,
+  `llms.txt`, `404.html`, and a copy of the app shell at every `/wikido/...`
+  address with its own title, social card and canonical.
+- **Source:** published worlds read anonymously from Firestore, with the app's
+  own precedence (published copy, else bundled pack), validation and
+  reachability. New or edited worlds appear at the **next build and deploy**.
+- **Left out:** drafts, `EXCLUDED_TOPICS` in `scripts/seo/config.mjs`
+  (`pakistan-a-trust`, pending religious-wording review), and scenes under 100
+  words (listed in the build log).
+- **The build fails** (rather than publishing a partial site) when Firestore or
+  a picture cannot be read, a published world with no bundled copy is invalid, a
+  guide keeps fewer than three items, or `check-seo.mjs` finds a broken link,
+  missing media, duplicate title, bad JSON-LD or leaked excluded content.
+- **Guides:** edit `scripts/seo/guides.mjs`. Facts and answers are references to
+  scenes and spots, so they always match what Wikido says.
+- **Pictures** are cached (derivatives only) in `web/.seo-cache`; delete it any
+  time.
+- **Offline:** `SEO_RECORD=snap.json` saves what Firestore answered,
+  `SEO_FIXTURE=snap.json` replays it (with blank pictures; guides then need the
+  same worlds).
+- **Hosting** must serve `404.html` for unknown `/learn/**`, and `/learn` under
+  `default-src 'none'` (self images, styles, fonts; media self and
+  `firebasestorage.googleapis.com`).

@@ -40,6 +40,7 @@ import { moodForScene } from "@/lib/wikido/music";
 import WikidoPerspectiveHall from "@/components/wikido/WikidoPerspectiveHall.vue";
 import { sceneLenses, baseSceneId, MAIN_LENS } from "../../../functions/lib/wikidoPerspectives.js";
 import { preloadImage } from "@/lib/wikido/lensTransition";
+import { APP_TITLE, wikidoPageTitle } from "@/lib/wikido/pageTitle";
 
 // The URL is the single source of truth for WHERE the child is (world, scene,
 // open card, globe camera, narration panel): every navigation pushes a route,
@@ -449,7 +450,15 @@ watch(
   { immediate: true },
 );
 
+// the tab names the place being read, and goes back to the app's name on leaving
+watch(
+  () => wikidoPageTitle({ topicId: loc.value.topicId, topic: topic.value, scene: scene.value }),
+  (title) => { if (title) document.title = title; },
+  { immediate: true },
+);
+
 onBeforeUnmount(() => {
+  document.title = APP_TITLE;
   stop();
   clearTimeout(camTimer);
   clearTimeout(toastTimer);
