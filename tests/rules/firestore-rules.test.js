@@ -8,7 +8,7 @@ import {
   assertFails,
   assertSucceeds,
 } from "@firebase/rules-unit-testing";
-import { setDoc, getDoc, doc, deleteDoc, updateDoc, Timestamp, collection, getDocs, orderBy, query, where } from "firebase/firestore";
+import { setDoc, getDoc, doc, deleteDoc, updateDoc, Timestamp, collection, getDocs, orderBy, query, where, limit, collectionGroup } from "firebase/firestore";
 
 // Run via:  firebase emulators:exec --only firestore "node --test tests/rules/*.test.js"
 // (the exec wrapper sets FIRESTORE_EMULATOR_HOST).
@@ -409,4 +409,42 @@ test("server-maintained meta documents are read-only for families, the rest stay
   const admin = db("rootAdmin", { platformRole: "superadmin" });
   for (const id of counters) await assertSucceeds(setDoc(doc(admin, "families", FAM_A, "meta", id), { n: 0 }));
   await assertSucceeds(deleteDoc(doc(admin, "families", FAM_A, "meta", "usage")));
+});
+
+test("player links: fetched by exact id while usable, never listed by visitors, strangers or other families", async () => {
+  const now = Date.now();
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), "families", FAM_A, "playerTokens", "live"), { expiresAtMs: now + 3_600_000, familyId: FAM_A });
+  });
+  const tokens = (client) => collection(client, "families", FAM_A, "playerTokens");
+  const anon = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(anon, "families", FAM_A, "playerTokens", "live")));
+  for (const client of [anon, db("stranger"), db("ownerB"), db("parentA"), db("ownerA")]) {
+    await assertFails(getDocs(tokens(client)));
+    await assertFails(getDocs(query(tokens(client), limit(1))));
+    await assertFails(getDocs(query(tokens(client), where("expiresAtMs", ">", now + 60_000))));
+    await assertFails(getDocs(query(tokens(client), where("familyId", "==", FAM_A), limit(1))));
+    await assertFails(getDocs(collectionGroup(client, "playerTokens")));
+    await assertFails(getDocs(query(collectionGroup(client, "playerTokens"), where("familyId", "==", FAM_A), limit(1))));
+  }
+  // a parent can still make and remove a link; outsiders and viewers cannot
+  const link = (client) => doc(client, "families", FAM_A, "playerTokens", "new");
+  for (const client of [anon, db("stranger"), db("ownerB"), db("viewerA")]) {
+    await assertFails(setDoc(link(client), { expiresAtMs: now + 3_600_000, familyId: FAM_A }));
+    await assertFails(deleteDoc(doc(client, "families", FAM_A, "playerTokens", "live")));
+  }
+  await assertSucceeds(setDoc(link(db("parentA")), { expiresAtMs: now + 3_600_000, familyId: FAM_A }));
+  await assertSucceeds(deleteDoc(link(db("parentA"))));
+
+  // an inactive family's link stops working: lapsed subscription, then suspension
+  const get = () => getDoc(doc(anon, "families", FAM_A, "playerTokens", "live"));
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), "families", FAM_A, "billing", "subscription"), { endsAt: Timestamp.fromMillis(now - 1000) });
+  });
+  await assertFails(get());
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await updateDoc(doc(ctx.firestore(), "families", FAM_A, "billing", "subscription"), { endsAt: Timestamp.fromMillis(now + 3_600_000) });
+    await updateDoc(doc(ctx.firestore(), "families", FAM_A), { status: "disabled" });
+  });
+  await assertFails(get());
 });

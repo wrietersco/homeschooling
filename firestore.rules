@@ -223,14 +223,19 @@ service cloud.firestore {
       match /subjectPlans/{path=**} { allow read: if canRead(familyId); allow write: if isSuperAdmin(); }
       match /calendarDays/{path=**}        { allow read: if canRead(familyId); allow write: if writable(familyId); }
       match /scheduleTemplates/{path=**}  { allow read: if canRead(familyId); allow write: if writable(familyId); }
-      // Player tokens are publicly readable — the token ID is an unguessable UUID
-      // that functions as a capability credential for the child's unauthenticated
-      // device. Expiry is enforced server-side here (audit #6): a token with an
-      // expiresAtMs in the past is no longer readable. Tokens written before this
-      // field existed (no expiresAtMs) remain readable for backward compatibility.
+      // Player tokens: the token ID is an unguessable UUID that functions as a
+      // capability credential for the child's unauthenticated device, so it can
+      // be fetched by exact id but not listed. Expiry is enforced server-side
+      // here (audit #6): a token with an expiresAtMs in the past is no longer
+      // readable. Tokens written before this field existed (no expiresAtMs)
+      // remain readable for backward compatibility.
       match /playerTokens/{tokenId} {
-        allow read: if familyActive(familyId) && subscribed(familyId) &&
-          (!('expiresAtMs' in resource.data) || resource.data.expiresAtMs > request.time.toMillis());
+        function usable() {
+          return familyActive(familyId) && subscribed(familyId) &&
+            (!('expiresAtMs' in resource.data) || resource.data.expiresAtMs > request.time.toMillis());
+        }
+        allow get: if usable();
+        allow list: if isSuperAdmin() && usable();
         allow write: if writable(familyId);
       }
       // Sound Splash attempt log: append-only, one compact record per settled
