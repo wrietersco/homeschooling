@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Real end-to-end Gemini Live conversation for /explore. Needs a GEMINI_API_KEY
@@ -29,7 +30,7 @@ async function registerAndOnboard(page) {
 test("the companion greets the child by name in a live voice session", async ({ page }) => {
   test.setTimeout(120_000);
   await registerAndOnboard(page);
-  await page.locator("header.nav").getByRole("link", { name: "Children" }).click();
+  await clickNav(page, "Children");
   await page.getByRole("button", { name: "Add child" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Hadi");
   await page.getByLabel("Strengths").fill("loves space and rockets");
@@ -37,8 +38,7 @@ test("the companion greets the child by name in a live voice session", async ({ 
   await expect(page.getByText("Hadi")).toBeVisible();
 
   // Explore lives behind the GAMES dropdown in the nav.
-  await page.locator("header.nav").getByRole("button", { name: "Games" }).click();
-  await page.locator("header.nav").getByRole("link", { name: "Explore" }).click();
+  await clickNav(page, "Explore");
   await page.getByRole("button", { name: "Start talking" }).click();
   await expect(page.locator(".ex-buddy")).toBeVisible({ timeout: 30_000 });
   // Gemini's spoken greeting is captioned (output transcription).

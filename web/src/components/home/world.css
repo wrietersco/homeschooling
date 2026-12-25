@@ -1,0 +1,142 @@
+/* The painted home and visitor page. Everything is under .world / .world-phone
+   so these names cannot leak into other pages. */
+.world, .world-phone {
+  --ink: #3A2745; --soft: #6A5570; --cream: #FFF8EC; --cream2: #FFFDF8; --honey: #FFD98A;
+  --lift: 0 10px 28px rgba(74, 46, 60, .28), 0 2px 6px rgba(74, 46, 60, .16);
+  color: var(--ink); font-family: "Nunito Variable", system-ui, sans-serif; font-weight: 600;
+}
+.world h1, .world h2, .world h3, .world p, .world ul, .world ol,
+.world-phone h1, .world-phone h2, .world-phone h3, .world-phone p, .world-phone ul, .world-phone ol { margin: 0; padding: 0; }
+.world ul, .world ol, .world-phone ul, .world-phone ol { list-style: none; }
+.world button, .world-phone button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+.world a, .world-phone a { color: inherit; text-decoration: none; }
+.world :focus-visible, .world-phone :focus-visible { outline: 3px solid #4B1E8A; outline-offset: 2px; box-shadow: 0 0 0 6px #fff; }
+
+/* The stage keeps the picture's shape, so % positions stay on the landmarks. */
+.world {
+  position: relative; height: calc(100vh - 64px); height: calc(100dvh - 64px); min-height: 600px;
+  overflow: hidden; container-type: size; background: #8DB163;
+}
+.world .stage, .world .greeter { --w: max(100cqw, 100cqh * 1.79167); --x: min(0px, 100cqw - var(--w) * .955); }
+.world .stage {
+  position: absolute; width: var(--w); height: calc(var(--w) / 1.79167);
+  left: var(--x); top: calc((100cqh - var(--w) / 1.79167) * .5);
+}
+.world .scene { display: block; width: 100%; height: 100%; }
+
+.world .spot { position: absolute; z-index: 2; }
+/* an open choice sits above the owl */
+.world .spot.open { z-index: 6; }
+.world .place { position: relative; display: block; width: 100%; height: 100%; border-radius: 42%; }
+/* the landmark itself, cut from the same picture, rising on hover and focus */
+.world .lift {
+  position: absolute; inset: 0; background-repeat: no-repeat; opacity: 0; pointer-events: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 68%, transparent); mask-image: radial-gradient(closest-side, #000 68%, transparent);
+  filter: brightness(1.14) saturate(1.18); transition: opacity .2s, transform .35s cubic-bezier(.3, 1.6, .4, 1);
+}
+.world .place::before {
+  content: ""; position: absolute; inset: -12%; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .25s;
+  background: radial-gradient(closest-side, transparent 45%, rgba(255, 226, 120, .85) 72%, transparent);
+}
+.world .place:hover::before, .world .place:focus-visible::before, .world .place[aria-expanded="true"]::before { opacity: 1; }
+.world .place:hover .lift, .world .place:focus-visible .lift, .world .place[aria-expanded="true"] .lift {
+  opacity: 1; transform: translateY(-14px) scale(1.1);
+}
+.world .label, .world-phone .label {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px; background: var(--cream);
+  box-shadow: var(--lift); font: 700 clamp(16px, 1.15vw, 21px)/1.3 "Baloo 2", system-ui, sans-serif; white-space: nowrap;
+}
+.world .label small, .world-phone .label small {
+  padding: 1px 8px; border-radius: 999px; background: #EFE4FF; color: #4B2478; font: 800 12px/1.4 "Nunito Variable", system-ui, sans-serif;
+}
+.world .place .label {
+  position: absolute; left: 50%; bottom: -6px; translate: -50% 0; min-height: 36px;
+  transition: transform .35s cubic-bezier(.3, 1.6, .4, 1), background .2s;
+}
+.world .place:hover .label, .world .place:focus-visible .label, .world .place[aria-expanded="true"] .label {
+  transform: translateY(-9px) scale(1.14); background: var(--honey);
+}
+.world .place:focus-visible { outline: 3px solid #fff; box-shadow: 0 0 0 6px #4B1E8A; }
+
+.world .choice, .world-phone .choice { background: var(--cream2); border-radius: 20px; box-shadow: var(--lift); padding: 8px; }
+.world .choice { position: absolute; z-index: 6; left: 50%; top: calc(100% + 14px); translate: -50% 0; min-width: 190px; }
+.world .choice a, .world-phone .choice a { display: flex; align-items: center; min-height: 46px; padding: 6px 16px; border-radius: 13px; font-weight: 800; }
+.world .choice a:hover { background: #FCEACB; }
+
+/* panel on the left (the parent's slot) */
+.world .plan, .world-phone .plan {
+  display: flex; flex-direction: column; min-height: 0; background: var(--cream); border-radius: 26px; box-shadow: var(--lift); padding: 16px 14px 14px;
+}
+.world .plan { position: absolute; z-index: 4; left: 12px; top: 14px; width: clamp(264px, 21vw, 344px); max-height: calc(100% - 28px); }
+.world-phone .plan { position: relative; margin: -18px 12px 0; }
+.world .plan h2, .world-phone .plan h2 { font: 700 28px/1.15 "Baloo 2", system-ui, sans-serif; padding: 0 4px; }
+.world .start, .world-phone .start {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 58px; margin: 10px 0 4px; padding: 4px 18px;
+  border-radius: 999px; color: #fff; text-align: center; background: linear-gradient(#8250BC, #5E3391);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .28), 0 6px 14px rgba(84, 42, 130, .4); font: 700 22px/1.2 "Baloo 2", system-ui, sans-serif; transition: transform .2s;
+}
+.world .start:hover { transform: translateY(-2px); }
+
+/* owl */
+.world .greeter {
+  position: absolute; z-index: 3; bottom: 0; left: calc(var(--x) + var(--w) * .6); display: flex; align-items: flex-end; pointer-events: none;
+}
+.world .owl { width: auto; height: clamp(150px, 27cqh, 270px); filter: drop-shadow(0 10px 12px rgba(40, 50, 20, .4)); }
+.world .bubble, .world-phone .bubble {
+  position: relative; background: var(--cream2); border-radius: 22px; box-shadow: var(--lift); padding: 12px 16px; font-size: 15px; line-height: 1.35;
+}
+.world .bubble h1, .world .bubble strong, .world-phone .bubble h1, .world-phone .bubble strong {
+  display: block; font: 700 18px/1.2 "Baloo 2", system-ui, sans-serif; margin-bottom: 2px; overflow-wrap: anywhere;
+}
+.world .bubble { width: clamp(180px, 14vw, 250px); margin: 0 0 clamp(60px, 11cqh, 130px) 2px; }
+.world .bubble::before {
+  content: ""; position: absolute; left: -8px; bottom: 20px; width: 18px; height: 18px; background: var(--cream2); rotate: 45deg; border-radius: 3px;
+}
+.world .greeter.quiet .bubble { visibility: hidden; }
+.world .owl, .world-phone .owl { animation: home-bob 3.6s ease-in-out infinite alternate; }
+
+/* gentle life: transform and opacity only */
+.world .glow {
+  position: absolute; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 214, 120, .75), transparent); animation: home-breathe 3.4s ease-in-out infinite alternate;
+}
+.world .drift { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.world .mote {
+  position: absolute; width: 9px; height: 9px; border-radius: 50% 0 50% 50%; background: #FFF1C9;
+  box-shadow: 0 0 8px 3px rgba(255, 230, 160, .75); opacity: 0; animation: home-float linear infinite;
+}
+@keyframes home-bob { from { transform: translateY(0); } to { transform: translateY(-7px); } }
+@keyframes home-breathe { from { opacity: .25; transform: scale(.85); } to { opacity: .85; transform: scale(1.1); } }
+@keyframes home-float {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; } 20% { opacity: .9; } 80% { opacity: .7; }
+  100% { transform: translate(90px, -130px) rotate(220deg); opacity: 0; }
+}
+
+/* phone and tablet */
+.world-phone { min-height: calc(100vh - 64px); padding-bottom: 28px; background: linear-gradient(#FFF3DD, #F6F4DC 500px, #E9F0CF); }
+.world-phone .hero { position: relative; height: 316px; overflow: hidden; }
+.world-phone .hero-art { width: 100%; height: 100%; object-fit: cover; object-position: center 66%; display: block; }
+.world-phone .hero .owl {
+  position: absolute; left: max(2px, 50% - 330px); bottom: 14px; height: 198px; width: auto; filter: drop-shadow(0 8px 10px rgba(40, 50, 20, .4));
+}
+.world-phone .hero .bubble { position: absolute; left: 12px; right: 12px; top: 12px; max-width: 520px; margin: 0 auto; text-align: center; }
+.world-phone .plan { max-width: 620px; }
+@media (min-width: 644px) { .world-phone .plan { margin: -18px auto 0; } }
+.world-phone .where { font: 700 26px "Baloo 2", system-ui, sans-serif; margin: 22px auto 10px; max-width: 620px; padding: 0 16px; }
+.world-phone .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 0 14px; max-width: 644px; margin: 0 auto; }
+.world-phone .tiles > li { position: relative; }
+.world-phone .tiles > li:last-child { grid-column: span 2; }
+.world-phone .tile { position: relative; display: block; width: 100%; border-radius: 22px; overflow: hidden; box-shadow: var(--lift); aspect-ratio: 4 / 3; }
+.world-phone .tiles > li:last-child .tile { aspect-ratio: 2.1; }
+.world-phone .tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.world-phone .tile .label { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; font-size: 17px; }
+.world-phone .choice { margin-top: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .world *, .world *::before, .world *::after, .world-phone * { animation: none !important; transition: none !important; }
+  .world .drift { display: none; }
+  .world .glow { opacity: .4; }
+  /* still light the place up, without moving anything */
+  .world .place:hover .lift, .world .place:focus-visible .lift, .world .place[aria-expanded="true"] .lift,
+  .world .place:hover .label, .world .place:focus-visible .label, .world .place[aria-expanded="true"] .label { transform: none; }
+}

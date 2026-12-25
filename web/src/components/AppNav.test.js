@@ -17,187 +17,193 @@ vi.mock("@/stores/auth", () => ({
 
 import AppNav from "./AppNav.vue";
 
-function makeRouter() {
-  return createRouter({
-    history: createMemoryHistory(),
-    routes: [
-      { path: "/", component: { template: "<div>home</div>" } },
-      { path: "/dashboard", component: { template: "<div>dashboard</div>" } },
-      { path: "/explore", component: { template: "<div>explore</div>" } },
-      { path: "/wikido", component: { template: "<div>wikido</div>" } },
-      { path: "/phonics", component: { template: "<div>phonics</div>" } },
-    ],
-  });
-}
+const PATHS = [
+  "/", "/dashboard", "/planner", "/session", "/games", "/explore", "/wikido", "/phonics", "/curriculum",
+  "/syllabus", "/skills", "/guide", "/children", "/guardians", "/profile", "/subscription", "/platform", "/login",
+];
 
-async function mountNav() {
-  const router = makeRouter();
-  await router.push("/");
+let wrapper = null;
+
+async function mountNav(start = "/") {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: PATHS.map((path) => ({ path, component: { template: "<div />" } })),
+  });
+  await router.push(start);
   await router.isReady();
   // attachTo connects the tree to the document so events bubble up to the
   // document-level listeners (outside click / Escape) like they do in the app.
-  const wrapper = mount(AppNav, { global: { plugins: [router] }, attachTo: document.body });
-  activeWrapper = wrapper;
+  wrapper = mount(AppNav, { global: { plugins: [router] }, attachTo: document.body });
   return { wrapper, router };
 }
+
+function signIn({ family = true, superadmin = false, name = "Amina Khan" } = {}) {
+  authState.user = { uid: "u1", displayName: name, email: "amina@example.com" };
+  authState.hasFamily = family;
+  authState.isSuperAdmin = superadmin;
+}
+
+const hrefs = (sel) => wrapper.findAll(sel).map((a) => a.attributes("href"));
+const labels = (sel) => wrapper.findAll(sel).map((a) => a.text());
 
 beforeEach(() => {
   authState.user = null;
   authState.hasFamily = false;
   authState.isSuperAdmin = false;
+  authState.logout = vi.fn(async () => { authState.user = null; });
 });
 
 afterEach(() => {
-  // Detach the mounted tree so document-level listeners don't leak across tests.
-  if (activeWrapper) activeWrapper.unmount();
-  activeWrapper = null;
+  wrapper?.unmount();
+  wrapper = null;
 });
 
-let activeWrapper = null;
-
-describe("AppNav GAMES menu", () => {
-  it("hides the Games menu when signed out", async () => {
-    const { wrapper } = await mountNav();
-    expect(wrapper.find(".games-menu").exists()).toBe(false);
+describe("AppNav structure", () => {
+  it("signed out: only Home and Sign in", async () => {
+    await mountNav();
+    expect(labels(".links a")).toEqual(["Home", "Sign in"]);
+    expect(hrefs(".links a")).toEqual(["/", "/login"]);
+    expect(wrapper.find(".menu").exists()).toBe(false);
+    expect(wrapper.find(".brand").attributes("href")).toBe("/");
   });
 
-  it("shows a Games toggle that reveals the game hierarchy submenu links", async () => {
-    authState.user = { uid: "u1" };
-    authState.hasFamily = true;
-    const { wrapper } = await mountNav();
+  it("signed in with a family: the logo and Home lead to the dashboard, with no Dashboard item", async () => {
+    signIn();
+    await mountNav();
+    expect(wrapper.find(".brand").attributes("href")).toBe("/dashboard");
+    expect(hrefs(".links > a")).toEqual(["/dashboard", "/planner", "/session", "/guide"]);
+    expect(labels(".links > a")).toEqual(["Home", "Planner", "Play", "Guide"]);
+    expect(wrapper.find(".links").text()).not.toContain("Dashboard");
+    expect(wrapper.find(".panel").exists()).toBe(false);
+  });
 
-    const toggle = wrapper.find(".games-toggle");
-    expect(toggle.exists()).toBe(true);
+  it.each([
+    [".games-toggle", "games-submenu",
+      ["/games", "/explore", "/wikido", "/phonics", "/games/math/index.html?from=/games", "/games/math/division.html?from=/games"]],
+    [".learning-toggle", "learning-submenu", ["/curriculum", "/syllabus", "/skills"]],
+    [".account-toggle", "account-submenu", ["/children", "/guardians", "/profile", "/subscription"]],
+  ])("%s discloses plain links", async (sel, id, targets) => {
+    signIn();
+    await mountNav();
+    const toggle = wrapper.find(sel);
     expect(toggle.attributes("aria-expanded")).toBe("false");
-    expect(toggle.attributes("aria-controls")).toBe("games-submenu");
-    expect(wrapper.find(".games-dropdown").exists()).toBe(false);
-
+    expect(toggle.attributes("aria-controls")).toBe(id);
     await toggle.trigger("click");
     expect(toggle.attributes("aria-expanded")).toBe("true");
-    const items = wrapper.findAll(".games-dropdown .nav-link");
-    expect(items).toHaveLength(6);
-    expect(items[0].attributes("href")).toBe("/games");
-    expect(items[0].text()).toContain("All Games");
-    expect(items[1].attributes("href")).toBe("/explore");
-    expect(items[1].text()).toContain("Explore");
-    expect(items[2].attributes("href")).toBe("/wikido");
-    expect(items[2].text()).toContain("Wikido");
-    expect(items[3].attributes("href")).toBe("/phonics");
-    expect(items[3].text()).toContain("Phonics");
-    // Math Games is a static page under /games/math/ (not a Vue route), so it is an
-    // ordinary anchor that carries the app context for the return pill.
-    expect(items[4].attributes("href")).toBe("/games/math/index.html?from=/games");
-    expect(items[4].text()).toContain("Math Games");
-    // Division Playland is nested under Math Games, mirroring the page hierarchy.
-    expect(items[5].attributes("href")).toBe("/games/math/division.html");
-    expect(items[5].text()).toContain("Division Playland");
-    // The submenu entries must stay ORDINARY LINKS. role="menuitem" hid them
-    // from every link-role query (and promised menu keyboard behaviour we don't
-    // implement) — a real browser then couldn't find "Phonics" by link role.
-    expect(wrapper.find(".games-dropdown").attributes("id")).toBe("games-submenu");
-    expect(wrapper.find(".games-dropdown").attributes("role")).toBeUndefined();
-    for (const item of items) expect(item.attributes("role")).toBeUndefined();
+    expect(hrefs(`#${id} a`)).toEqual(targets);
+    // Ordinary links, not an ARIA menu widget.
+    expect(wrapper.find(`#${id}`).attributes("role")).toBeUndefined();
+    for (const a of wrapper.findAll(`#${id} a`)) expect(a.attributes("role")).toBeUndefined();
   });
 
-  it("closes the menu after navigating via a submenu link", async () => {
-    authState.user = { uid: "u1" };
-    authState.hasFamily = true;
-    const { wrapper, router } = await mountNav();
-
+  it("names the account menu after the user and keeps only one menu open", async () => {
+    signIn();
+    await mountNav();
+    const account = wrapper.find(".account-toggle");
+    expect(account.text()).toContain("Amina");
+    expect(account.attributes("aria-label")).toBe("Account: Amina Khan");
+    expect(wrapper.find(".initial").text()).toBe("A");
     await wrapper.find(".games-toggle").trigger("click");
-    await wrapper.findAll(".games-dropdown .nav-link")[3].trigger("click");
-    await flushPromises();
-    expect(router.currentRoute.value.path).toBe("/phonics");
-    expect(wrapper.find(".games-dropdown").exists()).toBe(false);
+    await account.trigger("click");
+    expect(wrapper.findAll(".panel")).toHaveLength(1);
+    expect(wrapper.find("#account-submenu").text()).toContain("Sign out");
+    expect(wrapper.find('a[href="/platform"]').exists()).toBe(false);
   });
 
-  it("closes the menu on Escape and on an outside click", async () => {
-    authState.user = { uid: "u1" };
-    authState.hasFamily = true;
-    const { wrapper } = await mountNav();
-
-    const toggle = wrapper.find(".games-toggle");
-    await toggle.trigger("click");
-    expect(wrapper.find(".games-dropdown").exists()).toBe(true);
-
-    await toggle.trigger("keydown", { key: "Escape" });
-    expect(wrapper.find(".games-dropdown").exists()).toBe(false);
-
-    await toggle.trigger("click");
-    // Clicking the Home link (outside the menu) should also close it.
-    await wrapper.find('a[href="/"]').trigger("click");
-    expect(wrapper.find(".games-dropdown").exists()).toBe(false);
+  it("gives a superadmin without a family Platform and Sign out", async () => {
+    signIn({ family: false, superadmin: true });
+    await mountNav();
+    expect(wrapper.find(".games-toggle").exists()).toBe(false);
+    await wrapper.find(".account-toggle").trigger("click");
+    expect(hrefs("#account-submenu a")).toEqual(["/platform"]);
+    expect(wrapper.find(".nav-signout").exists()).toBe(true);
   });
 
-  it("highlights the Games toggle while a game route is active", async () => {
-    authState.user = { uid: "u1" };
-    authState.hasFamily = true;
-    const { wrapper, router } = await mountNav();
-
-    const toggle = wrapper.find(".games-toggle");
-    expect(toggle.classes()).not.toContain("router-link-active");
-
-    await router.push("/explore");
-    await router.isReady();
-    expect(toggle.classes()).toContain("router-link-active");
-
-    await router.push("/wikido");
-    await flushPromises();
-    expect(toggle.classes()).toContain("router-link-active");
+  it.each([
+    ["/syllabus", ".learning-toggle"],
+    ["/explore", ".games-toggle"],
+    ["/wikido", ".games-toggle"],
+    ["/children", ".account-toggle"],
+  ])("on %s the parent menu shows as active", async (path, sel) => {
+    signIn();
+    await mountNav(path);
+    expect(wrapper.find(sel).classes()).toContain("router-link-active");
   });
 });
 
-// The mobile hamburger only swaps the layout via CSS; what's testable in
-// jsdom is the toggle contract: aria state, the .menu-open class on .links,
-// and the same close triggers as the Games menu.
-describe("AppNav mobile menu", () => {
-  it("toggles aria-expanded and the .menu-open class on .links", async () => {
-    authState.user = { uid: "u1" };
-    authState.hasFamily = true;
-    const { wrapper } = await mountNav();
+describe("AppNav closing and sign-out", () => {
+  it("closes on Escape (returning focus), on an outside click and on navigation", async () => {
+    signIn();
+    const { router } = await mountNav();
+    const toggle = wrapper.find(".learning-toggle");
 
+    await toggle.trigger("click");
+    await toggle.trigger("keydown", { key: "Escape" });
+    expect(wrapper.find(".panel").exists()).toBe(false);
+    expect(document.activeElement).toBe(toggle.element);
+
+    await toggle.trigger("click");
+    document.body.click();
+    await flushPromises();
+    expect(wrapper.find(".panel").exists()).toBe(false);
+
+    await toggle.trigger("click");
+    await router.push("/planner");
+    await flushPromises();
+    expect(wrapper.find(".panel").exists()).toBe(false);
+  });
+
+  it("keeps a menu open when the first page arrives late", async () => {
+    signIn();
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: PATHS.map((path) => ({ path, component: { template: "<div />" } })),
+    });
+    wrapper = mount(AppNav, { global: { plugins: [router] }, attachTo: document.body });
+    await wrapper.find(".learning-toggle").trigger("click");
+    await router.push("/dashboard");
+    await flushPromises();
+    expect(wrapper.find(".panel").exists()).toBe(true);
+  });
+
+  it("goes to / after signing out", async () => {
+    signIn();
+    const { router } = await mountNav("/planner");
+    await wrapper.find(".account-toggle").trigger("click");
+    await wrapper.find(".nav-signout").trigger("click");
+    await flushPromises();
+    expect(authState.logout).toHaveBeenCalledOnce();
+    expect(router.currentRoute.value.path).toBe("/");
+  });
+});
+
+// jsdom applies no CSS, so what is testable is the sheet's contract: aria
+// state, the .menu-open class, and every group shown under its heading.
+describe("AppNav mobile sheet", () => {
+  it("opens with every group and closes again", async () => {
+    signIn();
+    const { router } = await mountNav();
     const toggle = wrapper.find(".menu-toggle");
-    expect(toggle.exists()).toBe(true);
-    expect(toggle.attributes("aria-expanded")).toBe("false");
     expect(toggle.attributes("aria-controls")).toBe("main-nav-links");
-    expect(wrapper.find(".links").classes()).not.toContain("menu-open");
 
     await toggle.trigger("click");
     expect(toggle.attributes("aria-expanded")).toBe("true");
     expect(toggle.attributes("aria-label")).toBe("Close menu");
     expect(wrapper.find(".links").classes()).toContain("menu-open");
+    expect(labels(".group-title")).toEqual(["Games", "Learning", "Amina Khan"]);
+
+    await toggle.trigger("keydown", { key: "Escape" });
+    expect(wrapper.find(".links").classes()).not.toContain("menu-open");
 
     await toggle.trigger("click");
-    expect(toggle.attributes("aria-expanded")).toBe("false");
-    expect(wrapper.find(".links").classes()).not.toContain("menu-open");
-  });
-
-  it("closes the sheet on Escape and on an outside click", async () => {
-    authState.user = { uid: "u1" };
-    authState.hasFamily = true;
-    const { wrapper } = await mountNav();
-
-    await wrapper.find(".menu-toggle").trigger("click");
-    expect(wrapper.find(".links").classes()).toContain("menu-open");
-
-    await wrapper.find(".menu-toggle").trigger("keydown", { key: "Escape" });
-    expect(wrapper.find(".links").classes()).not.toContain("menu-open");
-
-    await wrapper.find(".menu-toggle").trigger("click");
-    await document.body.click();
-    expect(wrapper.find(".links").classes()).not.toContain("menu-open");
-  });
-
-  it("closes the sheet after navigating via a link", async () => {
-    authState.user = { uid: "u1" };
-    authState.hasFamily = true;
-    const { wrapper, router } = await mountNav();
-
-    await wrapper.find(".menu-toggle").trigger("click");
-    // A top-level link (not the Games submenu, which is closed here).
-    await wrapper.find('.links a[href="/dashboard"]').trigger("click");
+    document.body.click();
     await flushPromises();
-    expect(router.currentRoute.value.path).toBe("/dashboard");
+    expect(wrapper.find(".links").classes()).not.toContain("menu-open");
+
+    await toggle.trigger("click");
+    await wrapper.find('.links a[href="/skills"]').trigger("click");
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe("/skills");
     expect(wrapper.find(".links").classes()).not.toContain("menu-open");
   });
 });

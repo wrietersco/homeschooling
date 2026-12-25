@@ -8,6 +8,8 @@ import { useAuthStore } from "./auth";
 export const useProfilesStore = defineStore("profiles", () => {
   const guardians = ref([]);
   const children = ref([]);
+  const childrenLoaded = ref(false);
+  const childrenError = ref(false);
 
   let stops = [];
   function unbind() {
@@ -15,6 +17,8 @@ export const useProfilesStore = defineStore("profiles", () => {
     stops = [];
     guardians.value = [];
     children.value = [];
+    childrenLoaded.value = false;
+    childrenError.value = false;
   }
 
   function bind(familyId) {
@@ -30,8 +34,14 @@ export const useProfilesStore = defineStore("profiles", () => {
     stops.push(
       onSnapshot(
         query(collection(db, "families", familyId, "children"), orderBy("createdAt", "asc")),
-        (snap) => { children.value = snap.docs.map((d) => ({ id: d.id, ...d.data() })); },
-        () => { children.value = []; }
+        (snap) => {
+          children.value = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          childrenLoaded.value = true;
+        },
+        () => {
+          children.value = [];
+          childrenError.value = true;
+        }
       )
     );
   }
@@ -39,5 +49,5 @@ export const useProfilesStore = defineStore("profiles", () => {
   const auth = useAuthStore();
   watch(() => auth.familyId, (id) => bind(id), { immediate: true });
 
-  return { guardians, children, bind, unbind };
+  return { guardians, children, childrenLoaded, childrenError, bind, unbind };
 });

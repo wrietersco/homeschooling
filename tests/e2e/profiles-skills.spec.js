@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { COLD_START_MS, createActiveFamily } from "./helpers/onboarding.js";
 
 // Phase 2: family profile editing, guardian + child CRUD, and the skills module
@@ -25,7 +26,7 @@ async function registerAndOnboard(page, familyName) {
 
 test("edit family profile (guiding light + goal mode persists)", async ({ page }) => {
   await registerAndOnboard(page, "Profile Fam");
-  await page.getByRole("link", { name: "Profile" }).click();
+  await clickNav(page, "Family profile");
   // the route guard checks the subscription first: slow while Functions are cold
   await expect(page).toHaveURL(/\/profile$/, { timeout: COLD_START_MS });
 
@@ -45,7 +46,7 @@ test("edit family profile (guiding light + goal mode persists)", async ({ page }
 test("add a guardian and a child", async ({ page }) => {
   await registerAndOnboard(page, "CRUD Fam");
 
-  await page.getByRole("link", { name: "Guardians" }).click();
+  await clickNav(page, "Guardians");
   await page.getByRole("button", { name: "Add guardian" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Abu Hadi");
   await page.getByLabel("Occupation").fill("Engineer");
@@ -54,7 +55,7 @@ test("add a guardian and a child", async ({ page }) => {
   await expect(page.getByText("Abu Hadi")).toBeVisible();
   await expect(page.getByText("Engineer")).toBeVisible();
 
-  await page.locator("header.nav").getByRole("link", { name: "Children" }).click();
+  await clickNav(page, "Children");
   await page.getByRole("button", { name: "Add child" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Hadi");
   await page.getByLabel("Strengths").fill("Curious, persistent");
@@ -67,14 +68,14 @@ test("create a skill, then bind it to a child", async ({ page }) => {
   await registerAndOnboard(page, "Skills Fam");
 
   // Add a child first so the binding matrix has a column.
-  await page.locator("header.nav").getByRole("link", { name: "Children" }).click();
+  await clickNav(page, "Children");
   await page.getByRole("button", { name: "Add child" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Ibrahim");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Ibrahim")).toBeVisible();
 
   // Create a new skill (goes through the callable → registry + family).
-  await page.getByRole("link", { name: "Skills" }).click();
+  await clickNav(page, "Skills");
   const skillName = `Arabic Handwriting ${Date.now()}`;
   await page.getByLabel("Skill name").fill(skillName);
   await page.getByLabel("Skill category").fill("Language");

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { signOut } from "./helpers/nav.js";
 import { createActiveFamily } from "./helpers/onboarding.js";
 
 // End-to-end auth + onboarding against the Firebase emulator suite. Uses a
@@ -35,15 +36,28 @@ test("register → onboarding → dashboard, then sign out", async ({ page }) =>
 
   // Once the package is active: the dashboard, with family + guiding light + owner member.
   await expect(page.getByRole("heading", { name: "Dar-al-Hikmah" })).toBeVisible();
+  // Family details are one press away from today's plan.
+  await page.getByRole("button", { name: "Our family" }).click();
   await expect(page.getByText("The Quran and prophetic example.")).toBeVisible();
   await expect(page.getByText(/Members \(1\)/)).toBeVisible();
   // The single member is the owner, shown with name + role in the list.
   await expect(page.getByRole("listitem").filter({ hasText: "owner" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Abu Hadi" })).toBeVisible();
 
-  // Sign out returns to a signed-out shell.
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  // "/" and the logo are the family's own home, not the landing page.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.locator("header.nav").getByRole("link", { name: "Dar-al-Hikmah OS" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole("link", { name: "Add a child" })).toBeVisible();
+
+  // Signing out from a protected page ends on "/", showing the landing page
+  // (not the dashboard, and not the sign-in form).
+  await page.locator("header.nav").getByRole("link", { name: "Planner", exact: true }).click();
+  await expect(page).toHaveURL(/\/planner$/);
+  await signOut(page);
+  await expect(page.getByRole("heading", { level: 1, name: /Plan your homeschool day/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start the adventure" })).toBeVisible();
 });
 
 test("onboarded user signing in again goes straight to dashboard", async ({ page }) => {
@@ -59,11 +73,10 @@ test("onboarded user signing in again goes straight to dashboard", async ({ page
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("Returning Fam");
   await createActiveFamily(page);
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await signOut(page);
 
   // Second session: sign in → should skip onboarding.
-  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.locator("header.nav").getByRole("link", { name: "Sign in" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();

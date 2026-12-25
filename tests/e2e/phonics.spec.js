@@ -1,4 +1,5 @@
 import { test, expect, devices } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Phonics Playground (/phonics) — free-play sound building. Covers the auth
@@ -60,8 +61,7 @@ test("phonics route requires auth — redirects to login when signed out", async
 test("playground opens full-screen from the nav with the A–Z panel", async ({ page }) => {
   await registerAndOnboard(page);
   // Phonics lives behind the GAMES dropdown in the nav.
-  await page.locator("header.nav").getByRole("button", { name: "Games" }).click();
-  await page.locator("header.nav").getByRole("link", { name: "Phonics" }).click();
+  await clickNav(page, "Phonics");
   await expect(page).toHaveURL(/\/phonics$/, { timeout: 60_000 }); // a cold dev server compiles the view first
   await expect(page.locator(".pp-title")).toContainText("Sound Splash");
   await expect(page.locator(".pp-panel-right")).toBeVisible();

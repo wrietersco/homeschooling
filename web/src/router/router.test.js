@@ -1,40 +1,58 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// Phase 0 smoke test: the route table is well-formed and the public/auth
-// flags that the navigation guard depends on are present and consistent.
-import routerModule from "./index.js";
+const authState = vi.hoisted(() => ({ user: null, hasFamily: false, isSuperAdmin: false, familyId: null, ready: async () => {} }));
+const hasActiveSubscription = vi.hoisted(() => vi.fn(async () => true));
 
-describe("router", () => {
-  const routes = routerModule.options.routes;
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => authState }));
+vi.mock("@/lib/subscriptionGate", () => ({ hasActiveSubscription }));
+// Lazy views would drag Firebase in; only the guard is under test.
+vi.mock("@/views/HomeView.vue", () => ({ default: {} }));
+vi.mock("@/views/DashboardView.vue", () => ({ default: {} }));
+vi.mock("@/views/SubscriptionView.vue", () => ({ default: {} }));
+vi.mock("@/views/LoginView.vue", () => ({ default: {} }));
 
-  it("exposes the core named routes", () => {
-    const names = routes.map((r) => r.name);
-    for (const expected of ["home", "login", "dashboard", "curriculum", "syllabus", "planner", "activity", "platform", "wikido", "invite", "child-player", "not-found"]) {
-      expect(names).toContain(expected);
-    }
+import router from "./index";
+
+async function visit(path) {
+  await router.push("/login");
+  await router.push(path);
+  return router.currentRoute.value.path;
+}
+
+function signIn(over = {}) {
+  Object.assign(authState, { user: { uid: "u1" }, hasFamily: true, familyId: "f1", isSuperAdmin: false }, over);
+}
+
+beforeEach(() => {
+  Object.assign(authState, { user: null, hasFamily: false, familyId: null, isSuperAdmin: false });
+  hasActiveSubscription.mockReset().mockResolvedValue(true);
+});
+
+describe("the home route", () => {
+  it("stays on the landing page for visitors", async () => {
+    expect(await visit("/")).toBe("/");
   });
 
-  it("marks login, invite, and the child player as public (no auth required)", () => {
-    const login = routes.find((r) => r.name === "login");
-    const child = routes.find((r) => r.name === "child-player");
-    const invite = routes.find((r) => r.name === "invite");
-    expect(login.meta.public).toBe(true);
-    expect(child.meta.public).toBe(true);
-    expect(invite.meta.public).toBe(true);
+  it("sends a signed-in family to the dashboard", async () => {
+    signIn();
+    expect(await visit("/")).toBe("/dashboard");
+    expect(hasActiveSubscription).toHaveBeenCalledWith("u1", "f1");
   });
 
-  it("guards the platform route to superadmins", () => {
-    const platform = routes.find((r) => r.name === "platform");
-    expect(platform.meta.requiresAuth).toBe(true);
-    expect(platform.meta.role).toBe("superadmin");
+  it("sends a superadmin with a family there too, without a package check", async () => {
+    signIn({ isSuperAdmin: true });
+    expect(await visit("/")).toBe("/dashboard");
+    expect(hasActiveSubscription).not.toHaveBeenCalled();
   });
 
-  it("runs Wikido fullscreen (immersive) and open, so anyone can read it without signing in", () => {
-    const wikido = routes.find((r) => r.name === "wikido");
-    // public = the navigation guard (login redirect, family/onboarding gate,
-    // subscription gate) never runs for /wikido, signed in or not.
-    expect(wikido.meta.public).toBe(true);
-    expect(wikido.meta.immersive).toBe(true);
-    expect(wikido.meta.requiresAuth).toBeUndefined();
+  it("keeps a superadmin without a family on the landing page", async () => {
+    signIn({ hasFamily: false, familyId: null, isSuperAdmin: true });
+    expect(await visit("/")).toBe("/");
+  });
+
+  it("sends an inactive family on to the package page", async () => {
+    signIn();
+    hasActiveSubscription.mockResolvedValue(false);
+    expect(await visit("/")).toBe("/subscription");
   });
 });

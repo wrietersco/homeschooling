@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Phase 6: planner page is reachable, shows correct empty states, week
@@ -22,7 +23,7 @@ async function registerAndOnboard(page) {
 
 test("planner page is reachable via nav and shows heading", async ({ page }) => {
   await registerAndOnboard(page);
-  await page.locator("header.nav").getByRole("link", { name: "Planner" }).click();
+  await clickNav(page, "Planner");
   await expect(page).toHaveURL(/\/planner$/);
   await expect(page.getByRole("heading", { name: "Activity Planner" })).toBeVisible();
 });

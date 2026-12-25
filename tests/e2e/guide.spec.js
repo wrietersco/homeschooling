@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Phase 3: the guide agent UI is reachable and the askGuide callable responds.
@@ -24,7 +25,7 @@ async function registerAndOnboard(page) {
 
 test("ask the guide a question and get a response", async ({ page }) => {
   await registerAndOnboard(page);
-  await page.getByRole("link", { name: "Guide" }).click();
+  await clickNav(page, "Guide");
   await expect(page).toHaveURL(/\/guide$/);
 
   await page.getByLabel("Your question").fill("Who are my children?");

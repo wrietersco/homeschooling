@@ -10,11 +10,16 @@ export const usePlannerStore = defineStore("planner", () => {
   // { "YYYY-MM-DD": [block, ...] }
   const dayBlocks = ref({});
   const unsubs = [];
+  // Days that have answered at least once, and whether any day failed.
+  const loadedKeys = ref([]);
+  const error = ref(false);
 
   function bind(familyId, dateKeys) {
     unsubs.forEach((fn) => fn());
     unsubs.length = 0;
     dayBlocks.value = Object.fromEntries(dateKeys.map((k) => [k, []]));
+    loadedKeys.value = [];
+    error.value = false;
 
     for (const dateKey of dateKeys) {
       const q = query(
@@ -24,8 +29,14 @@ export const usePlannerStore = defineStore("planner", () => {
       );
       const unsub = onSnapshot(
         q,
-        (snap) => { dayBlocks.value[dateKey] = snap.docs.map((d) => ({ id: d.id, ...d.data() })); },
-        () => { dayBlocks.value[dateKey] = []; }
+        (snap) => {
+          dayBlocks.value[dateKey] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          if (!loadedKeys.value.includes(dateKey)) loadedKeys.value.push(dateKey);
+        },
+        () => {
+          dayBlocks.value[dateKey] = [];
+          error.value = true;
+        }
       );
       unsubs.push(unsub);
     }
@@ -35,7 +46,9 @@ export const usePlannerStore = defineStore("planner", () => {
     unsubs.forEach((fn) => fn());
     unsubs.length = 0;
     dayBlocks.value = {};
+    loadedKeys.value = [];
+    error.value = false;
   }
 
-  return { dayBlocks, bind, unbind };
+  return { dayBlocks, loadedKeys, error, bind, unbind };
 });

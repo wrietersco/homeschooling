@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { createActiveFamily, submitNewFamily } from "./helpers/onboarding.js";
 
 // Wikido (/wikido) — the picture encyclopedia. Wikido is public: nobody signs
@@ -114,8 +115,7 @@ test("a family without an active subscription still plays wikido", async ({ page
 
 test("shelf opens from the Games menu and hides the app nav (immersive)", async ({ page }) => {
   await registerAndOnboard(page);
-  await page.locator("header.nav").getByRole("button", { name: "Games" }).click();
-  await page.locator("header.nav").getByRole("link", { name: "Wikido" }).click();
+  await clickNav(page, "Wikido");
   await expect(page).toHaveURL(/\/wikido$/);
   // immersive route: the app nav is gone, the Wikido shelf is up
   await expect(page.locator("header.nav")).toHaveCount(0);

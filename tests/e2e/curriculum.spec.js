@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Phase 4: the curriculum UI is reachable, the chat sends a message, and the
@@ -24,7 +25,7 @@ async function registerAndOnboard(page) {
 
 test("curriculum page is reachable via nav and renders chat UI", async ({ page }) => {
   await registerAndOnboard(page);
-  await page.locator("header.nav").getByRole("link", { name: "Curriculum" }).click();
+  await clickNav(page, "Curriculum");
   await expect(page).toHaveURL(/\/curriculum$/);
   await expect(page.getByRole("heading", { name: "Curriculum Builder" })).toBeVisible();
   await expect(page.getByLabel("Your message")).toBeVisible();

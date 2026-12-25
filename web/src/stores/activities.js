@@ -10,6 +10,7 @@ import { useAuthStore } from "./auth";
 export const useActivityStore = defineStore("activities", () => {
   const activities = ref([]);
   const loading = ref(false);
+  const error = ref(false);
 
   // Activities grouped by subjectId, sorted basic→advanced within each group.
   const bySubject = computed(() => {
@@ -28,6 +29,7 @@ export const useActivityStore = defineStore("activities", () => {
     if (stop) { stop(); stop = null; }
     if (!familyId) { activities.value = []; return; }
     loading.value = true;
+    error.value = false;
     const q = query(
       collection(db, "families", familyId, "activities"),
       orderBy("complexityRank", "asc"),
@@ -36,6 +38,9 @@ export const useActivityStore = defineStore("activities", () => {
     stop = onSnapshot(q, (snap) => {
       activities.value = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       loading.value = false;
+    }, () => {
+      loading.value = false;
+      error.value = true;
     });
   }
 
@@ -51,5 +56,5 @@ export const useActivityStore = defineStore("activities", () => {
     { immediate: true }
   );
 
-  return { activities, bySubject, loading };
+  return { activities, bySubject, loading, error };
 });

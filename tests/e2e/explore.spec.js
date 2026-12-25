@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { clickNav } from "./helpers/nav.js";
 import { createActiveFamily } from "./helpers/onboarding.js";
 
 // Explore (/explore) — live voice companion. The Gemini Live round trip needs a
@@ -12,8 +13,7 @@ function uniqueEmail(tag) {
 
 // Explore lives behind the GAMES dropdown in the nav.
 async function openExplore(page) {
-  await page.locator("header.nav").getByRole("button", { name: "Games" }).click();
-  await page.locator("header.nav").getByRole("link", { name: "Explore" }).click();
+  await clickNav(page, "Explore");
 }
 
 async function registerAndOnboard(page) {
@@ -42,7 +42,7 @@ test("with no children, explore points parents to add one", async ({ page }) => 
 test("pick a child and a mode; learning offers focuses; declining the microphone explains itself", async ({ page }) => {
   test.setTimeout(90_000);
   await registerAndOnboard(page);
-  await page.locator("header.nav").getByRole("link", { name: "Children" }).click();
+  await clickNav(page, "Children");
   await page.getByRole("button", { name: "Add child" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Hadi");
   await page.getByRole("button", { name: "Save" }).click();
@@ -73,7 +73,7 @@ test("pick a child and a mode; learning offers focuses; declining the microphone
 test("parents can tune the buddy (voice, learning style, length, notes) and it persists", async ({ page }) => {
   test.setTimeout(90_000);
   await registerAndOnboard(page);
-  await page.locator("header.nav").getByRole("link", { name: "Children" }).click();
+  await clickNav(page, "Children");
   await page.getByRole("button", { name: "Add child" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Hadi");
   await page.getByRole("button", { name: "Save" }).click();
@@ -124,7 +124,7 @@ test("parents can tune the buddy (voice, learning style, length, notes) and it p
 test("parents choose each child's celebration sound; 'Try it' plays the saved file with confetti + balloons", async ({ page }) => {
   test.setTimeout(90_000);
   await registerAndOnboard(page);
-  await page.locator("header.nav").getByRole("link", { name: "Children" }).click();
+  await clickNav(page, "Children");
   for (const name of ["Hadi", "Ibrahim"]) {
     await page.getByRole("button", { name: "Add child" }).click();
     await page.getByLabel("Name", { exact: true }).fill(name);
@@ -177,7 +177,7 @@ test("parents choose each child's celebration sound; 'Try it' plays the saved fi
 test("buddy settings are isolated per child and per mode (a note for one never leaks to another)", async ({ page }) => {
   test.setTimeout(90_000);
   await registerAndOnboard(page);
-  await page.locator("header.nav").getByRole("link", { name: "Children" }).click();
+  await clickNav(page, "Children");
   await page.getByRole("button", { name: "Add child" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Hadi");
   await page.getByRole("button", { name: "Save" }).click();
