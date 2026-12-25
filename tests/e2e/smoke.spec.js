@@ -10,7 +10,7 @@ test.describe("app shell", () => {
     await expect(page.locator("header.nav").getByText("Dar-al-Hikmah OS")).toBeVisible();
     // Signed-out nav: Home + Sign in, no Dashboard/Platform.
     await expect(page.locator("header.nav").getByRole("link", { name: "Home" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page.locator("header.nav").getByRole("link", { name: "Sign in" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Dashboard" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Platform" })).toHaveCount(0);
   });

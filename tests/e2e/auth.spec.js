@@ -76,7 +76,7 @@ test("onboarded user signing in again goes straight to dashboard", async ({ page
   await signOut(page);
 
   // Second session: sign in → should skip onboarding.
-  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.locator("header.nav").getByRole("link", { name: "Sign in" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();

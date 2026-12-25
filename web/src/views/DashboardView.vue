@@ -247,9 +247,8 @@ onBeforeUnmount(() => {
 .kid + .kid { border-top: 1px solid #EBDDC8; }
 .kid header { display: flex; align-items: center; gap: 10px; }
 .face { flex: none; width: 52px; height: 52px; border-radius: 50%; overflow: hidden; box-shadow: 0 3px 8px rgba(92, 60, 50, .22); }
-.face img { display: block; }
-.face .photo { width: 100%; height: 100%; object-fit: cover; }
-.face .pet { width: 108%; margin: 2px 0 0 -4%; }
+/* characters are exported as squares framed on the face */
+.face img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .kid h3 { flex: 1; min-width: 0; font: 700 21px "Baloo 2", system-ui, sans-serif; overflow-wrap: anywhere; }
 .stars { display: flex; align-items: center; color: #B9A88F; }
 .stars svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; }
