@@ -84,8 +84,11 @@ body.share #backBtn{width:44px;height:44px}
 #stage.done #big{visibility:hidden}   /* the full sentence shows the number */
 
 /* ---------- friends ---------- */
-#friends{--bu:var(--bu2);flex:none;display:flex;gap:var(--fg);width:100%;justify-content:center;border-radius:22px;border:var(--fb) dashed transparent}
-#friends.n3{--bu:var(--bu3)}
+#friends{flex:none;display:flex;gap:var(--fg);width:100%;justify-content:center;border-radius:22px;border:var(--fb) dashed transparent}
+/* two rows (3 + 2, or 2 + 2) where one row would squeeze the baskets */
+.two #friends{flex-wrap:wrap;row-gap:4px}
+.two #friends.n4 .friend{flex:0 0 calc(50% - var(--fg) / 2)}
+.two #friends.n5 .friend{flex:0 0 calc((100% - var(--fg) * 2) / 3)}
 #friends.over{border-color:#FFC94D;background:#FFF3D6aa}
 .friend{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto auto 1fr;grid-template-rows:auto auto auto;column-gap:8px;align-items:center;align-content:end}
 .face{grid-area:1 / 1 / 2 / -1;justify-self:center;position:relative;z-index:1;margin-bottom:-14px;font-size:var(--face);line-height:1.1;pointer-events:none}
@@ -93,8 +96,20 @@ body.share #backBtn{width:44px;height:44px}
 .row{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:3px;max-width:100%}
 .row:empty{display:none}
 .basket .blk{--u:var(--bu)}
+/* pieces of a block cut for 3, 4 or 5 friends (two get the halves above): true to shape */
+.blk.cut{min-width:3px;min-height:3px}
+.blk.h.f4{width:calc(var(--u) * 5);height:calc(var(--u) * 5);background-size:20% 20%,20% 20%}
+.blk.h.f5{width:calc(var(--u) * 2);background-size:50% 10%,50% 10%}
+.blk.t.f4{height:calc(var(--u) * 2.5);background-size:100% 40%}
+.blk.t.f5{height:calc(var(--u) * 2);background-size:100% 50%}
+.blk.o.f3{height:calc(var(--u) * .6)}
+.blk.o.f4{width:calc(var(--u) * .9);height:calc(var(--u) * .9)}
+.blk.o.f5{height:calc(var(--u) * .36)}
+.basket .blk.cut:not(.half){box-shadow:0 0 0 2px #FFC94D,0 0 0 3px #3a2e39;margin:0 3px}
+.basket .blk.t.cut:not(.half),.basket .blk.o.cut:not(.half){box-shadow:0 0 0 1px #FFC94D,0 0 0 2px #3a2e39;margin:0 2px}
 .basket .blk.half{box-shadow:0 0 0 2px #FFC94D,0 0 0 3px #3a2e39;margin:0 3px}   /* a ringed piece is a half */
-.total{grid-area:3 / 1 / 4 / -1;justify-self:center;min-height:calc(var(--total) * 1.4);font-size:var(--total);font-weight:700;text-align:center;line-height:1.4;white-space:nowrap}
+.total{grid-area:3 / 1 / 4 / -1;justify-self:center;min-height:var(--totalh);min-width:0;font-size:var(--total);font-weight:700;text-align:center;line-height:1.4;text-wrap:balance}
+.amount{white-space:nowrap}
 
 /* ---------- acting out a wrong guess (laid over the basket, so nothing moves) ---------- */
 .basket{position:relative}
@@ -113,6 +128,16 @@ body.share #backBtn{width:44px;height:44px}
 .friend[data-mood="sad"] .face img{animation:droop .9s ease-in forwards;transform-origin:50% 90%}
 @keyframes hop{40%{transform:translateY(-12%) scale(1.04)}}
 @keyframes droop{to{transform:translateY(5%) rotate(-5deg)}}
+
+/* ---------- how many friends: round, purple, and nothing like a guess ---------- */
+.pals{display:flex;align-items:center;justify-content:center;gap:8px}
+.palsIcon{font-size:28px;line-height:1}
+.pal{flex:none;width:56px;height:var(--dh,56px);border:3px solid #7B4FC9;border-radius:999px;background:#fff;color:#5B33A3;font:700 28px 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 4px 0 #00000018}
+.pal[aria-pressed="true"]{background:#7B4FC9;color:#fff;box-shadow:0 0 0 4px #FFC94D}
+.pal:active{transform:scale(.92)}
+.wide .pals{gap:14px}
+.wide .palsIcon{font-size:calc(var(--dh) * .55)}
+.wide .pal{width:var(--dh);font-size:calc(var(--dh) * .45)}
 
 /* ---------- dock: guesses, join, next — at the bottom, under the thumbs ---------- */
 #dock{flex:none;position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:calc(var(--dh) * .16);justify-content:center;align-items:center;width:100%;min-height:calc(var(--dh) + 6px)}
@@ -139,10 +164,20 @@ body.share #backBtn{width:44px;height:44px}
 .halves{position:absolute;display:flex;gap:calc(var(--f) * .9)}
 .halfCard{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:max(96px,calc(var(--unit) * 13));padding:10px 8px;background:#fff;border:3px solid #FFC94D;border-radius:18px;box-shadow:0 10px 22px #00000030;animation:grow .3s cubic-bezier(.2,1.6,.4,1)}
 .halfArt{height:max(84px,calc(var(--unit) * 12.5));display:flex;align-items:center;justify-content:center}
-.halves .blk{--u:max(8px,calc(var(--unit) * 1.2))}
-.halves.t .blk{--u:max(14px,calc(var(--unit) * 1.5))}
-.halves.o .blk{--u:max(22px,calc(var(--unit) * 3))}
+.halves .blk,.halves .ghost{--u:max(8px,calc(var(--unit) * 1.2))}
+.halves.t .blk,.halves.t .ghost{--u:max(14px,calc(var(--unit) * 1.5))}
+.halves.o .blk,.halves.o .ghost{--u:max(22px,calc(var(--unit) * 3))}
 .halfValue{font-size:max(34px,calc(var(--n) * .65));line-height:1;color:#3a2e39}
+/* three to five pieces: narrower cards, so they stay side by side on a phone */
+.halves.many{gap:min(calc(var(--f) * .6),1.2vw)}
+.halves.many .halfCard{min-width:clamp(54px,17vw,120px);padding:8px 2px;border-width:2px;border-radius:14px}
+.halves.many .halfValue{font-size:clamp(20px,6vw,48px)}
+.halves.many .halfArt{height:auto;min-height:max(52px,calc(var(--unit) * 8));padding:3px 0}
+.halves.many.h .blk,.halves.many.h .ghost{--u:min(max(8px,var(--unit) * 1.2),1.25vw)}
+.ghost{display:flex;align-items:flex-start;outline:2px dashed #b7a6bc;outline-offset:1px}
+.ghost.h{width:calc(var(--u) * 10);height:calc(var(--u) * 10)}
+.ghost.t{width:var(--u);height:calc(var(--u) * 10)}
+.ghost.o{width:calc(var(--u) * 1.8);height:calc(var(--u) * 1.8)}
 .conf{animation:none}
 
 /* ============ phone on its side: blocks left, baskets and buttons right ============ */
@@ -175,7 +210,7 @@ body.wide #backBtn{width:40px;height:40px}
 .wide .answer{padding:6px 20px}
 .wide.footin .face{grid-area:3 / 2;margin:0}
 .wide.footin .total{grid-area:3 / 3}
-.wide:not(.phone) .basket .r-o{max-width:calc(var(--u) * 3.6 + 9px)}
+.wide:not(.phone) .basket .r-o{max-width:calc(var(--u) * 3.6 + 11px)}
 /* hundreds on their own line, tens and ones under them */
 .wide.stack #pile::after{content:'';flex-basis:100%;height:0}
 .wide.stack #pile .c-h{order:-1}
@@ -195,7 +230,11 @@ body.wide.saybar #play{padding-top:calc(8px + max(48px,var(--sayh)) + var(--gap)
 .wide.side #joinBox{grid-area:1 / 2 / 3 / 3}
 
 /* ---------- intro ---------- */
-#intro{overflow-y:auto}
+#intro{overflow-y:auto;justify-content:safe center}
+#introPals{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:4px}
+#introPals .pals{gap:10px}
+.palsAsk{font-size:clamp(17px,2.8vh,30px);font-weight:600;color:#5b4a5e}
+#introPals .pal{height:56px}
 #intro .ititle{font-size:clamp(44px,min(9vw,12vh),140px)}
 #intro .isub{font-size:clamp(22px,min(5vw,5.5vh),64px)}
 #intro .inote{font-size:clamp(16px,min(4vw,2.8vh),30px)}
@@ -204,6 +243,24 @@ body.wide.saybar #play{padding-top:calc(8px + max(48px,var(--sayh)) + var(--gap)
 .lvlBig.one{background:#1F8555;box-shadow:0 7px 0 #146040;margin-top:10px}
 .lvlBig.two{background:#B65C12;box-shadow:0 7px 0 #86420a;margin-top:6px}
 .lvlBig:active{transform:translateY(4px)}
+/* short screens: tighter, so the chooser and both levels are all in view (after the sizes above) */
+@media (max-height:640px){
+  #intro{gap:6px;padding:56px 12px 8px}
+  #intro .ititle{font-size:36px}
+  #intro .isub{font-size:20px}
+  #introPals .pals{gap:8px}
+  #introPals .pal{height:48px;width:48px}
+  #intro .lvlBig{padding:8px 16px;font-size:24px;margin-top:2px}
+}
+@media (max-height:460px){
+  #intro{padding:6px 12px;gap:4px}
+  #intro .ititle,#intro .inote{display:none}
+}
+
+@media (max-width:340px){   /* the smallest phones: the sum stays on one line */
+  .addline{font-size:5.6vw;gap:3px}
+  .addline .part{padding:3px 6px}
+}
 
 /* joining: the full sentence shows the number, so the big one steps aside */
 #stage.done #big{visibility:hidden}

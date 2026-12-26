@@ -29,8 +29,8 @@ const body = page => page.locator("body");
 const chunk = (page, place) => page.locator(`.chunk[data-place="${place}"]`);
 const totals = page => page.locator(".friend .total").allTextContents();
 
-async function open(page, level) {
-  await page.goto(`${PAGE}${FROM}&level=${level}`);
+async function open(page, level, friends) {
+  await page.goto(`${PAGE}${FROM}&level=${level}${friends ? `&friends=${friends}` : ""}`);
   await expect(body(page)).toHaveAttribute("data-phase", "see");
 }
 async function breakApart(page) {
@@ -172,12 +172,12 @@ for (const size of SIZES) {
 
     test(`worst-case numbers fit every phase at ${size.width}x${size.height}`, async ({ page }) => {
       test.setTimeout(120_000);
-      const units = [];
+      const units = {};
       for (const [level, number, friends] of [[2, "999", 2], [1, "888", 2], [1, "999", 3]]) {
-        await open(page, level);
+        await open(page, level, friends);
         await goTo(page, number);
         await expect(body(page)).toHaveAttribute("data-friends", String(friends));
-        units.push(await unit(page));
+        (units[friends] ||= []).push(await unit(page));
         await expectFits(page);
         await breakApart(page);
         await expectFits(page);
@@ -191,7 +191,7 @@ for (const size of SIZES) {
         await join(page);
         await expectFits(page);
       }
-      expect(new Set(units).size, "blocks stay the same size from round to round").toBe(1);
+      for (const sizes of Object.values(units)) expect(new Set(sizes).size, "blocks stay the same size from round to round").toBe(1);
     });
   });
 }
@@ -267,9 +267,8 @@ test("dragging pulls a chunk off and shares it; a stray drop does nothing", asyn
 });
 
 test("a 3-friend round", async ({ page }) => {
-  await open(page, 1);
+  await open(page, 1, 3);
   await page.click("#btnSkip");
-  await page.click("#btnSkip"); // every third round has 3 friends
   await expect(body(page)).toHaveAttribute("data-friends", "3");
   await expect(page.locator(".friend")).toHaveCount(3);
   const n = Number(await body(page).getAttribute("data-number"));
@@ -306,9 +305,9 @@ const phase = (page, name) => expect(body(page)).toHaveAttribute("data-phase", n
 const options = page => page.locator(".guess").allTextContents();
 
 // a round on `number` with the chunk picked up and `value` among its guesses
-async function offer(page, level, number, place, value) {
+async function offer(page, level, number, place, value, friends) {
   for (let i = 0; i < 30; i++) {
-    await open(page, level);
+    await open(page, level, friends);
     await goTo(page, number);
     await breakApart(page);
     await chunk(page, place).click();
@@ -323,16 +322,20 @@ async function expectTidy(page) {
   expect(hidden, "hidden blocks").toBe(0);
 }
 
-const NAMES = ["Fox", "Panda", "Frog"];
-const WHO = ["fox", "panda", "frog"];
+const NAMES = ["Fox", "Panda", "Frog", "Rabbit", "Elephant"];
+const WHO = ["fox", "panda", "frog", "rabbit", "elephant"];
+const whoAt = page => page.locator(".friend").evaluateAll(els => els.map(e => e.dataset.who));
+const namesAt = async page => (await whoAt(page)).map(w => NAMES[WHO.indexOf(w)]);
 const moods = page => page.locator(".friend").evaluateAll(els => els.map(e => e.dataset.mood));
-const voicesPlayed = page => page.evaluate(() => (document.body.dataset.voices || "").split(" ").filter(Boolean));
+const allVoices = page => page.evaluate(() => (document.body.dataset.voices || "").split(" ").filter(Boolean));
+// without the "hmm" said when a group is picked up (that has its own test)
+const voicesPlayed = async page => (await allVoices(page)).filter(v => !v.includes("-think-"));
 const numbers = async page => (await amounts(page).allTextContents()).map(Number);
 const listed = a => a.join(" and ");
 // each face shows the picture that goes with its mood
 async function expectPictures(page) {
-  const found = await page.locator(".friend").evaluateAll(els => els.map(e => [e.dataset.mood, e.querySelector(".face img").src]));
-  found.forEach(([mood, src], i) => expect(src).toContain(`share/${WHO[i]}-${mood}.webp?v=`));
+  const found = await page.locator(".friend").evaluateAll(els => els.map(e => [e.dataset.who, e.dataset.mood, e.querySelector(".face img").src]));
+  found.forEach(([who, mood, src]) => expect(src).toContain(`share/${who}-${mood}.webp?v=`));
   await expect.poll(() => page.locator(".face img").evaluateAll(els => els.every(e => e.complete && e.naturalWidth > 0))).toBe(true);
 }
 
@@ -353,17 +356,18 @@ for (const w of WRONG) {
     expect([...gets].sort()).toEqual([...w.gets].sort());
     const most = Math.max(...gets), uneven = gets.some(g => g < most);
     const sad = gets.findIndex(g => g < most), glad = gets.indexOf(most);
-    const line = w.line(NAMES[sad]);
+    const who = await whoAt(page), line = w.line((await namesAt(page))[sad]);
     await expect(say(page)).toHaveText(line);
-    expect(await moods(page)).toEqual(gets.map(g => !uneven ? "neutral" : g === most ? "happy" : "sad"));
+    // blocks still in the pile: everyone is surprised
+    expect(await moods(page)).toEqual(gets.map(g => !uneven ? "surprised" : g === most ? "happy" : "sad"));
     await expectPictures(page);
     await expect(page.locator(uneven ? ".basket.look" : ".chunk.look")).not.toHaveCount(0);
     await expect(page.locator(".guess:enabled")).toHaveCount(0);
     if (uneven) {                                   // a glad voice, then the sad one
       await expect.poll(() => voicesPlayed(page).then(v => v.length), { timeout: 8000 }).toBe(2);
       const [first, second] = await voicesPlayed(page);
-      expect(first).toMatch(new RegExp(`^${WHO[glad]}-happy-[12]$`));
-      expect(second).toMatch(new RegExp(`^${WHO[sad]}-${gets[sad] ? "less" : "none"}-[12]$`));
+      expect(first).toMatch(new RegExp(`^${who[glad]}-happy-[12]$`));
+      expect(second).toMatch(new RegExp(`^${who[sad]}-${gets[sad] ? "less" : "none"}-[12]$`));
     }
     await page.waitForTimeout(1500);             // still there to read
     await expect(say(page)).toHaveText(line);
@@ -377,7 +381,7 @@ for (const w of WRONG) {
     await expect(page.locator(".basket .blk")).toHaveCount(0);
     expect(await totals(page)).toEqual(["", ""]);
     expect(await moods(page)).toEqual(["neutral", "neutral"]);
-    if (!uneven) expect(await voicesPlayed(page)).toEqual([]);
+    if (!uneven) expect(await voicesPlayed(page)).toEqual([expect.stringMatching(/-left-[12]$/)]);
     await expectTidy(page);
 
     await page.click('.guess[data-right="1"]');  // right on the second try: everyone is glad
@@ -385,7 +389,7 @@ for (const w of WRONG) {
     await expect(page.locator("#sums .sum")).toHaveCount(1);
     await phase(page, "share");
     expect(await moods(page)).toEqual(["happy", "happy"]);
-    await expect.poll(() => voicesPlayed(page).then(v => v.at(-1)), { timeout: 8000 }).toMatch(/-fair-1$/);
+    await expect.poll(() => voicesPlayed(page).then(v => v.at(-1)), { timeout: 8000 }).toMatch(/-fair-[12]$/);
     await expect.poll(() => moods(page), { timeout: 8000 }).toEqual(["neutral", "neutral"]);
   });
 }
@@ -400,7 +404,7 @@ test("either friend can be the one who goes without", async ({ page }) => {
     const gets = await numbers(page);
     const sad = gets.indexOf(0);
     expect((await moods(page))[sad]).toBe("sad");
-    await expect(say(page)).toContainText(`${NAMES[sad]} has none`);
+    await expect(say(page)).toContainText(`${(await namesAt(page))[sad]} has none`);
     seen.add(sad);
   }
   expect([...seen].sort()).toEqual([0, 1]);
@@ -408,13 +412,13 @@ test("either friend can be the one who goes without", async ({ page }) => {
 
 for (const [value, shares] of [["900", [900, 0, 0]], ["400", [400, 400, 100]]]) {
   test(`three friends and a guess of ${value}: the right faces and names`, async ({ page }) => {
-    await offer(page, 1, "999", "h", value);
+    await offer(page, 1, "999", "h", value, 3);
     await guess(page, value).click();
     await expect(say(page)).toHaveText(/(has|have) (less|none)/, { timeout: 20_000 });
     const gets = await numbers(page), most = Math.max(...gets);
     expect([...gets].sort()).toEqual([...shares].sort());
     expect(await moods(page)).toEqual(gets.map(g => g === most ? "happy" : "sad"));
-    const short = NAMES.filter((_, i) => gets[i] < most);
+    const short = (await namesAt(page)).filter((_, i) => gets[i] < most);
     await expect(say(page)).toContainText(`${listed(short)} ${short.length > 1 ? "have" : "has"} ${value === "900" ? "none" : "less"}`);
     await expect.poll(() => voicesPlayed(page).then(v => v.length), { timeout: 8000 }).toBe(2);
     await page.waitForTimeout(2500);
@@ -433,15 +437,26 @@ test("the whole round ends with everyone glad", async ({ page }) => {
 
 // counts sounds started and stopped early
 const watchAudio = page => page.addInitScript(() => {
-  window.__audio = { started: 0, stopped: 0 };
+  window.__audio = { started: 0, stopped: 0, live: 0 };
   const proto = AudioBufferSourceNode.prototype, start = proto.start, stop = proto.stop;
-  proto.start = function (...a) { window.__audio.started++; return start.apply(this, a); };
+  proto.start = function (...a) {
+    window.__audio.started++; window.__audio.live++;
+    this.addEventListener("ended", () => window.__audio.live--);
+    return start.apply(this, a);
+  };
   proto.stop = function (...a) { window.__audio.stopped++; return stop.apply(this, a); };
 });
+
+async function quiet(page) {
+  await expect.poll(() => allVoices(page).then(v => v.some(n => n.includes("-think-"))), { timeout: 8000 }).toBe(true);
+  await expect.poll(() => page.evaluate(() => window.__audio.live), { timeout: 8000 }).toBe(0);
+  await page.evaluate(() => { window.__audio.started = window.__audio.stopped = 0; });
+}
 
 test("muted: faces change and the game goes on, without a word", async ({ page }) => {
   await watchAudio(page);
   await offer(page, 2, "567", "h", "500");
+  await quiet(page);
   await page.click("#btnSound");
   await guess(page, "500").click();
   await expect(say(page)).toHaveText(/has none/, { timeout: 15_000 });
@@ -457,6 +472,7 @@ for (const [name, button] of [["new number", "#btnSkip"], ["level switch", '.lvl
   test(`${name} stops a voice mid-line`, async ({ page }) => {
     await watchAudio(page);
     await offer(page, 2, "567", "h", "500");
+    await quiet(page);
     await guess(page, "500").click();
     await expect.poll(() => page.evaluate(() => window.__audio.started), { timeout: 15_000 }).toBe(1);
     await page.click(button);
@@ -476,6 +492,7 @@ test("Back and a hidden page silence the voices", async ({ page }) => {
     }),
   ].entries()) {
     await offer(page, 2, "567", "h", "500");
+    await quiet(page);
     await guess(page, "500").click();
     await expect.poll(() => page.evaluate(() => window.__audio.started), { timeout: 15_000 }).toBe(1);
     await leave();
@@ -492,7 +509,7 @@ test("missing pictures and sounds do not stop the game", async ({ page }) => {
   await phase(page, "predict");
   await page.click('.guess[data-right="1"]');
   await expect(chunk(page, "h")).toHaveCount(0, { timeout: 15_000 });
-  expect(await voicesPlayed(page)).toEqual([]);
+  expect(await allVoices(page)).toEqual([]);
 });
 
 test("two wrong guesses: dealt together one round at a time, then the child says it", async ({ page }) => {
@@ -538,13 +555,13 @@ test("wrong guesses are remembered for each chunk", async ({ page }) => {
 });
 
 test("three friends: both short ones are named, and they are dealt one each", async ({ page }) => {
-  await offer(page, 1, "999", "h", "900");
+  await offer(page, 1, "999", "h", "900", 3);
   await guess(page, "900").click();
   await expect(say(page)).toHaveText(/have none!$/, { timeout: 20_000 });
   expect((await numbers(page)).sort()).toEqual([0, 0, 900]);
   await phase(page, "predict");
   await page.click('.guess[data-right="0"]:enabled');
-  await expect(say(page)).toHaveText("100 for Fox, 100 for Panda, 100 for Frog", { timeout: 15_000 });
+  await expect(say(page)).toHaveText((await namesAt(page)).map(n => `100 for ${n}`).join(", "), { timeout: 15_000 });
   await phase(page, "tell");
   await expect(amounts(page)).toHaveText(["300", "300", "300"]);
   await page.click(".guess:enabled");
@@ -623,9 +640,9 @@ for (const size of ACT_SIZES) {
     test.use(screen(size));
 
     test(`all 900 to one friend stays inside at ${size.width}x${size.height}`, async ({ page }) => {
-      test.setTimeout(120_000);
-      for (const [level, friends] of [[2, 2], [1, 3]]) {
-        await offer(page, level, "999", "h", "900");
+      test.setTimeout(240_000);
+      for (const [level, friends] of [[2, 2], [1, 3], [2, 4], [2, 5]]) {
+        await offer(page, level, "999", "h", "900", friends);
         await share(page, "o");                    // baskets already hold earlier parts
         await share(page, "t");
         await chunk(page, "h").click();
@@ -633,14 +650,14 @@ for (const size of ACT_SIZES) {
         await guess(page, "900").click();
         await expect(say(page)).toContainText("none", { timeout: 20_000 });
         const gets = await numbers(page);
-        expect([...gets].sort()).toEqual([0, 0, 900].slice(-friends));
+        expect([...gets].sort()).toEqual([...Array(friends - 1).fill(0), 900]);
         await expect(page.locator(".friend").nth(gets.indexOf(900)).locator(".actbox .blk")).toHaveCount(9);
         await page.waitForTimeout(700);               // bounce and droop settle
         expect(await spills(page)).toEqual([]);
         expect(await layout(page), "nothing moves").toEqual(before);
         await expectFits(page);
         await phase(page, "predict");
-        expect(await totals(page)).toEqual(Array(friends).fill(friends === 2 ? "45 + 4.5" : "30 + 3"));
+        expect(await totals(page)).toEqual(Array(friends).fill({ 2: "45 + 4.5", 3: "30 + 3", 4: "22.5 + 2.25", 5: "18 + 1.8" }[friends]));
       }
     });
   });
@@ -684,44 +701,72 @@ test("guesses are whole blocks, always with \"didn't share\", sometimes short an
   }
 });
 
-test("generated numbers obey each level's rules", async ({ page }) => {
+test("generated numbers obey each level's rules, for 2 to 5 friends", async ({ page }) => {
+  test.setTimeout(180_000);
   for (const level of [1, 2]) {
-    await open(page, level);
-    const rounds = await page.evaluate(() => {
-      const out = [];
-      for (let i = 0; i < 300; i++) {
-        document.querySelector("#btnSkip").click();
-        const d = document.body.dataset;
-        out.push({
-          n: +d.number, friends: +d.friends,
-          shown: document.querySelector("#big").textContent,
-          chunks: [...document.querySelectorAll(".chunk .tag")].map(t => +t.textContent),
-          empty: [...document.querySelectorAll(".chunk")].some(c => !c.querySelector(".blk")),
-        });
-      }
-      return out;
-    });
-    for (const r of rounds) {
-      const digits = [...r.shown].map(Number);
-      expect(r.n).toBeGreaterThanOrEqual(100);
-      expect(r.n).toBeLessThanOrEqual(999);
-      expect(r.chunks.length, `${r.n} has something to join`).toBeGreaterThanOrEqual(2);
-      expect(r.chunks, "no zero chunk").not.toContain(0);
-      expect(r.chunks.reduce((a, b) => a + b)).toBe(r.n);
-      expect(r.empty).toBe(false);
-      if (level === 1) {
-        expect([2, 3]).toContain(r.friends);
-        expect(digits.every(d => d % r.friends === 0), `${r.n} ÷ ${r.friends}`).toBe(true);
-      } else {
-        expect(r.friends).toBe(2);
-        expect(digits.some(d => d % 2), `${r.n} must crack`).toBe(true);
-      }
-    }
-    expect(new Set(rounds.map(r => r.n)).size, "numbers vary").toBeGreaterThan(30);
-    if (level === 1) {
-      const three = rounds.filter(r => r.friends === 3).length;
-      expect(three).toBeGreaterThan(0);
-      expect(three).toBeLessThan(rounds.length / 2);
+    for (const friends of [2, 3, 4, 5]) {
+      await open(page, level, friends);
+      const rounds = await page.evaluate(() => {
+        const out = [];
+        const value = text => {                   // "2.5", "⅓", "122⅔" → 300ths
+          const third = "⅓⅔".indexOf(text.slice(-1)) + 1;
+          return Math.round((third ? +text.slice(0, -1) + third / 3 : +text) * 300);
+        };
+        for (let i = 0; i < 300; i++) {
+          const d = document.body.dataset;
+          const round = {
+            n: +d.number, friends: +d.friends, shown: document.querySelector("#big").textContent,
+            chunks: [...document.querySelectorAll(".chunk .tag")].map(t => +t.textContent),
+            empty: [...document.querySelectorAll(".chunk")].some(c => !c.querySelector(".blk")),
+            seats: [...document.querySelectorAll(".friend")].map(f => f.dataset.who),
+            guesses: [],
+          };
+          if (i < 60) {
+            const chunks = [...document.querySelectorAll(".chunk")];
+            chunks.forEach(c => c.click());
+            for (const c of chunks) {
+              c.click();
+              round.guesses.push({ place: c.dataset.place, value: value(c.querySelector(".tag").textContent),
+                offered: [...document.querySelectorAll(".guess")].map(b => [value(b.textContent), b.dataset.right]) });
+            }
+          }
+          out.push(round);
+          document.querySelector("#btnSkip").click();
+        }
+        return out;
+      });
+      expect(rounds[0].seats, "a fresh game starts with the first friends in order").toEqual(WHO.slice(0, friends));
+      expect(rounds[0].n).toBe({ 1: [468, 639, 848, 555], 2: [567, 367, 567, 678] }[level][friends - 2]);
+      rounds.forEach((r, i) => {
+        const digits = [...r.shown].map(Number);
+        expect(r.friends).toBe(friends);
+        expect(new Set(r.seats).size).toBe(friends);
+        expect(r.n).toBeGreaterThanOrEqual(100);
+        expect(r.n).toBeLessThanOrEqual(999);
+        if (i) expect(r.n, "not the same number straight away").not.toBe(rounds[i - 1].n);
+        expect(r.chunks.length, `${r.n} has something to join`).toBeGreaterThanOrEqual(2);
+        expect(r.chunks, "no zero chunk").not.toContain(0);
+        expect(r.chunks.reduce((a, b) => a + b)).toBe(r.n);
+        expect(r.empty).toBe(false);
+        if (level === 1) expect(digits.every(d => d % friends === 0), `${r.n} ÷ ${friends}`).toBe(true);
+        else {
+          expect(digits.some(d => d % friends), `${r.n} ÷ ${friends} must crack`).toBe(true);
+          if (friends === 3) expect([digits[0] % 3, digits[1] % 3], `${r.n}: only a one is cut into thirds`).toEqual([0, 0]);
+        }
+        for (const g of r.guesses) {
+          const answer = g.value / friends, block = { h: 30000, t: 3000, o: 300 }[g.place];
+          expect(Number.isInteger(answer), "exact").toBe(true);
+          expect(new Set(g.offered.map(o => o[0])).size, `${JSON.stringify(g)}`).toBe(3);
+          expect(g.offered.filter(o => o[1] === "1").map(o => o[0])).toEqual([answer]);
+          const wrong = g.offered.filter(o => o[1] === "0").map(o => o[0]);
+          expect(wrong).toContain(g.value);
+          wrong.forEach(v => { expect(v).toBeGreaterThan(0); expect(v % block, "whole blocks").toBe(0); });
+        }
+      });
+      const different = new Set(rounds.map(r => r.n)).size;
+      if (level === 1 && friends === 5) expect(different, "only 505, 550 and 555 exist").toBe(3);
+      else expect(different, "numbers vary").toBeGreaterThan(level === 1 && friends === 4 ? 12 : 30);
+      expect(new Set(rounds.flatMap(r => r.seats)).size, "all five friends get a turn").toBe(5);
     }
   }
 });
@@ -779,3 +824,276 @@ test.describe("touch screen with reduced motion", () => {
     await expect(page.locator(".conf")).toHaveCount(0);
   });
 });
+
+/* ---------- two to five friends ---------- */
+// the intro has its own chooser; the game's lies behind it
+const pal = (page, n, where = "#dock") => page.locator(`${where} .pal[data-friends="${n}"]`);
+const pressed = (page, where = "#dock") => page.locator(`${where} .pal[aria-pressed="true"]`).textContent();
+
+test("the chooser: intro and play, kept in the address, Back, and bad values", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(PAGE + FROM);
+  expect(await pressed(page, "#introPals")).toBe("2");
+  for (const n of [2, 3, 4, 5]) {
+    const box = await pal(page, n, "#introPals").boundingBox();
+    expect(Math.min(box.width, box.height), "finger sized").toBeGreaterThanOrEqual(44);
+  }
+  await pal(page, 4, "#introPals").click();
+  expect(await pressed(page, "#introPals")).toBe("4");
+  await page.click('.lvlBig[data-level="2"]');
+  await expect(page).toHaveURL(/\?from=\/games&level=2&friends=4$/);
+  await expect(page.locator(".friend")).toHaveCount(4);
+  await expect(page.locator("#dock .pal")).toHaveCount(4);
+  expect(await pressed(page)).toBe("4");
+  expect((await pal(page, 3).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  const first = await body(page).getAttribute("data-number");
+
+  await page.click("#btnSkip");                    // the next number keeps the choice
+  await expect(body(page)).toHaveAttribute("data-friends", "4");
+  await page.click('.lvl[data-level="1"]');        // and so does the other level
+  await expect(body(page)).toHaveAttribute("data-friends", "4");
+  await expect(page).toHaveURL(/level=1&friends=4$/);
+
+  await pal(page, 3).click();                      // changing it starts a new round
+  await expect(body(page)).toHaveAttribute("data-friends", "3");
+  await expect(page.locator(".friend")).toHaveCount(3);
+  await expect(page).toHaveURL(/level=1&friends=3$/);
+  expect(await body(page).getAttribute("data-number")).not.toBe(first);
+  await pal(page, 2).click();                      // two is the default: nothing to remember
+  await expect(page).toHaveURL(/\?from=\/games&level=1$/);
+  await pal(page, 5).click();
+  await breakApart(page);
+  await expect(page.locator("#dock .pal")).toHaveCount(0);   // settled for this number
+
+  await page.goBack();
+  await expect(page.locator("#intro")).not.toHaveClass(/hide/);
+});
+
+for (const [query, friends] of [["level=2", 2], ["level=2&friends=5", 5], ["level=2&friends=9", 2], ["level=2&friends=abc", 2], ["level=2&friends=1", 2]]) {
+  test(`a link with ?${query} has ${friends} friends`, async ({ page }) => {
+    await page.goto(`${PAGE}?${query}`);
+    await expect(body(page)).toHaveAttribute("data-friends", String(friends));
+    await expect(page.locator(".friend")).toHaveCount(friends);
+  });
+}
+
+// how many whole blocks and pieces of each place a basket should hold at the end
+function expected(number, friends) {
+  const out = {};
+  [..."hto"].forEach((place, i) => {
+    const d = +number[i];
+    out[place] = { whole: Math.floor(d / friends), cut: d % friends };
+  });
+  return out;
+}
+
+const EXACT = [
+  [2, 2, "567", ["250", "30", "3.5"], "283.5"],
+  [2, 3, "367", ["100", "20", "2⅓"], "122⅓"],
+  [2, 3, "368", ["100", "20", "2⅔"], "122⅔"],
+  [2, 4, "569", ["125", "15", "2.25"], "142.25"],
+  [2, 4, "567", ["125", "15", "1.75"], "141.75"],
+  [2, 5, "501", ["100", "0.2"], "100.2"],
+  [2, 5, "789", ["140", "16", "1.8"], "157.8"],
+  [1, 3, "639", ["200", "10", "3"], "213"],
+  [1, 5, "555", ["100", "10", "1"], "111"],
+];
+for (const [level, friends, number, parts, answer] of EXACT) {
+  test(`${number} ÷ ${friends} = ${answer}, with every piece in the baskets`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page, level, friends);
+    await goTo(page, number);
+    await breakApart(page);
+    const places = await page.locator(".chunk").evaluateAll(els => els.map(e => e.dataset.place));
+    for (const place of places) await share(page, place);
+    expect(await totals(page)).toEqual(Array(friends).fill(parts.join(" + ")));
+    const want = expected(number, friends);
+    for (const basket of await page.locator(".basket").all()) {
+      for (const place of [..."hto"]) {
+        await expect(basket.locator(`.blk.${place}:not(.cut)`)).toHaveCount(want[place].whole);
+        await expect(basket.locator(`.blk.${place}.cut.f${friends}`)).toHaveCount(want[place].cut);
+      }
+    }
+    await join(page);
+    await expect(page.locator(".addline")).toHaveText(`${parts.join("+")}=${answer}`);
+    await expect(page.locator(".answer")).toHaveText(`${number} ÷ ${friends} = ${answer}`);
+    expect(await moods(page)).toEqual(Array(friends).fill("happy"));
+    await expectPictures(page);
+  });
+}
+
+for (const [friends, number, place, sentence, value] of [
+  [3, "367", "o", "1 cracks into 3 pieces of ⅓.", "⅓"],
+  [4, "567", "h", "100 cracks into 4 pieces of 25.", "25"],
+  [4, "567", "t", "10 cracks into 4 pieces of 2.5.", "2.5"],
+  [4, "567", "o", "1 cracks into 4 pieces of 0.25.", "0.25"],
+  [5, "678", "h", "100 cracks into 5 pieces of 20.", "20"],
+  [5, "678", "o", "1 cracks into 5 pieces of 0.2.", "0.2"],
+]) {
+  test(`for ${friends}: "${sentence}"`, async ({ page }) => {
+    await open(page, 2, friends);
+    await goTo(page, number);
+    await breakApart(page);
+    await chunk(page, place).click();
+    await page.click('.guess[data-right="1"]');
+    await expect(page.locator(".halfValue")).toHaveText(Array(friends).fill(value), { timeout: 10_000 });
+    await expect(say(page)).toHaveText(sentence);
+    // the piece is the true fraction of the block outlined around it
+    const share = await page.locator(".halves .blk").first().evaluate(e => {
+      const a = e.getBoundingClientRect(), b = e.parentNode.getBoundingClientRect();
+      return (a.width * a.height) / (b.width * b.height);
+    });
+    expect(share * friends).toBeGreaterThan(.9);
+    expect(share * friends).toBeLessThan(1.1);
+    await expect(chunk(page, place)).toHaveCount(0, { timeout: 20_000 });
+    await expect(page.locator(".halves, .flyer")).toHaveCount(0);
+  });
+}
+
+for (const friends of [4, 5]) {
+  test(`${friends} friends: two wrong guesses, then shared together`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await offer(page, 2, "999", "h", "900", friends);
+    await guess(page, "900").click();
+    await expect(say(page)).toHaveText(`${friends - 1} friends have none!`, { timeout: 20_000 });
+    await phase(page, "predict");
+    await page.locator('.guess[data-right="0"]:enabled').click();
+    await expect(say(page)).toHaveText("100 for each friend", { timeout: 15_000 });
+    await phase(page, "tell");
+    const answer = friends === 4 ? "225" : "180";
+    await expect(amounts(page)).toHaveText(Array(friends).fill(answer));
+    await page.click(".guess:enabled");
+    await expect(page.locator("#sums .sum")).toHaveText([`900 ÷ ${friends} = ${answer}`]);
+    await expectTidy(page);
+  });
+}
+
+test("each moment has its face and voice, taking turns with the takes and the speakers", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, 2, 5);
+  await goTo(page, "999");
+  await breakApart(page);
+  const heard = [];
+  const next = async kind => {
+    await expect.poll(() => allVoices(page).then(v => v.length), { timeout: 15_000 }).toBeGreaterThan(heard.length);
+    const all = await allVoices(page);
+    expect(all[heard.length]).toMatch(new RegExp(`^(${WHO.join("|")})-${kind}-[12]$`));
+    heard.push(all[heard.length]);
+  };
+  for (const [i, place] of ["h", "t", "o"].entries()) {
+    await chunk(page, place).click();
+    expect(await moods(page)).toEqual(Array(5).fill("thinking"));
+    await next("think");
+    await expectPictures(page);
+    await chunk(page, place).click();              // picked again: the face, but no second "hmm"
+    expect(await allVoices(page)).toHaveLength(heard.length);
+    await page.click('.guess[data-right="1"]');
+    await next("crack");
+    expect(await moods(page)).toEqual(Array(5).fill("surprised"));
+    await expectPictures(page);
+    await next("fair");
+    if (i < 2) expect(await moods(page)).toEqual(Array(5).fill("happy"));
+  }
+  await join(page);
+  await next("done");
+  expect(await moods(page)).toEqual(Array(5).fill("happy"));
+  const speakers = heard.map(v => v.split("-")[0]);
+  speakers.forEach((who, i) => { if (i) expect(who, "not the same friend twice running").not.toBe(speakers[i - 1]); });
+  const takes = {};
+  for (const line of heard) {
+    const [who, kind, take] = line.split("-");
+    expect(take, `${who}-${kind} twice running`).not.toBe(takes[`${who}-${kind}`]);
+    takes[`${who}-${kind}`] = take;
+  }
+});
+
+test("only the friends at the table are fetched", async ({ page }) => {
+  const asked = [];
+  page.on("request", r => { const m = r.url().match(/\/share\/([a-z]+)-[a-z0-9-]+\.(webp|mp3)/); if (m) asked.push(m[1]); });
+  await open(page, 1);
+  await expect.poll(() => asked.length).toBeGreaterThan(30);
+  await page.waitForTimeout(500);
+  expect([...new Set(asked)].sort()).toEqual(["fox", "panda"]);
+  await pal(page, 5).click();
+  await expect.poll(() => new Set(asked).size).toBe(5);
+});
+
+test("the intro has the chooser and both levels in view on short screens", async ({ page }) => {
+  for (const [width, height] of [[320, 568], [360, 640], [844, 390], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(PAGE + FROM);
+    const clipped = await page.evaluate(() => {
+      const intro = document.querySelector("#intro");
+      const out = intro.scrollHeight > intro.clientHeight ? ["intro scrolls"] : [];
+      intro.querySelectorAll(".pal, .lvlBig, .introBack").forEach(e => {
+        const r = e.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) out.push(e.className);
+      });
+      return out;
+    });
+    expect(clipped, `${width}x${height}`).toEqual([]);
+    expect(await page.locator("#intro .lvlBig").first().evaluate(e => parseFloat(getComputedStyle(e).fontSize))).toBeLessThanOrEqual(24);
+  }
+});
+
+/* no scrolling, clipping or overlap, with the fullest baskets each choice can have */
+const FRIEND_SIZES = [[320, 568], [360, 640], [375, 667], [390, 844], [844, 390], [768, 1024], [1024, 768], [1366, 768], [1920, 940]]
+  .map(([width, height]) => ({ width, height }));
+// nothing sticking out of its basket, its friend or the screen
+async function expectInside(page) {
+  const problems = await page.evaluate(() => {
+    const out = [], beyond = (r, box) => r.width && (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1);
+    const screen = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+    document.querySelectorAll(".friend").forEach((f, i) => {
+      const column = f.getBoundingClientRect(), basket = f.querySelector(".basket").getBoundingClientRect();
+      f.querySelectorAll(".basket .blk").forEach(b => { if (beyond(b.getBoundingClientRect(), basket)) out.push(`block out of basket ${i}`); });
+      const total = f.querySelector(".total");
+      if (total.scrollWidth > total.clientWidth + 1 || total.getBoundingClientRect().width > column.width + 1) out.push(`total too wide ${i}`);
+      if (beyond(basket, screen) || beyond(total.getBoundingClientRect(), screen)) out.push(`friend ${i} off screen`);
+    });
+    document.querySelectorAll(".halfCard, .pal, .face, #dock button").forEach(e => {
+      if (e.closest("#intro")) return;
+      if (beyond(e.getBoundingClientRect(), screen)) out.push(`${e.className} off screen`);
+    });
+    return [...new Set(out)];
+  });
+  expect(problems).toEqual([]);
+}
+
+for (const size of FRIEND_SIZES) {
+  for (const [level, number, friends] of [[2, "998", 3], [2, "999", 4], [2, "777", 4], [2, "999", 5], [1, "888", 4]]) {
+    test.describe(() => {
+      test.use({ ...screen(size), contextOptions: { reducedMotion: "reduce" } });
+
+      test(`${number} for ${friends} fits every phase at ${size.width}x${size.height}`, async ({ page }) => {
+        test.setTimeout(150_000);
+        const check = async () => { await expectFits(page); await expectInside(page); };
+        await open(page, level, friends);
+        await goTo(page, number);
+        await check();
+        await breakApart(page);
+        await check();
+        for (const [i, place] of ["o", "t", "h"].entries()) {
+          await chunk(page, place).click();
+          await check();
+          if (!i) {                                  // once: everything to one friend
+            const value = await chunk(page, place).locator(".tag").textContent();
+            await guess(page, value).click();
+            await expect(say(page)).toHaveText(/none/, { timeout: 20_000 });
+            await check();
+            await phase(page, "predict");
+          }
+          await page.click('.guess[data-right="1"]');
+          if (+number["hto".indexOf(place)] % friends) {   // something is left over to cut
+            await expect(page.locator(".halfCard")).toHaveCount(friends, { timeout: 10_000 });
+            await expectInside(page);
+          }
+          await expect(chunk(page, place)).toHaveCount(0, { timeout: 30_000 });
+          await check();
+        }
+        await join(page);
+        await check();
+      });
+    });
+  }
+}

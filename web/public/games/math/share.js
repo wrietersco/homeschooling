@@ -1,10 +1,10 @@
 /* ============================================================
    Math Games · Break & Share — division by partial quotients
    567 ÷ 2  →  500→250, 60→30, 7→3.5  →  250 + 30 + 3.5 = 283.5
-   Vanilla JS + DOM. No frameworks, no build step.
+   Shared with 2 to 5 friends. Vanilla JS + DOM. No frameworks, no build step.
 
-   Every amount is an integer number of TENTHS (567 → 5670), so
-   halves never produce floating-point noise on screen.
+   Every amount is an integer number of 300ths (567 → 170100), so halves,
+   quarters, fifths and thirds are all exact and never rounded.
    ============================================================ */
 'use strict';
 
@@ -16,7 +16,13 @@ function make(tag, cls, parent, text) {
   if (parent) parent.appendChild(n);
   return n;
 }
-const fmt = t => t % 10 ? `${Math.floor(t / 10)}.${t % 10}` : String(t / 10);
+const ONE = 300;                                     // units in a whole one
+function fmt(units) {
+  const whole = Math.floor(units / ONE), rest = units % ONE;
+  if (!rest) return String(whole);
+  if (rest % (ONE / 3) === 0) return (whole || '') + (rest === ONE / 3 ? '⅓' : '⅔');
+  return `${whole}.${String(rest / 3).padStart(2, '0').replace(/0$/, '')}`;   // 75 → 0.25
+}
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -48,11 +54,12 @@ const snip  = () => { tone(1500, 900, .06, 'square', .10); tone(1500, 900, .06, 
 const chime = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .32, 'sine', .14, i * .08));
 
 /* ---------- the friends' faces and voices (share/) ---------- */
-const ASSET_V = '20261227';                          // bump when a file in share/ changes
+const ASSET_V = '20261228';                          // bump when a file in share/ changes
 const asset = name => `share/${name}?v=${ASSET_V}`;
-const WHO = ['fox', 'panda', 'frog'];
-const MOODS = ['neutral', 'happy', 'sad'];
-const LINES = ['happy-1', 'happy-2', 'less-1', 'less-2', 'none-1', 'none-2', 'fair-1'];
+const WHO = ['fox', 'panda', 'frog', 'rabbit', 'elephant'];
+const MOODS = ['neutral', 'happy', 'sad', 'thinking', 'surprised'];
+const SITUATIONS = ['happy', 'less', 'none', 'fair', 'think', 'left', 'crack', 'done'];
+const LINES = SITUATIONS.flatMap(s => [`${s}-1`, `${s}-2`]);
 
 const clips = {};                                    // name → Promise of the file (null if it failed)
 const fetchClip = name => clips[name] = clips[name] ||
@@ -95,75 +102,81 @@ async function speak(names) {                        // one at a time
     await wait(120);
   }
 }
-const lineFor = (friend, kind) => `${WHO[friend]}-${kind}-${kind === 'fair' ? 1 : pick([1, 2])}`;
+// friend = a place at the table (0 …); game.cast says which animal sits there
+const lastTake = {};                                 // never the same take twice running
+function lineFor(friend, kind) {
+  const key = `${WHO[game.cast[friend]]}-${kind}`;
+  return `${key}-${lastTake[key] = lastTake[key] ? 3 - lastTake[key] : pick([1, 2])}`;
+}
+let lastSpeaker;                                     // nobody does all the talking
+function react(kind) {
+  const friend = pick(game.cast.map((who, i) => i).filter(i => game.cast[i] !== lastSpeaker));
+  lastSpeaker = game.cast[friend];
+  return speak([lineFor(friend, kind)]);
+}
 
-// after the first screen is up, so audio and pictures never hold it back
-addEventListener('load', () => setTimeout(() => {
-  WHO.forEach(who => {
-    MOODS.forEach(mood => { new Image().src = asset(`${who}-${mood}.webp`); });
-    LINES.forEach(line => fetchClip(`${who}-${line}`));
-  });
-}, 300));
+// Only the friends at the table are fetched; the others when they first come. Pictures first.
+const fetched = new Set();
+let ready = false;                                   // after the first screen is up
+function preload(cast) {
+  if (!ready) return;
+  const coming = cast.map(i => WHO[i]).filter(who => !fetched.has(who));
+  coming.forEach(who => { fetched.add(who); MOODS.forEach(mood => { new Image().src = asset(`${who}-${mood}.webp`); }); });
+  coming.forEach(who => LINES.forEach(line => fetchClip(`${who}-${line}`)));
+}
+addEventListener('load', () => setTimeout(() => { ready = true; preload(game.cast); }, 300));
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoices(); });
 
 /* ---------- places, levels & numbers ---------- */
 const PLACES = [
-  { id: 'h', tenths: 1000, name: 'hundred' },
-  { id: 't', tenths: 100,  name: 'ten' },
-  { id: 'o', tenths: 10,   name: 'one' },
+  { id: 'h', units: 100 * ONE, name: 'hundred' },
+  { id: 't', units: 10 * ONE,  name: 'ten' },
+  { id: 'o', units: ONE,       name: 'one' },
 ];
-const FACES = ['🦊', '🐼', '🐸'];
-const NAMES = ['Fox', 'Panda', 'Frog'];
+const FACES = ['🦊', '🐼', '🐸', '🐰', '🐘'];
+const NAMES = ['Fox', 'Panda', 'Frog', 'Rabbit', 'Elephant'];
+const CHOICES = [2, 3, 4, 5];                        // how many friends can share
 const HOLD = 2500;                                   // time for a young child to read one line
 const digitsOf = n => [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
 const enoughChunks = n => digitsOf(n).filter(Boolean).length >= 2;
 
-// A new level = one more entry here: its first round, and how to make the next ones.
+// A new level = one more entry here: its first number for each number of friends, and its rule.
 const LEVELS = {
-  1: {
-    first: { n: 468, friends: 2 },
-    make(round) {
-      const friends = round % 3 === 2 ? 3 : 2;           // every third round: 3 friends
-      const ok = friends === 3 ? [0, 3, 6, 9] : [0, 2, 4, 6, 8];
-      const n = pick(ok.slice(1)) * 100 + pick(ok) * 10 + pick(ok);
-      return { n, friends };
-    },
-    valid: ({ n }) => enoughChunks(n),
+  1: {                                               // every digit shares evenly
+    first: { 2: 468, 3: 639, 4: 848, 5: 555 },
+    ok: (digits, friends) => digits.every(d => d % friends === 0),
   },
-  2: {
-    first: { n: 567, friends: 2 },
-    make: () => ({ n: 100 + Math.floor(Math.random() * 900), friends: 2 }),
-    valid: ({ n }) => enoughChunks(n) && digitsOf(n).some(d => d % 2),
+  2: {                                               // something must be cut; for 3, only a one
+    first: { 2: 567, 3: 367, 4: 567, 5: 678 },
+    ok: (digits, friends) => digits.some(d => d % friends) && (friends !== 3 || (!(digits[0] % 3) && !(digits[1] % 3))),
   },
 };
+const numbersFor = (lv, friends) => Array.from({ length: 900 }, (_, i) => i + 100)
+  .filter(n => enoughChunks(n) && LEVELS[lv].ok(digitsOf(n), friends));
 
 /* ---------- state ---------- */
-let level = 1, round = 0, game = null, token = 0;
-const recent = [];
+let level = 1, friends = 2, seat = 0, game = null, token = 0;
 const say = text => { $('#say').textContent = text; };
 const setPhase = p => { game.phase = p; document.body.dataset.phase = p; };
 
 function newRound(fresh) {
-  const L = LEVELS[level];
-  let r = L.first;
-  if (!fresh) {
-    round++;
-    do r = L.make(round); while (!L.valid(r) || recent.includes(r.n));
-  } else { round = 0; recent.length = 0; }
-  recent.push(r.n);
-  if (recent.length > 8) recent.shift();
-  start(r);
+  // who comes moves round the table, so with fewer than five everyone still gets a turn
+  seat = fresh ? 0 : (seat + game.friends) % WHO.length;
+  const n = fresh ? LEVELS[level].first[friends]
+    : pick(numbersFor(level, friends).filter(v => v !== game.n));   // just not the same again
+  start(n);
 }
 
-function start({ n, friends }) {
+function start(n) {
   token++;
   stopVoices();
   delete document.body.dataset.voices;
   const digits = digitsOf(n);
-  game = { n, friends, phase: 'see', chosen: null, cheers: 0,
-    chunks: PLACES.map((p, i) => ({ ...p, count: digits[i], value: digits[i] * p.tenths, broken: false, shared: false }))
+  game = { n, friends, cast: Array.from({ length: friends }, (_, i) => (seat + i) % WHO.length),
+    phase: 'see', chosen: null, cheers: 0,
+    chunks: PLACES.map((p, i) => ({ ...p, count: digits[i], value: digits[i] * p.units, broken: false, shared: false }))
       .filter(c => c.count),
-    parts: {} };                                   // place id → each friend's share (tenths)
+    parts: {} };                                   // place id → each friend's share (units)
   Object.assign(document.body.dataset, { level, number: n, friends });
   setPhase('see');
   $('#fx').textContent = '';
@@ -171,6 +184,7 @@ function start({ n, friends }) {
   $('#sums').textContent = '';
   $('#joinBox').hidden = true; $('#joinBox').textContent = '';
   $('#stage').classList.remove('done');
+  fit();                                             // the sizes depend on how many friends there are
 
   const big = $('#big'); big.textContent = '';
   String(n).split('').forEach((d, i) => make('span', 'd-' + PLACES[i].id, big, d));
@@ -190,27 +204,58 @@ function start({ n, friends }) {
 
   const box = $('#friends'); box.textContent = '';
   box.className = 'n' + friends;
-  for (let i = 0; i < friends; i++) {
+  game.cast.forEach((who, i) => {
     const f = make('div', 'friend', box);
+    f.dataset.who = WHO[who];
     const face = make('div', 'face', f);
     face.setAttribute('role', 'img');
     const picture = make('img', '', face);
     picture.alt = '';
-    picture.addEventListener('error', () => { face.textContent = FACES[i]; });   // the emoji stands in
+    picture.addEventListener('error', () => { face.textContent = FACES[who]; });   // the emoji stands in
     setFace(f, i, 'neutral');
     const basket = make('div', 'basket', f);
     PLACES.forEach(p => make('div', 'row r-' + p.id, basket));
     make('div', 'total', f);
-  }
+  });
+  chooser($('#dock'));
+  preload(game.cast);
   say(`Share ${n} with ${friends} friends. Pull the blocks apart!`);
 }
 
+/* ---------- how many friends: on the intro, and at the start of each number ---------- */
+function chooser(parent) {
+  const box = make('div', 'pals', parent);
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'How many friends?');
+  make('span', 'palsIcon', box, '👫').setAttribute('aria-hidden', 'true');
+  CHOICES.forEach(n => {
+    const b = make('button', 'pal', box, String(n));
+    b.type = 'button';
+    b.dataset.friends = n;
+    b.setAttribute('aria-label', `${n} friends`);
+    b.addEventListener('click', () => choosePals(n));
+  });
+  markPals();
+}
+const markPals = () => document.querySelectorAll('.pal')
+  .forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.friends === friends)));
+function choosePals(n) {
+  if (n === friends) return;
+  friends = n;
+  markPals();
+  blip();
+  if (!$('#intro').classList.contains('hide')) return;   // on the intro: the level buttons start
+  history.replaceState(null, '', urlFor(level));
+  newRound(false);
+}
+
 function setFace(friend, i, mood) {
+  const who = game.cast[i];
   friend.dataset.mood = mood;
   const face = friend.querySelector('.face');
-  face.setAttribute('aria-label', mood === 'neutral' ? NAMES[i] : `${NAMES[i]}, ${mood}`);
+  face.setAttribute('aria-label', mood === 'neutral' ? NAMES[who] : `${NAMES[who]}, ${mood}`);
   const picture = face.querySelector('img');
-  if (picture) picture.src = asset(`${WHO[i]}-${mood}.webp`);
+  if (picture) picture.src = asset(`${WHO[who]}-${mood}.webp`);
 }
 const allFaces = mood => [...$('#friends').children].forEach((f, i) => setFace(f, i, mood));
 
@@ -219,12 +264,14 @@ function growFaces() {
   const faces = [...document.querySelectorAll('.face')];
   faces.forEach(f => { f.style.transform = ''; });
   const beside = document.body.classList.contains('footin');   // face under the basket
+  const crowded = beside || document.body.classList.contains('two');
   faces.forEach(face => {
-    if (face.parentNode.dataset.mood === 'neutral') return;
+    if (!['happy', 'sad', 'surprised'].includes(face.parentNode.dataset.mood)) return;
+    const own = beside ? null : face.parentNode.querySelector('.basket');   // may overlap it a little
     const r = face.getBoundingClientRect();
     const others = [...document.querySelectorAll(
-      `#say, #levels, .chunk, #sums .sum, #dock button, .total > *, .basket .blk${beside ? ', .basket' : ''}, .face`)]
-      .filter(e => e !== face).map(e => e.getBoundingClientRect()).filter(o => o.width);
+      `#say, #levels, .chunk, #sums .sum, #dock button, .total > *, .basket .blk${crowded ? ', .basket, .total' : ''}, .face`)]
+      .filter(e => e !== face && e !== own && !(crowded && e === face.parentNode.querySelector('.total') && !beside)).map(e => e.getBoundingClientRect()).filter(o => o.width);
     for (let s = 1.5; s > 1; s -= .05) {
       const w = r.width * s, h = r.height * s;
       const left = beside ? r.right - w : r.left - (w - r.width) / 2;
@@ -242,7 +289,7 @@ function growFaces() {
 // shared fairly: everyone is pleased
 function cheer(forAWhile) {
   allFaces('happy');
-  speak([lineFor(Math.floor(Math.random() * game.friends), 'fair')]);
+  react('fair');
   if (!forAWhile) return;
   const my = token, turn = ++game.cheers;
   setTimeout(() => {
@@ -304,6 +351,7 @@ function breakOff(chunk) {
   popS();
   const left = game.chunks.filter(c => !c.broken);
   if (left.length) { say(`${fmt(chunk.value)}! Pull the next one.`); return; }
+  $('#dock').textContent = '';                       // the friends are settled for this number
   $('#pile').className = 'apart';
   setPhase('share');
   say(`${game.n} = ${game.chunks.map(c => fmt(c.value)).join(' + ')}. Now give one to your friends!`);
@@ -313,7 +361,7 @@ function breakOff(chunk) {
 // The right share, "didn't share at all", and the nearest whole blocks below or above:
 // every wrong guess can be acted out without cutting anything.
 function optionsFor(chunk) {
-  const answer = chunk.value / game.friends, u = chunk.tenths;
+  const answer = chunk.value / game.friends, u = chunk.units;
   const below = (Math.ceil(answer / u) - 1) * u;
   let above = (Math.floor(answer / u) + 1) * u;
   if (above === chunk.value) above += u;
@@ -327,6 +375,9 @@ function choose(chunk) {
   setPhase('predict');
   game.chunks.forEach(c => c.el.classList.toggle('chosen', c === chunk));
   blip();
+  game.cheers++;                                     // a pending "back to normal" must not undo this
+  allFaces('thinking');
+  if (!chunk.thought) { chunk.thought = true; react('think'); }
   say(question(chunk));
   chunk.opts = chunk.opts || optionsFor(chunk);      // kept, so switching chunks never reshuffles
   chunk.wrong = chunk.wrong || new Set();
@@ -356,7 +407,8 @@ async function guess(btn, chunk, v) {
   const right = v === chunk.value / game.friends;
   if (!right) chunk.wrong.add(v);
   setPhase(right ? 'dealing' : chunk.wrong.size > 1 ? 'guided' : 'acting');
-  if (!right) { game.cheers++; allFaces('neutral'); }
+  game.cheers++;
+  allFaces('neutral');
   const my = token;
   btn.classList.add(right ? 'yes' : 'no');
   lockGuesses();
@@ -371,11 +423,12 @@ async function guess(btn, chunk, v) {
 
 /* ---------- a wrong guess: act out THEIR number ---------- */
 const listed = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0];
+const nameOf = i => NAMES[game.cast[i]];
 const friendEl = i => $('#friends').children[i];
-const amount = (i, tenths) => {                     // this chunk only, not the running total
+const amount = (i, units) => {                      // this chunk only, not the running total
   const total = friendEl(i).querySelector('.total');
   total.textContent = '';
-  make('span', 'amount', total, fmt(tenths)).setAttribute('aria-label', `${NAMES[i]} has ${fmt(tenths)}`);
+  make('span', 'amount', total, fmt(units)).setAttribute('aria-label', `${nameOf(i)} has ${fmt(units)}`);
 };
 const totalText = () => orderedParts().map(p => fmt(p.each)).join(' + ');
 const showTotals = () => document.querySelectorAll('.friend .total').forEach(t => { t.textContent = totalText(); });
@@ -395,11 +448,12 @@ const isShort = (got, v, chunk) => v > chunk.value ? got === 0 : got < v;
 function verdict(v, chunk, gets) {
   const left = chunk.value - gets.reduce((a, b) => a + b, 0);
   if (left > 0) return `${fmt(left)} is still here! Can they get more?`;
-  const names = NAMES.filter((_, i) => i < game.friends && isShort(gets[i], v, chunk));
+  const names = gets.map((g, i) => i).filter(i => isShort(gets[i], v, chunk)).map(nameOf);
+  const who = names.length > 2 ? `${names.length} friends` : listed(names);   // no long lists
   const has = names.length > 1 ? 'have' : 'has';
-  if (v > chunk.value) return `There is only ${fmt(chunk.value)}. ${listed(names)} ${has} none!`;
-  if (v === chunk.value) return `${listed(names)} ${has} none!${game.friends === 2 ? " Let's share." : ''}`;
-  return `Uh-oh, ${listed(names)} ${has} less. Is that fair?`;
+  if (v > chunk.value) return `There is only ${fmt(chunk.value)}. ${who} ${has} none!`;
+  if (v === chunk.value) return `${who} ${has} none!${game.friends === 2 ? " Let's share." : ''}`;
+  return `Uh-oh, ${who} ${has} less. Is that fair?`;
 }
 
 // each friend is filled up to the guess before the next one, until the blocks run out
@@ -410,7 +464,7 @@ async function actOut(chunk, v, my) {
   const order = shuffle(Array.from({ length: game.friends }, (_, i) => i));
   const counts = Array(game.friends).fill(0);
   order.forEach(i => {
-    counts[i] = Math.min(v / chunk.tenths, left);
+    counts[i] = Math.min(v / chunk.units, left);
     left -= counts[i];
   });
   const slots = [];
@@ -435,24 +489,28 @@ async function actOut(chunk, v, my) {
     await fly(rect, el, 'blk ' + chunk.id, 300);
     if (my !== token) return;
     el.style.visibility = '';
-    amount(friend, ++got[friend] * chunk.tenths);
+    amount(friend, ++got[friend] * chunk.units);
     blip();
     await wait(calm() ? 140 : 40);
     if (my !== token) return;
   }
 
-  const gets = counts.map(c => c * chunk.tenths);
+  const gets = counts.map(c => c * chunk.units);
   say(verdict(v, chunk, gets));
   if (left) chunk.el.classList.add('look');         // the blocks still in the pile
   else gets.forEach((g, i) => { if (isShort(g, v, chunk)) friendEl(i).querySelector('.basket').classList.add('look'); });
-  // uneven: the friends with most are glad, the others are not (blocks left over: nobody is)
+  // uneven: the friends with most are glad, the others are not. Blocks left over: what a surprise
   let voices = Promise.resolve();
   const most = Math.max(...gets);
-  if (!left && gets.some(g => g < most)) {
+  if (left) {
+    allFaces('surprised');
+    growFaces();
+    voices = react('left').then(() => wait(400));
+  } else if (gets.some(g => g < most)) {
     gets.forEach((g, i) => setFace(friendEl(i), i, g === most ? 'happy' : 'sad'));
     growFaces();
-    const glad = gets.indexOf(most);
-    const sad = gets.indexOf(Math.min(...gets));
+    const who = g => pick(gets.map((_, i) => i).filter(i => gets[i] === g));
+    const glad = who(most), sad = who(Math.min(...gets));
     voices = speak([lineFor(glad, 'happy'), lineFor(sad, gets[sad] ? 'less' : 'none')]).then(() => wait(400));
   }
   await Promise.all([wait(HOLD), voices]);          // long enough to read, and to hear
@@ -484,22 +542,22 @@ function clearAct() {
 async function together(chunk, my) {
   const n = game.friends, pieces = [...chunk.el.querySelectorAll('.blk')];
   const rounds = Math.floor(chunk.count / n);
-  const all = tenths => { for (let i = 0; i < n; i++) amount(i, tenths); };
+  const all = units => { for (let i = 0; i < n; i++) amount(i, units); };
   all(0);
   for (let r = 0; r < rounds; r++) {
     for (let i = 0; i < n; i++) {
       await give(chunk, pieces[r * n + i], i, my);
       if (my !== token) return;
-      amount(i, (r + 1) * chunk.tenths);
+      amount(i, (r + 1) * chunk.units);
     }
-    say(NAMES.slice(0, n).map(name => `${fmt(chunk.tenths)} for ${name}`).join(', '));
+    say(n > 3 ? `${fmt(chunk.units)} for each friend`
+      : game.cast.map(who => `${fmt(chunk.units)} for ${NAMES[who]}`).join(', '));
     await wait(1300);
     if (my !== token) return;
   }
   if (chunk.count % n) {
-    await crack(chunk, pieces[rounds * n], my);
+    await cutAll(chunk, pieces.slice(rounds * n), my, done => all(rounds * chunk.units + done * chunk.units / n));
     if (my !== token) return;
-    all(chunk.value / n);
     await wait(1300);
     if (my !== token) return;
   }
@@ -520,8 +578,10 @@ async function confirmShare(btn, chunk) {
   finishChunk(chunk);
 }
 
-const slot = (friend, place, half) =>
-  make('span', `blk ${place}${half ? ' half' : ''}`, $('#friends').children[friend].querySelector('.r-' + place));
+// a piece of a block cut for n friends: 'half' for two, and f2 … f5 for its shape
+const pieceCls = (place, n) => `blk ${place} cut f${n}${n === 2 ? ' half' : ''}`;
+const slot = (friend, place, cls = `blk ${place}`) =>
+  make('span', cls, friendEl(friend).querySelector('.r-' + place));
 
 // Fly a copy of a block from one spot to another, above everything.
 async function fly(fromRect, target, cls, ms = 340) {
@@ -559,15 +619,48 @@ async function deal(chunk, my) {
     await wait(calm() ? 140 : 40);
     if (my !== token) return;
   }
-  if (chunk.count % n) {                        // the odd one out cracks in half (2 friends)
-    await crack(chunk, pieces[whole], my);
+  if (chunk.count % n) {                        // what is left over is cut up
+    await cutAll(chunk, pieces.slice(whole), my);
     if (my !== token) return;
   }
   finishChunk(chunk);
 }
 
+// each leftover block is cut into as many pieces as there are friends: the first one slowly
+async function cutAll(chunk, blocks, my, done) {
+  allFaces('surprised');
+  const count = blocks.length;
+  say(count > 1 ? `${count} ${chunk.name}s are left over. Crack them!` : `One ${chunk.name} is left over. Crack it!`);
+  react('crack');
+  for (let k = 0; k < count; k++) {
+    await (k ? quickCrack : crack)(chunk, blocks[k], my);
+    if (my !== token) return;
+    done && done(k + 1);
+  }
+}
+
+// one piece for everyone, from the card (or the block) to the baskets
+async function handOut(chunk, from, my) {
+  const cls = pieceCls(chunk.id, game.friends);
+  await Promise.all(from.map((rect, i) => {
+    const dst = slot(i, chunk.id, cls);
+    dst.style.visibility = 'hidden';
+    return fly(rect, dst, cls, 420).then(() => { dst.style.visibility = ''; });
+  }));
+  if (my === token) popS();
+}
+
+async function quickCrack(chunk, src, my) {
+  const rect = src.getBoundingClientRect();
+  src.style.visibility = 'hidden';
+  snip();
+  await handOut(chunk, Array(game.friends).fill(rect), my);
+  if (my !== token) return;
+  await wait(250);
+}
+
 async function crack(chunk, src, my) {
-  say(`One ${chunk.name} is left over. Crack it!`);
+  const n = game.friends;
   const box = $('#friends').getBoundingClientRect();
   const mid = make('span', `flyer blk ${chunk.id} cracker`, $('#fx'));
   const rect = src.getBoundingClientRect();
@@ -583,29 +676,26 @@ async function crack(chunk, src, my) {
   await wait(350);
   if (my !== token) return;
   mid.remove();
-  const each = fmt(chunk.tenths / 2);           // what one half is worth: 50, 5 or 0.5
-  const halves = make('div', `halves ${chunk.id}`, $('#fx'));
-  const blocks = [0, 1].map(() => {
+  const each = fmt(chunk.units / n);            // what one piece is worth: 50, 2.5 or ⅓
+  const halves = make('div', `halves ${chunk.id}${n > 2 ? ' many' : ''}`, $('#fx'));
+  const pieces = Array.from({ length: n }, () => {
     const card = make('div', 'halfCard', halves);
-    const block = make('span', `blk ${chunk.id} half`, make('div', 'halfArt', card));
+    const art = make('div', 'halfArt', card);      // from three up, inside the outline of the whole block
+    const block = make('span', pieceCls(chunk.id, n), n > 2 ? make('span', 'ghost ' + chunk.id, art) : art);
     make('b', 'halfValue', card, each);
     return block;
   });
-  halves.style.top = Math.min(box.top + box.height / 2 - halves.offsetHeight / 2, innerHeight - halves.offsetHeight - 8) + 'px';
-  halves.style.left = box.left + box.width / 2 - halves.offsetWidth / 2 + 'px';
-  say(`${fmt(chunk.tenths)} cracks into ${each} and ${each}.`);
+  const clamp = (v, size, room) => Math.max(4, Math.min(v - size / 2, room - size - 4));
+  halves.style.top = clamp(box.top + box.height / 2, halves.offsetHeight, innerHeight - 4) + 'px';
+  halves.style.left = clamp(box.left + box.width / 2, halves.offsetWidth, document.documentElement.clientWidth) + 'px';
+  say(n === 2 ? `${fmt(chunk.units)} cracks into ${each} and ${each}.`
+    : `${fmt(chunk.units)} cracks into ${n} pieces of ${each}.`);
   snip();
-  await wait(1500);                             // time to read it, motion or not
+  await wait(n === 2 ? 1500 : 2200);            // time to read it, motion or not
   if (my !== token) return;
-  const from = blocks.map(el => el.getBoundingClientRect());
+  const from = pieces.map(el => el.getBoundingClientRect());
   halves.remove();
-  const flights = [0, 1].map(i => {
-    const dst = slot(i, chunk.id, true);
-    dst.style.visibility = 'hidden';
-    return fly(from[i], dst, `blk ${chunk.id} half`, 420).then(() => { dst.style.visibility = ''; });
-  });
-  await Promise.all(flights);
-  popS();
+  await handOut(chunk, from, my);
 }
 
 function finishChunk(chunk) {
@@ -662,6 +752,9 @@ async function join() {
   make('span', 'part total-part', line, fmt(total));
   make('div', 'answer', box, `${game.n} ÷ ${game.friends} = ${fmt(total)}`);
   setPhase('done');
+  game.cheers++;
+  allFaces('happy');
+  react('done');
   chime();
   say(`Each friend gets ${fmt(total)}. You did it! 🎉`);
   if (!calm()) confettiAt(innerWidth / 2, innerHeight * .45);
@@ -688,12 +781,12 @@ function confettiAt(x, y) {
 }
 
 /* ---------- one scale for the whole screen ---------- */
-// Everything is sized from the window, never from the number in play, so blocks stay
-// the same size from round to round. The block unit is the biggest one for which the
-// worst case (999, two or three friends) still fits without scrolling.
+// Everything is sized from the window and the number of friends, never from the number
+// in play, so blocks stay the same size from round to round. The block unit is the biggest
+// one for which the worst case still fits without scrolling.
 const PLAY_GAPS = 4;
 const cl = (lo, v, hi) => Math.max(lo, Math.min(v, hi));
-const MODES = ['wide', 'land', 'phone', 'onebar', 'side', 'saybar', 'footin', 'stack', 'pair'];
+const MODES = ['wide', 'land', 'phone', 'onebar', 'side', 'saybar', 'footin', 'stack', 'pair', 'two'];
 function apply(vars, on) {
   for (const k in vars) document.body.style.setProperty('--' + k, Math.round(vars[k] * 10) / 10 + 'px');
   MODES.forEach(m => document.body.classList.toggle(m, !!on[m]));
@@ -705,29 +798,67 @@ function fit() {
   else fitWide(W, H);
 }
 
-// What one basket needs for the worst case (999 ÷ 2 or 999 ÷ 3) at block unit bu.
-function phoneBasket(bu, friends, width) {
-  const inner = (width - 4 - (friends - 1) * 4) / friends - 4;
-  const whole = friends === 2 ? 4 : 3, half = friends === 2;
-  let rows = 1, x = 0;
-  [...Array(whole).fill(10 * bu), ...(half ? [5 * bu + 6] : [])].forEach(w => {
-    if (x && x + 3 + w > inner) { rows++; x = w; } else x += (x ? 3 : 0) + w;
-  });
-  const group = one => whole * one + (whole - 1) * 3 + (half ? one + 9 : 0);
-  const tens = group(bu), ones = group(1.8 * bu);
-  let h = 10 * bu;
-  if (rows > 1 || x + tens + ones + 14 > inner) {
-    h = rows * 10 * bu + (rows - 1) * 3 + 6 + 10 * bu + (tens + ones + 7 > inner ? 6 + 1.8 * bu : 0);
-  }
-  // two rows of hundreds at most, or the basket towers over the rest of the screen
-  return { h: Math.ceil(h + 27), ok: rows <= 2 && 10 * bu <= inner && tens <= inner && ones <= inner };
+// The blocks in a basket, as [width, height] in block units: whole ones, and the piece
+// each friend gets when one is cut for 2 … 5 friends (the same shapes as in share.css).
+const WHOLE = { h: [10, 10], t: [1, 10], o: [1.8, 1.8] };
+const PIECE = {
+  h: { 2: [5, 10], 4: [5, 5], 5: [2, 10] },          // hundreds and tens are never cut for 3
+  t: { 2: [1, 5], 4: [1, 2.5], 5: [1, 2] },
+  o: { 2: [1.8, .9], 3: [1.8, .6], 4: [.9, .9], 5: [1.8, .36] },
+};
+// everything a place can put into one basket, one list per digit: which of them is widest or
+// tallest depends on how it wraps, so the sizing below tries them all
+function loads(place, n) {
+  return Array.from({ length: 10 }, (_, d) => d).filter(d => !(d % n) || PIECE[place][n]).map(d => [
+    ...Array(Math.floor(d / n)).fill({ size: WHOLE[place] }),
+    ...Array(d % n).fill({ size: PIECE[place][n], cut: true })]).filter(items => items.length);
 }
-function basketUnit(u, friends, width, maxH) {
-  for (let bu = u; bu > 2; bu -= .1) {
-    const b = phoneBasket(bu, friends, width);
+const LOADS = Object.fromEntries(CHOICES.map(n => [n, PLACES.map(p => ({ place: p.id, digits: loads(p.id, n) }))]));
+
+// how tall a basket gets at block unit u, laid out as the CSS flexes it
+function basketFill(u, n, inner, onesMax) {
+  let height = 0, line = 0, x = 0, wide = 0, hundredLines = 1;
+  LOADS[n].forEach(({ place, digits }) => {
+    const max = place === 'o' && onesMax ? Math.min(onesMax, inner) : inner;
+    let w = 0, h = 0, lines = 1;                     // the most any digit needs, each way
+    digits.forEach(items => {
+      let widest = 0, lw = 0, tall = 0, lh = 0, count = 1;
+      items.forEach(({ size, cut }) => {
+        const iw = Math.max(cut ? 3 : 0, size[0] * u) + (cut ? (place !== 'h' && n > 2 ? 4 : 6) : 0);
+        const ih = Math.max(cut ? 3 : 0, size[1] * u);
+        wide = Math.max(wide, iw);
+        if (lw && lw + 3 + iw > max) { tall += lh + 3; count++; lw = iw; lh = ih; }
+        else { lw += (lw ? 3 : 0) + iw; lh = Math.max(lh, ih); }
+        widest = Math.max(widest, lw);
+      });
+      w = Math.max(w, count > 1 ? max : widest);     // a wrapped row takes the whole line
+      h = Math.max(h, tall + lh);
+      lines = Math.max(lines, count);
+    });
+    if (place === 'h') hundredLines = lines;
+    if (x && x + 7 + w > inner) { height += line + 6; x = w; line = h; }
+    else { x += (x ? 7 : 0) + w; line = Math.max(line, h); }
+  });
+  return { h: height + line, wide, hundredLines };
+}
+
+// the running total under a basket, "225 + 22.5 + 2.25", may need two or three lines
+const TOTAL_EMS = { 2: 7, 3: 6.2, 4: 8.6, 5: 7 };  // how wide the longest one is, in font sizes
+const totalLines = (width, size, n) => Math.min(3, Math.ceil(size * TOTAL_EMS[n] / Math.max(1, width)));
+// friends in a row: all of them, or two rows where one would squeeze the baskets
+const rowsOf = n => n < 4 ? [n] : [n, Math.ceil(n / 2)];
+
+function phoneBasket(bu, n, width) {
+  const fill = basketFill(bu, n, width);
+  // two rows of hundreds at most, or the basket towers over the rest of the screen
+  return { h: Math.ceil(fill.h + 27), ok: fill.hundredLines <= 2 && fill.wide <= width };
+}
+function basketUnit(u, n, width, maxH) {
+  for (let bu = u; bu > 1.6; bu -= .1) {
+    const b = phoneBasket(bu, n, width);
     if (b.ok && b.h <= maxH) return { bu: Math.floor(bu * 10) / 10, h: b.h };
   }
-  return { bu: 2, h: phoneBasket(2, friends, width).h };
+  return { bu: 1.6, h: phoneBasket(1.6, n, width).h };
 }
 
 // Phones: hundreds three across on the left; the number, tens and ones on the right.
@@ -735,10 +866,12 @@ function basketUnit(u, friends, width, maxH) {
 function fitPhone(W, H, land) {
   apply({}, { phone: true, land });
   const bottom = parseFloat(getComputedStyle($('#play')).paddingBottom) || 8;   // includes the safe area
-  const short = land || H < 700;
-  const f = land ? 18 : cl(18, W * .047, 20);
-  const n = land ? cl(40, H * .12, 60) : cl(44, H * .075, 76);
-  const tag = short ? 22 : 26, total = 18, sumf = 16, face = short ? 28 : 38, dh = short ? 56 : 64;
+  const n4 = friends > 3;
+  const short = land || H < 700, tiny = !land && H < 600;
+  const f = land || tiny ? 18 : cl(18, W * .047, 20);
+  const n = land ? cl(40, H * .12, 60) : tiny ? 40 : cl(44, H * .075, 76);
+  const tag = short ? 22 : 26, total = n4 ? (short ? 15 : 17) : friends === 3 && W < 380 ? 16 : 18, sumf = W < 380 ? 14 : 16;
+  const face = tiny && n4 ? 26 : short ? 28 : 38, dh = short ? 56 : 64;
   const sayh = Math.ceil(2 * f * 1.25 + (land ? 8 : 12)), sumh = Math.ceil(sumf * 1.25 + 10);
   const pair = !land && H < 700;
   const chunkW = w => Math.max(48, w + 14);
@@ -750,46 +883,54 @@ function fitPhone(W, H, land) {
     const right = n * 1.05 + (10 * u + tag + 18) + (pair ? 8 : (5.4 * u + 6 + tag + 18) + 16);
     return Math.ceil(Math.max(left, right, f * 2.4 + n * .9 + 24)) + sumh + 8;
   };
-  const foot = face * 1.1 - 14 + total * 1.4;
   const avail = W - 12;
 
-  let pick = null;
-  // Baskets stay close in size to the pile. Three baskets are narrower than two, so
-  // they may go a bit further; only give up more if nothing else fits.
+  // Baskets stay close in size to the pile. Narrower baskets (three or more) may go a bit
+  // further; only give up more if nothing else fits.
   // (short phones trade some of that match for a bigger pile)
-  for (const [near2, near3] of pair ? [[.7, .65], [0, 0]] : [[.85, .7], [.75, .6], [0, 0]]) {
-    for (let u = 14; u >= 3 && !pick; u -= .1) {
-      if (hw(u) + 6 + rw(u) > avail) continue;
-      let width = avail, room = Infinity;
-      if (land) {
-        width = avail - hw(u) - 6 - rw(u) - 8;
-        room = H - sayh - 6 - bottom - foot - dh - 6 - 8;
-        if (width < 240 || sayh + 6 + stageH(u) + bottom > H) continue;
+  const nears = n4 ? [.7, .55, 0] : (pair ? [[.7, .65], [0, 0]] : [[.85, .7], [.75, .6], [0, 0]]).map(x => x[friends - 2]);
+  const tryRows = cols => {
+    const rows = Math.ceil(friends / cols);
+    for (let tier = 0; tier < nears.length; tier++) {
+      for (let u = 14; u >= 2.55; u -= .1) {
+        if (hw(u) + 6 + rw(u) > avail) continue;
+        let width = avail;
+        if (land) {
+          width = avail - hw(u) - 6 - rw(u) - 8;
+          if (width < 240 || sayh + 6 + stageH(u) + bottom > H) continue;
+        }
+        const fw = (width - 4 - (cols - 1) * 4) / cols;
+        const totalh = totalLines(fw, total, friends) * total * 1.4;
+        const foot = face * 1.1 - 14 + totalh;
+        const room = land ? (H - sayh - 6 - bottom - dh - 6 - 8 - rows * foot - (rows - 1) * 4) / rows : Infinity;
+        const b = basketUnit(u, friends, fw - 4, room);
+        if (b.bu < nears[tier] * u) continue;
+        let bh = b.h, spare;
+        if (land) {
+          if (bh > room) continue;
+          spare = room - bh;
+        } else {
+          spare = (H - (48 + sayh + stageH(u) + rows * (bh + foot) + (rows - 1) * 4 + 4 + dh + 6 + bottom + 4 * 4)) / rows;
+          if (spare < 0) continue;
+        }
+        // left-over height: up to 80px makes roomier baskets, the rest (at least a little) bigger faces
+        const extra = Math.max(spare - 80 / rows, Math.min(spare, 20));
+        const grow = Math.max(0, Math.min(Math.floor(extra / 1.1), 56 - face, Math.floor(fw / 1.1) - face));
+        bh += Math.min(spare - grow * 1.1, 80 / rows);
+        return { tier, cols, u: Math.floor(u * 10) / 10, bu: b.bu, bh: Math.floor(bh), big: face + grow, totalh };
       }
-      const two = basketUnit(u, 2, width, room), three = basketUnit(u, 3, width, room);
-      if (two.bu < near2 * u || three.bu < near3 * u) continue;
-      let bh = Math.max(two.h, three.h), spare;
-      if (land) {
-        if (bh > room) continue;
-        spare = room - bh;
-      } else {
-        spare = H - (48 + sayh + stageH(u) + bh + 4 + foot + dh + 6 + bottom + 4 * 4);
-        if (spare < 0) continue;
-      }
-      // left-over height: up to 80px makes roomier baskets, the rest (at least a little) bigger faces
-      const extra = Math.max(spare - 80, Math.min(spare, 20));
-      const grow = Math.max(0, Math.min(Math.floor(extra / 1.1), 56 - face));
-      bh += Math.min(spare - grow * 1.1, 80);
-      pick = { u: Math.floor(u * 10) / 10, bu2: two.bu, bu3: three.bu, bh: Math.floor(bh), big: face + grow };
     }
-    if (pick) break;
-  }
-  pick = pick || { u: 3, bu2: 3, bu3: 2.5, bh: 100 };
+    return null;
+  };
+  // one row, unless two make the baskets clearly easier to see
+  const found = rowsOf(friends).map(tryRows).filter(Boolean)
+    .reduce((a, b) => !a || b.tier < a.tier || (b.tier === a.tier && b.bu > a.bu + .4) ? b : a, null);
+  const pick = found || { cols: rowsOf(friends).pop(), u: 3, bu: 1.6, bh: 60, totalh: 2 * total * 1.4 };
   const { u } = pick;
-  apply({ ...pick, unit: u, f, n, tag, total, sumf, face: pick.big || face, dh, sayh, sumh, stage: stageH(u),
-    gap: 4, cpx: 4, cpy: 4, cg: 6, fg: 4, fb: 2, bbw: 2, bpx: 0, pilew: 30 * u + 7,
+  apply({ u, bu: pick.bu, bh: pick.bh, unit: u, f, n, tag, total, totalh: pick.totalh, sumf, face: pick.big || face, dh, sayh, sumh,
+    stage: stageH(u), gap: 4, cpx: 4, cpy: 4, cg: 6, fg: 4, fb: 2, bbw: 2, bpx: 0, pilew: 30 * u + 7,
     hw: hw(u), rw: rw(u), tw: tw(u), ow: ow(u), leftw: hw(u) + 6 + rw(u), lw: cl(200, W * .3, 260) },
-  { phone: true, land, pair });
+  { phone: true, land, pair, two: pick.cols < friends });
 }
 
 // Tablets and computers.
@@ -809,9 +950,11 @@ function fitWide(W, H) {
   // narrow phones: thinner frames, so two hundreds still sit side by side in three baskets
   const fb = phone ? 2 : 3, bbw = phone ? 2 : 3, bpx = phone ? 0 : 4;
   const sidew = side ? Math.ceil(Math.max(n * 1.9, sumf * 8.6 + 16)) : 0;
-  const roomBeside = (avail - 6 - 2 * fg) / 3 >= face + total * 7.6;
+  const friendW = (avail - 2 * fb - (friends - 1) * fg) / friends;
+  const roomBeside = friendW >= face + total * 8.6;
+  const totalh = Math.ceil(totalLines(friendW, total, friends) * total * 1.4);
   // wide baskets stack their single cubes two across, so everything fits on one row
-  const onesW = u => phone ? 0 : 3.6 * u + 9;
+  const onesW = u => phone ? 0 : 3.6 * u + 11;
   const sayh = Math.ceil((avail >= f * 30 ? 1 : 2) * f * 1.25 + 14);
   const sumh = Math.ceil(sumf * 1.25 + 10);
   const joinh = f * 2.4 + n * .9 + 24;
@@ -826,27 +969,13 @@ function fitWide(W, H) {
     const h = chunkW(per * 10 * u + (per - 1) * 3), t = chunkW(9 * u + 24), o = chunkW(5.4 * u + 6);
     return stack ? Math.max(h, t + o + cg) : h + t + o + 2 * cg;
   };
-  const basketH = (u, friends) => {
-    const inner = (avail - 2 * fb - (friends - 1) * fg) / friends - 2 * (bbw + bpx);
-    const whole = friends === 2 ? 4 : 3, half = friends === 2;      // 999 ÷ 2 and 999 ÷ 3
-    let rows = 1, x = 0;
-    [...Array(whole).fill(10 * u), ...(half ? [5 * u + 6] : [])].forEach(w => {
-      if (x && x + 3 + w > inner) { rows++; x = w; } else x += (x ? 3 : 0) + w;
-    });
-    const group = one => whole * one + (whole - 1) * 3 + (half ? one + 9 : 0);
-    const tens = group(u), ones = onesW(u) || group(1.8 * u);
-    let h = 10 * u;
-    if (rows > 1 || x + tens + ones + 14 > inner) {
-      h = rows * 10 * u + (rows - 1) * 3 + 6 + 10 * u + (tens + ones + 7 > inner ? 6 + 1.8 * u : 0);
-    }
-    return Math.ceil(h + 27);                                        // padding and rim
-  };
+  const basketH = u => Math.ceil(basketFill(u, friends, friendW - 2 * (bbw + bpx), onesW(u)).h + 27);   // padding and rim
   const layout = (u, per, stack, footin) => {
     // the friend's face sits above the basket, or beside the running parts to save height
-    const foot = footin ? Math.max(face * 1.1, total * 1.4) : face * 1.1 - 14 + total * 1.4;
+    const foot = footin ? Math.max(face * 1.1, totalh) : face * 1.1 - 14 + totalh;
     const ph = Math.ceil(Math.max(pileH(u, per, stack), joinh));
     const stage = side ? Math.max(ph, Math.ceil(n * 1.1 + 3 * (sumh + 8))) : Math.ceil(n * 1.05) + ph + sumh;
-    const bh = Math.max(basketH(u, 2), basketH(u, 3));
+    const bh = basketH(u);
     const height = top + (saybar ? 0 : sayh + gap) + stage + bh + foot + 6 + dh + 8 + 8 + (PLAY_GAPS - 1) * gap;
     return { ph, stage, bh, ok: height <= H && pileW(u, per, stack) <= avail - sidew };
   };
@@ -864,7 +993,7 @@ function fitWide(W, H) {
   const u = Math.floor(best.u * 10) / 10, footin = best.footin;
   const { ph, stage, bh } = layout(u, best.per, best.stack, footin);
   const pw = Math.ceil(pileW(u, best.per, best.stack)) + 8;   // slack for rounding, or it wraps
-  const vars = { u, unit: u, bu2: u, bu3: u, f, n, tag, total, sumf, face, dh, gap, px, cpx, cpy, cg, fg, fb, bbw, bpx, sayh, sumh, ph, stage, bh, sidew,
+  const vars = { u, unit: u, bu: u, f, n, tag, total, totalh, sumf, face, dh, gap, px, cpx, cpy, cg, fg, fb, bbw, bpx, sayh, sumh, ph, stage, bh, sidew,
     pw, spacer: pw <= avail - 2 * sidew - 2 * cg ? sidew : 0,
     pilew: best.per * 10 * u + (best.per - 1) * 3 + 1 };
   apply(vars, { wide: true, onebar, side, saybar, footin, phone, stack: best.stack });
@@ -873,7 +1002,9 @@ function fitWide(W, H) {
 /* ---------- screens, levels, links ---------- */
 // Only the app context (?from=) is carried around; the hub checks it before using it.
 const keptParams = () => location.search.slice(1).split('&').filter(p => p.startsWith('from='));
-const urlFor = lv => location.pathname + '?' + [...keptParams(), ...(lv ? ['level=' + lv] : [])].join('&');
+const urlFor = lv => location.pathname + '?' + [...keptParams(), ...(lv ? ['level=' + lv] : []),
+  ...(friends !== 2 ? ['friends=' + friends] : [])].join('&');
+const urlFriends = () => { const v = Number(new URLSearchParams(location.search).get('friends')); return CHOICES.includes(v) ? v : 2; };
 const urlLevel = () => { const v = new URLSearchParams(location.search).get('level'); return LEVELS[v] ? Number(v) : 0; };
 
 function playLevel(lv) {
@@ -906,7 +1037,8 @@ $('#btnSound').addEventListener('click', e => {
 addEventListener('popstate', () => {
   stopVoices();
   const lv = urlLevel();
-  if (lv) { showIntro(false); playLevel(lv); } else showIntro(true);
+  if (lv) { friends = urlFriends(); showIntro(false); playLevel(lv); } else showIntro(true);
+  markPals();
 });
 document.addEventListener('gesturestart', e => e.preventDefault()); // stop iOS page zoom
 
@@ -922,7 +1054,8 @@ addEventListener('resize', () => {   // also covers turning the screen
   document.querySelectorAll('.actbox').forEach(fitAct);
   growFaces();
 });
-fit();
+friends = urlFriends();
+chooser($('#introPals'));
 const boot = urlLevel();
 if (boot) { $('#intro').style.transition = 'none'; showIntro(false); }
 playLevel(boot || 1);
