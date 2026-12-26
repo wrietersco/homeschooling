@@ -47,6 +47,65 @@ const soft  = () => tone(330, 260, .22, 'sine', .12);
 const snip  = () => { tone(1500, 900, .06, 'square', .10); tone(1500, 900, .06, 'square', .10, .09); };
 const chime = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .32, 'sine', .14, i * .08));
 
+/* ---------- the friends' faces and voices (share/) ---------- */
+const ASSET_V = '20261227';                          // bump when a file in share/ changes
+const asset = name => `share/${name}?v=${ASSET_V}`;
+const WHO = ['fox', 'panda', 'frog'];
+const MOODS = ['neutral', 'happy', 'sad'];
+const LINES = ['happy-1', 'happy-2', 'less-1', 'less-2', 'none-1', 'none-2', 'fair-1'];
+
+const clips = {};                                    // name → Promise of the file (null if it failed)
+const fetchClip = name => clips[name] = clips[name] ||
+  fetch(asset(name + '.mp3')).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
+const decoded = {};
+const decodeClip = name => decoded[name] = decoded[name] ||
+  fetchClip(name).then(data => data && new Promise(done => AC.decodeAudioData(data.slice(0), done, () => done(null))));
+
+let voiceTurn = 0, stopLine = null;                  // a new turn silences whoever is talking
+function stopVoices() {
+  voiceTurn++;
+  stopLine && stopLine();
+  stopLine = null;
+}
+// Plays one line and resolves when it ends. Muted, blocked or missing: resolves at once.
+async function playLine(name, turn) {
+  if (muted || !AC || document.hidden) return;
+  if (AC.state === 'suspended') AC.resume();
+  const buffer = await Promise.race([decodeClip(name), wait(800)]);   // never hang on audio
+  if (!buffer || turn !== voiceTurn || muted || AC.state !== 'running') return;
+  const source = AC.createBufferSource(), gain = AC.createGain();
+  source.buffer = buffer;
+  gain.gain.value = .9;
+  source.connect(gain).connect(AC.destination);
+  document.body.dataset.voices = `${document.body.dataset.voices || ''} ${name}`.trim();
+  await new Promise(done => {
+    stopLine = () => { try { source.stop(); } catch (e) {} done(); };
+    source.onended = done;
+    source.start();
+    setTimeout(done, buffer.duration * 1000 + 500);
+  });
+  stopLine = null;
+}
+async function speak(names) {                        // one at a time
+  stopVoices();
+  const turn = voiceTurn;
+  for (const name of names) {
+    if (turn !== voiceTurn) return;
+    await playLine(name, turn);
+    await wait(120);
+  }
+}
+const lineFor = (friend, kind) => `${WHO[friend]}-${kind}-${kind === 'fair' ? 1 : pick([1, 2])}`;
+
+// after the first screen is up, so audio and pictures never hold it back
+addEventListener('load', () => setTimeout(() => {
+  WHO.forEach(who => {
+    MOODS.forEach(mood => { new Image().src = asset(`${who}-${mood}.webp`); });
+    LINES.forEach(line => fetchClip(`${who}-${line}`));
+  });
+}, 300));
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopVoices(); });
+
 /* ---------- places, levels & numbers ---------- */
 const PLACES = [
   { id: 'h', tenths: 1000, name: 'hundred' },
@@ -54,6 +113,8 @@ const PLACES = [
   { id: 'o', tenths: 10,   name: 'one' },
 ];
 const FACES = ['🦊', '🐼', '🐸'];
+const NAMES = ['Fox', 'Panda', 'Frog'];
+const HOLD = 2500;                                   // time for a young child to read one line
 const digitsOf = n => [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
 const enoughChunks = n => digitsOf(n).filter(Boolean).length >= 2;
 
@@ -96,8 +157,10 @@ function newRound(fresh) {
 
 function start({ n, friends }) {
   token++;
+  stopVoices();
+  delete document.body.dataset.voices;
   const digits = digitsOf(n);
-  game = { n, friends, phase: 'see', chosen: null,
+  game = { n, friends, phase: 'see', chosen: null, cheers: 0,
     chunks: PLACES.map((p, i) => ({ ...p, count: digits[i], value: digits[i] * p.tenths, broken: false, shared: false }))
       .filter(c => c.count),
     parts: {} };                                   // place id → each friend's share (tenths)
@@ -129,12 +192,62 @@ function start({ n, friends }) {
   box.className = 'n' + friends;
   for (let i = 0; i < friends; i++) {
     const f = make('div', 'friend', box);
-    make('div', 'face', f, FACES[i]);
+    const face = make('div', 'face', f);
+    face.setAttribute('role', 'img');
+    const picture = make('img', '', face);
+    picture.alt = '';
+    picture.addEventListener('error', () => { face.textContent = FACES[i]; });   // the emoji stands in
+    setFace(f, i, 'neutral');
     const basket = make('div', 'basket', f);
     PLACES.forEach(p => make('div', 'row r-' + p.id, basket));
     make('div', 'total', f);
   }
   say(`Share ${n} with ${friends} friends. Pull the blocks apart!`);
+}
+
+function setFace(friend, i, mood) {
+  friend.dataset.mood = mood;
+  const face = friend.querySelector('.face');
+  face.setAttribute('aria-label', mood === 'neutral' ? NAMES[i] : `${NAMES[i]}, ${mood}`);
+  const picture = face.querySelector('img');
+  if (picture) picture.src = asset(`${WHO[i]}-${mood}.webp`);
+}
+const allFaces = mood => [...$('#friends').children].forEach((f, i) => setFace(f, i, mood));
+
+// a reacting friend grows as far as there is free room, never over blocks, amounts or words
+function growFaces() {
+  const faces = [...document.querySelectorAll('.face')];
+  faces.forEach(f => { f.style.transform = ''; });
+  const beside = document.body.classList.contains('footin');   // face under the basket
+  faces.forEach(face => {
+    if (face.parentNode.dataset.mood === 'neutral') return;
+    const r = face.getBoundingClientRect();
+    const others = [...document.querySelectorAll(
+      `#say, #levels, .chunk, #sums .sum, #dock button, .total > *, .basket .blk${beside ? ', .basket' : ''}, .face`)]
+      .filter(e => e !== face).map(e => e.getBoundingClientRect()).filter(o => o.width);
+    for (let s = 1.5; s > 1; s -= .05) {
+      const w = r.width * s, h = r.height * s;
+      const left = beside ? r.right - w : r.left - (w - r.width) / 2;
+      const top = beside ? r.top : r.bottom - h;
+      const hit = others.some(o => left < o.right && o.left < left + w && top < o.bottom && o.top < top + h);
+      if (!hit && left >= 0 && left + w <= innerWidth && top >= 0) {
+        face.style.transformOrigin = beside ? 'right top' : 'center bottom';
+        face.style.transform = `scale(${s.toFixed(2)})`;
+        break;
+      }
+    }
+  });
+}
+
+// shared fairly: everyone is pleased
+function cheer(forAWhile) {
+  allFaces('happy');
+  speak([lineFor(Math.floor(Math.random() * game.friends), 'fair')]);
+  if (!forAWhile) return;
+  const my = token, turn = ++game.cheers;
+  setTimeout(() => {
+    if (my === token && turn === game.cheers && game.phase !== 'acting') allFaces('neutral');
+  }, 2000);
 }
 
 /* ---------- tap or drag ---------- */
@@ -151,7 +264,7 @@ function draggable(node, chunk) {
     if (!from) return;
     const dx = e.clientX - from.x, dy = e.clientY - from.y;
     if (!dragged && Math.hypot(dx, dy) < 10) return;
-    if (game.phase === 'dealing') return;
+    if (!['see', 'share', 'predict'].includes(game.phase)) return;
     dragged = true;
     node.classList.add('drag');
     const lift = e.pointerType === 'touch' ? Math.min(90, node.offsetHeight / 2 + 30) : 0;
@@ -197,38 +310,214 @@ function breakOff(chunk) {
 }
 
 /* ---------- 3. share (predict, then deal) ---------- */
+// The right share, "didn't share at all", and the nearest whole blocks below or above:
+// every wrong guess can be acted out without cutting anything.
+function optionsFor(chunk) {
+  const answer = chunk.value / game.friends, u = chunk.tenths;
+  const below = (Math.ceil(answer / u) - 1) * u;
+  let above = (Math.floor(answer / u) + 1) * u;
+  if (above === chunk.value) above += u;
+  return shuffle([answer, chunk.value, pick([below, above].filter(v => v > 0))]);
+}
+const question = chunk => `Share ${fmt(chunk.value)}. How much does each friend get?`;
+
 function choose(chunk) {
   if (chunk.shared || !['share', 'predict'].includes(game.phase)) return;
   game.chosen = chunk;
   setPhase('predict');
   game.chunks.forEach(c => c.el.classList.toggle('chosen', c === chunk));
   blip();
-  say(`Share ${fmt(chunk.value)}. How much does each friend get?`);
-  const answer = chunk.value / game.friends, u = chunk.tenths;
-  const near = [answer - u / 2, answer + u / 2, answer - u, answer + u, chunk.value]
-    .filter(v => v > 0 && v !== answer);
-  const wrong = shuffle([...new Set(near)]).slice(0, 2);
+  say(question(chunk));
+  chunk.opts = chunk.opts || optionsFor(chunk);      // kept, so switching chunks never reshuffles
+  chunk.wrong = chunk.wrong || new Set();
+  showGuesses(chunk);
+}
+
+// told = the blocks were dealt together and only the right number can be tapped
+function showGuesses(chunk, told) {
+  const answer = chunk.value / game.friends;
   const dock = $('#dock'); dock.textContent = '';
-  shuffle([answer, ...wrong]).forEach(v => {
+  chunk.opts.forEach(v => {
     const b = make('button', 'guess', dock, fmt(v));
     b.type = 'button';
     b.dataset.right = v === answer ? '1' : '0';
-    b.addEventListener('click', () => guess(b, chunk, v === answer));
+    if (told ? v !== answer : chunk.wrong.has(v)) {
+      b.disabled = true;
+      b.classList.add('tried');
+      if (chunk.wrong.has(v)) b.setAttribute('aria-label', `${fmt(v)}, already tried`);
+    }
+    b.addEventListener('click', () => (told ? confirmShare : guess)(b, chunk, v));
   });
 }
+const lockGuesses = () => $('#dock').querySelectorAll('button').forEach(b => { b.disabled = true; });
 
-async function guess(btn, chunk, right) {
-  if (game.phase !== 'predict') return;
-  setPhase('dealing');
+async function guess(btn, chunk, v) {
+  if (game.phase !== 'predict' || btn.disabled) return;
+  const right = v === chunk.value / game.friends;
+  if (!right) chunk.wrong.add(v);
+  setPhase(right ? 'dealing' : chunk.wrong.size > 1 ? 'guided' : 'acting');
+  if (!right) { game.cheers++; allFaces('neutral'); }
   const my = token;
   btn.classList.add(right ? 'yes' : 'no');
-  $('#dock').querySelectorAll('button').forEach(b => { b.disabled = true; });
+  lockGuesses();
   right ? chime() : soft();
-  say(right ? 'Yes! Watch them go.' : 'Good try! Deal them out and see.');
+  if (game.phase === 'acting') return actOut(chunk, v, my);
+  say(right ? 'Yes! Watch them go.' : "Let's share it together.");
+  await wait(right ? 550 : 1300);
+  if (my !== token) return;
+  $('#dock').textContent = '';
+  await (right ? deal : together)(chunk, my);
+}
+
+/* ---------- a wrong guess: act out THEIR number ---------- */
+const listed = a => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}` : a[0];
+const friendEl = i => $('#friends').children[i];
+const amount = (i, tenths) => {                     // this chunk only, not the running total
+  const total = friendEl(i).querySelector('.total');
+  total.textContent = '';
+  make('span', 'amount', total, fmt(tenths)).setAttribute('aria-label', `${NAMES[i]} has ${fmt(tenths)}`);
+};
+const totalText = () => orderedParts().map(p => fmt(p.each)).join(' + ');
+const showTotals = () => document.querySelectorAll('.friend .total').forEach(t => { t.textContent = totalText(); });
+
+// shrink the acted blocks until they all sit inside the basket
+function fitAct(box) {
+  const row = box.firstChild;
+  let u = parseFloat(getComputedStyle(box.parentNode).getPropertyValue('--bu')) || 4;
+  box.style.setProperty('--au', u + 'px');
+  while (u > 1 && (row.offsetHeight > box.clientHeight || row.scrollWidth > row.clientWidth)) {
+    box.style.setProperty('--au', (u -= .2) + 'px');
+  }
+}
+
+// who to point at: anyone left short, or (guess bigger than the chunk) anyone with nothing
+const isShort = (got, v, chunk) => v > chunk.value ? got === 0 : got < v;
+function verdict(v, chunk, gets) {
+  const left = chunk.value - gets.reduce((a, b) => a + b, 0);
+  if (left > 0) return `${fmt(left)} is still here! Can they get more?`;
+  const names = NAMES.filter((_, i) => i < game.friends && isShort(gets[i], v, chunk));
+  const has = names.length > 1 ? 'have' : 'has';
+  if (v > chunk.value) return `There is only ${fmt(chunk.value)}. ${listed(names)} ${has} none!`;
+  if (v === chunk.value) return `${listed(names)} ${has} none!${game.friends === 2 ? " Let's share." : ''}`;
+  return `Uh-oh, ${listed(names)} ${has} less. Is that fair?`;
+}
+
+// each friend is filled up to the guess before the next one, until the blocks run out
+async function actOut(chunk, v, my) {
+  say(`Good try! Let's give ${fmt(v)} each.`);
+  const pieces = [...chunk.el.querySelectorAll('.blk')];
+  let left = chunk.count;
+  const order = shuffle(Array.from({ length: game.friends }, (_, i) => i));
+  const counts = Array(game.friends).fill(0);
+  order.forEach(i => {
+    counts[i] = Math.min(v / chunk.tenths, left);
+    left -= counts[i];
+  });
+  const slots = [];
+  order.forEach(i => {
+    const c = counts[i], friend = friendEl(i);
+    friend.classList.add('acting');
+    const box = make('div', 'actbox', friend.querySelector('.basket'));
+    const row = make('div', 'actrow', box);
+    for (let k = 0; k < c; k++) {
+      const s = make('span', 'blk ' + chunk.id, row);
+      s.style.visibility = 'hidden';
+      slots.push({ el: s, friend: i });
+    }
+    fitAct(box);
+    amount(i, 0);
+  });
+  const got = counts.map(() => 0);
+  for (let k = 0; k < slots.length; k++) {
+    const { el, friend } = slots[k];
+    const rect = pieces[k].getBoundingClientRect();
+    pieces[k].style.visibility = 'hidden';
+    await fly(rect, el, 'blk ' + chunk.id, 300);
+    if (my !== token) return;
+    el.style.visibility = '';
+    amount(friend, ++got[friend] * chunk.tenths);
+    blip();
+    await wait(calm() ? 140 : 40);
+    if (my !== token) return;
+  }
+
+  const gets = counts.map(c => c * chunk.tenths);
+  say(verdict(v, chunk, gets));
+  if (left) chunk.el.classList.add('look');         // the blocks still in the pile
+  else gets.forEach((g, i) => { if (isShort(g, v, chunk)) friendEl(i).querySelector('.basket').classList.add('look'); });
+  // uneven: the friends with most are glad, the others are not (blocks left over: nobody is)
+  let voices = Promise.resolve();
+  const most = Math.max(...gets);
+  if (!left && gets.some(g => g < most)) {
+    gets.forEach((g, i) => setFace(friendEl(i), i, g === most ? 'happy' : 'sad'));
+    growFaces();
+    const glad = gets.indexOf(most);
+    const sad = gets.indexOf(Math.min(...gets));
+    voices = speak([lineFor(glad, 'happy'), lineFor(sad, gets[sad] ? 'less' : 'none')]).then(() => wait(400));
+  }
+  await Promise.all([wait(HOLD), voices]);          // long enough to read, and to hear
+  if (my !== token) return;
+
+  chunk.el.classList.remove('look');
+  await Promise.all(slots.map(({ el }, k) => {       // and back to the pile
+    const rect = el.getBoundingClientRect();
+    el.style.visibility = 'hidden';
+    return fly(rect, pieces[k], 'blk ' + chunk.id, 380);
+  }));
+  if (my !== token) return;
+  pieces.forEach(p => { p.style.visibility = ''; });
+  clearAct();
+  showTotals();
+  setPhase('predict');
+  say(question(chunk));
+  showGuesses(chunk);
+}
+function clearAct() {
+  document.querySelectorAll('.actbox').forEach(b => b.remove());
+  document.querySelectorAll('.friend.acting').forEach(f => f.classList.remove('acting'));
+  document.querySelectorAll('.basket.look').forEach(b => b.classList.remove('look'));
+  allFaces('neutral');
+  growFaces();                                       // back to their usual size
+}
+
+/* ---------- a second wrong guess: deal it together, one round at a time ---------- */
+async function together(chunk, my) {
+  const n = game.friends, pieces = [...chunk.el.querySelectorAll('.blk')];
+  const rounds = Math.floor(chunk.count / n);
+  const all = tenths => { for (let i = 0; i < n; i++) amount(i, tenths); };
+  all(0);
+  for (let r = 0; r < rounds; r++) {
+    for (let i = 0; i < n; i++) {
+      await give(chunk, pieces[r * n + i], i, my);
+      if (my !== token) return;
+      amount(i, (r + 1) * chunk.tenths);
+    }
+    say(NAMES.slice(0, n).map(name => `${fmt(chunk.tenths)} for ${name}`).join(', '));
+    await wait(1300);
+    if (my !== token) return;
+  }
+  if (chunk.count % n) {
+    await crack(chunk, pieces[rounds * n], my);
+    if (my !== token) return;
+    all(chunk.value / n);
+    await wait(1300);
+    if (my !== token) return;
+  }
+  setPhase('tell');
+  say('How much did each friend get?');
+  showGuesses(chunk, true);
+}
+async function confirmShare(btn, chunk) {
+  if (game.phase !== 'tell' || btn.disabled) return;
+  setPhase('dealing');
+  const my = token;
+  btn.classList.add('yes');
+  lockGuesses();
+  chime();
   await wait(550);
   if (my !== token) return;
   $('#dock').textContent = '';
-  await deal(chunk, my);
+  finishChunk(chunk);
 }
 
 const slot = (friend, place, half) =>
@@ -249,18 +538,24 @@ async function fly(fromRect, target, cls, ms = 340) {
   g.remove();
 }
 
+// one block from the pile into a friend's basket
+async function give(chunk, src, friend, my) {
+  const dst = slot(friend, chunk.id);
+  dst.style.visibility = 'hidden';
+  const rect = src.getBoundingClientRect();
+  src.style.visibility = 'hidden';
+  await fly(rect, dst, 'blk ' + chunk.id);
+  if (my !== token) return;
+  dst.style.visibility = '';
+  blip();
+}
+
 async function deal(chunk, my) {
   const n = game.friends, pieces = [...chunk.el.querySelectorAll('.blk')];
   const whole = chunk.count - chunk.count % n;
   for (let i = 0; i < whole; i++) {             // one to each friend, in turn
-    const src = pieces[i], dst = slot(i % n, chunk.id);
-    dst.style.visibility = 'hidden';
-    const rect = src.getBoundingClientRect();
-    src.style.visibility = 'hidden';
-    await fly(rect, dst, 'blk ' + chunk.id);
+    await give(chunk, pieces[i], i % n, my);
     if (my !== token) return;
-    dst.style.visibility = '';
-    blip();
     await wait(calm() ? 140 : 40);
     if (my !== token) return;
   }
@@ -320,8 +615,8 @@ function finishChunk(chunk) {
   game.parts[chunk.id] = each;
   const text = `${fmt(chunk.value)} ÷ ${game.friends} = ${fmt(each)}`;
   make('span', `sum c-${chunk.id}`, $('#sums'), text);
-  const parts = orderedParts().map(p => fmt(p.each)).join(' + ');
-  document.querySelectorAll('.friend .total').forEach(t => { t.textContent = parts; });
+  showTotals();
+  cheer(game.chunks.some(c => !c.shared));
   if (game.chunks.some(c => !c.shared)) {
     setPhase('share');
     say(`${text}. Share the next one!`);
@@ -481,14 +776,17 @@ function fitPhone(W, H, land) {
         spare = H - (48 + sayh + stageH(u) + bh + 4 + foot + dh + 6 + bottom + 4 * 4);
         if (spare < 0) continue;
       }
-      bh += Math.min(spare, 80);                       // left-over height makes roomier baskets
-      pick = { u: Math.floor(u * 10) / 10, bu2: two.bu, bu3: three.bu, bh: Math.floor(bh) };
+      // left-over height: up to 80px makes roomier baskets, the rest (at least a little) bigger faces
+      const extra = Math.max(spare - 80, Math.min(spare, 20));
+      const grow = Math.max(0, Math.min(Math.floor(extra / 1.1), 56 - face));
+      bh += Math.min(spare - grow * 1.1, 80);
+      pick = { u: Math.floor(u * 10) / 10, bu2: two.bu, bu3: three.bu, bh: Math.floor(bh), big: face + grow };
     }
     if (pick) break;
   }
   pick = pick || { u: 3, bu2: 3, bu3: 2.5, bh: 100 };
   const { u } = pick;
-  apply({ ...pick, unit: u, f, n, tag, total, sumf, face, dh, sayh, sumh, stage: stageH(u),
+  apply({ ...pick, unit: u, f, n, tag, total, sumf, face: pick.big || face, dh, sayh, sumh, stage: stageH(u),
     gap: 4, cpx: 4, cpy: 4, cg: 6, fg: 4, fb: 2, bbw: 2, bpx: 0, pilew: 30 * u + 7,
     hw: hw(u), rw: rw(u), tw: tw(u), ow: ow(u), leftw: hw(u) + 6 + rw(u), lw: cl(200, W * .3, 260) },
   { phone: true, land, pair });
@@ -603,9 +901,10 @@ $('#btnSound').addEventListener('click', e => {
   muted = !muted;
   e.currentTarget.textContent = muted ? '🔇' : '🔊';
   e.currentTarget.setAttribute('aria-pressed', String(!muted));
-  if (!muted) blip();
+  if (muted) stopVoices(); else blip();
 });
 addEventListener('popstate', () => {
+  stopVoices();
   const lv = urlLevel();
   if (lv) { showIntro(false); playLevel(lv); } else showIntro(true);
 });
@@ -618,7 +917,11 @@ document.addEventListener('gesturestart', e => e.preventDefault()); // stop iOS 
   $('.introBack').href = hub;
 }
 
-addEventListener('resize', fit);   // also covers turning the screen
+addEventListener('resize', () => {   // also covers turning the screen
+  fit();
+  document.querySelectorAll('.actbox').forEach(fitAct);
+  growFaces();
+});
 fit();
 const boot = urlLevel();
 if (boot) { $('#intro').style.transition = 'none'; showIntro(false); }
