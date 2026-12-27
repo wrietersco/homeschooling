@@ -37,13 +37,17 @@ watch(() => props.pageKey, (key, from) => {
   nextTick(() => {
     if (scroller.value) scroller.value.scrollTop = key ? 0 : contentsScroll;
     if (animate && !forward) {
+      const depth = perspective(sheet.value?.offsetWidth);
       sheet.value?.animate([
-        { transform: "perspective(2200px) rotateY(-70deg)", transformOrigin: "left center", filter: "brightness(.7)" },
-        { transform: "perspective(2200px) rotateY(0)", transformOrigin: "left center", filter: "brightness(1)" },
+        { transform: `${depth} rotateY(-70deg)`, transformOrigin: "left center", filter: "brightness(.7)" },
+        { transform: `${depth} rotateY(0)`, transformOrigin: "left center", filter: "brightness(1)" },
       ], { duration: 520, easing: "cubic-bezier(.2,.7,.3,1)" });
     }
   });
 }, { flush: "pre" });
+
+// a wide page needs a deeper view, or its far edge would swell towards the reader
+const perspective = (width = 0) => `perspective(${Math.max(2200, Math.round(width * 2.4))}px)`;
 
 /* going forward the old leaf lifts away and shows the new one */
 function liftLeaf() {
@@ -60,9 +64,10 @@ function liftLeaf() {
   copy.style.marginTop = `${r.top - top}px`;
   leaf.append(copy);
   rootEl.value.append(leaf);
+  const depth = perspective(r.width);
   leaf.animate([
-    { transform: "perspective(2200px) rotateY(0)", filter: "brightness(1)" },
-    { transform: "perspective(2200px) rotateY(-96deg)", filter: "brightness(.6)" },
+    { transform: `${depth} rotateY(0)`, filter: "brightness(1)" },
+    { transform: `${depth} rotateY(-96deg)`, filter: "brightness(.6)" },
   ], { duration: 620, easing: "cubic-bezier(.45,.05,.55,.95)", fill: "forwards" });
   clearTimeout(leafTimer);
   leafTimer = setTimeout(() => leaf.remove(), 640);
@@ -95,7 +100,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="rootEl" class="wbook" :class="{ covered }" :inert="covered" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
+  <div ref="rootEl" class="wbook" :class="{ covered, 'on-contents': !pageKey }" :inert="covered" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
     <div ref="scroller" class="wb-scroll">
       <div v-if="pageKey" class="wb-switch">
         <BookModeSwitch mode="read" hint @pick="(m) => m === 'story' && emit('story')" />

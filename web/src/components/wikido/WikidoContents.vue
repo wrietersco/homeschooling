@@ -23,7 +23,9 @@ const tiles = ref({});
 const asked = new Set();
 const all = readStickers();
 const earned = (id) => stickersOf(id, all);
-const slots = (c) => Math.max(0, Math.min(c.sceneCount || 0, 24) - earned(c.id).length);
+// earned stickers, then one short row of places still to fill (not one per page)
+const EMPTY_SLOTS = 5;
+const slots = (c) => Math.max(0, Math.min((c.sceneCount || 0) - earned(c.id).length, EMPTY_SLOTS));
 const shelves = computed(() => groupShelf(props.worlds));
 const numbers = computed(() => new Map(bookChapters(props.worlds).map((c, i) => [c.id, i + 1])));
 const isGlobe = (w) => w.view === "globe";
@@ -138,7 +140,7 @@ watch(() => props.worlds.map((c) => `${c.id}:${c.source}`), (now, was) => {
               </p>
               <div>
                 <BookSticker v-for="s in earned(c.id)" :key="s.key" :topic-id="c.id" :title="s.title" :img="s.img" :x="s.x" :y="s.y" />
-                <span v-for="n in slots(c)" :key="n" class="slot"></span>
+                <span v-if="slots(c)" class="slots"><span v-for="n in slots(c)" :key="n" class="slot"></span></span>
               </div>
             </div>
           </section>

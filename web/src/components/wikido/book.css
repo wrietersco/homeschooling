@@ -1,15 +1,16 @@
 /* The Wikido book. Ported from the approved design; every rule lives under .wbook. */
-.wbook{--rem:20px;--paper:#fdf6e3;--ink:#2b2118;--soft:#5f4e3c;--rule:#dcc9a0;--gold:#ffc94a;--a:#a8471a;--b:#ff8a3d;--t:#ffe4c9;
+.wbook{--rem:20px;--sheet:920px;--paper:#fdf6e3;--ink:#2b2118;--soft:#5f4e3c;--rule:#dcc9a0;--gold:#ffc94a;--a:#a8471a;--b:#ff8a3d;--t:#ffe4c9;
   position:absolute;inset:0;overflow:hidden;color:var(--ink);font-family:"Literata Variable",Georgia,serif;font-size:var(--rem);line-height:1.65;
   background:radial-gradient(130% 90% at 15% 0%,#4a2674,#241533 55%,#140b20)}
 .wbook.covered{visibility:hidden}
 .wbook .wb-scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden}
 .wbook .turner{position:absolute;z-index:5;pointer-events:none;overflow:hidden;transform-origin:left center}
-.wbook .turner .sheet{margin:0}
+/* the leaf is already as wide as the page it was cut from */
+.wbook .turner .sheet{margin:0;max-width:none}
 .wbook .side{position:absolute;top:50%;z-index:4;width:72px;height:72px;margin-top:-36px;border-radius:50%;border:0;padding:0;background:var(--gold);color:var(--ink);display:grid;place-items:center;box-shadow:0 6px 0 #a77c12,0 10px 24px rgba(0,0,0,.4)}
 .wbook .side svg{width:36px;height:36px}
-.wbook .side.prev{left:max(8px,calc(50% - 560px))}
-.wbook .side.next{right:max(8px,calc(50% - 560px))}
+.wbook .side.prev{left:max(8px,calc(50% - var(--sheet) / 2 - 100px))}
+.wbook .side.next{right:max(8px,calc(50% - var(--sheet) / 2 - 100px))}
 .wbook .side[disabled],.wbook .dock button[disabled]{visibility:hidden}
 .wbook .dock{display:none}
 .wbook .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -34,9 +35,9 @@
 .wbook h1,.wbook h2,.wbook h3,.wbook .head{font-family:Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100;line-height:1.12;text-wrap:balance;margin:0}
 .wbook p{margin:0}
 .wbook svg.ic{width:1.3em;height:1.3em;flex:none;fill:currentColor}
-.wbook .bar{position:relative;z-index:6;max-width:920px;margin:0 auto;padding:12px 12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;color:#fff3dc;font-size:calc(.9 * var(--rem))}
+.wbook .bar{position:relative;z-index:6;max-width:var(--sheet);margin:0 auto;padding:12px 12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;color:#fff3dc;font-size:calc(.9 * var(--rem))}
 .wbook .chip{min-height:48px;background:#fff3dc;color:var(--ink);border:0;border-radius:999px;padding:6px 20px;font-weight:700;box-shadow:0 4px 0 #b89c6b}
-.wbook .sheet{max-width:920px;margin:0 auto 48px;background:var(--paper);border-radius:6px 22px 22px 6px;position:relative;
+.wbook .sheet{max-width:var(--sheet);margin:0 auto 48px;background:var(--paper);border-radius:6px 22px 22px 6px;position:relative;
   box-shadow:0 30px 60px rgba(0,0,0,.5),4px 4px 0 #efe4c8,8px 8px 0 #e3d5b1}
 .wbook .sheet::after{content:"";position:absolute;inset:0 auto 0 0;width:38px;pointer-events:none;border-radius:6px 0 0 6px;
   background:linear-gradient(90deg,rgba(90,60,20,.22),transparent)}
@@ -201,6 +202,9 @@
 .wbook .album p{font-size:calc(.9 * var(--rem));font-weight:700;margin-bottom:8px}
 .wbook .album div{display:flex;flex-wrap:wrap;gap:8px}
 .wbook .album .sticker,.wbook .album .slot{width:42px;height:42px}
+/* the empty places stay on one line, getting smaller in a narrow card */
+.wbook .album .slots{display:flex;flex-wrap:nowrap;gap:8px;min-width:0}
+.wbook .album .slots .slot{flex:0 1 42px;min-width:0;height:auto;aspect-ratio:1}
 .wbook .album .sticker{padding:2px}
 .wbook .album .sticker i{border-width:2px}
 .wbook .atlas{margin:0 clamp(14px,4vw,44px);padding:4px 0 30px;text-align:center;color:var(--soft);font-size:calc(.9 * var(--rem))}
@@ -238,6 +242,35 @@
 .wbook .explore span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .wbook .explore{width:48px;justify-content:center}
 .wbook .toast{white-space:normal;width:calc(100vw - 24px);border-radius:28px}
+}
+/* Wide screens: only the contents spreads out, leaving room for the arrows (100px a side).
+   Page styles hang off .wb-contents, not the root, so the turning leaf keeps them. */
+@media (min-width:1200px){
+.wbook.on-contents{--sheet:min(1600px,100vw - 232px)}
+.wbook.on-contents .bar{padding-inline:0}
+.wbook .wb-contents .shelf-head{margin-top:34px}
+.wbook .wb-contents [data-shelf] .shelf{grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 30px;padding-top:26px;padding-bottom:36px}
+.wbook .wb-contents [data-shelf] .book:not(.globe):not(.small){grid-column:auto}
+.wbook .wb-contents [data-shelf] .book:not(.globe):not(.small) .open-ch img{aspect-ratio:16/9}
+.wbook .wb-contents [data-shelf] .book:not(.globe):not(.small) .open-ch b{font-size:calc(1.6 * var(--rem))}
+/* never more than three tiles in a row, and two where a third would be tiny */
+.wbook .wb-contents [data-shelf] .book:not(.globe):not(.small) .tiles{grid-template-columns:repeat(auto-fill,minmax(max(100px,(100% - 20px) / 3),1fr));gap:16px 8px;padding:16px 8px}
+.wbook .wb-contents [data-shelf] .book:not(.globe):not(.small) .tile{font-size:calc(.82 * var(--rem));hyphens:auto;overflow-wrap:break-word}
+/* the globe beside its places; before they arrive, the globe beside its name */
+.wbook .wb-contents .book.globe:has(.continents){display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr)}
+.wbook .wb-contents .book.globe .open-ch{display:flex;flex-direction:column;border-radius:0;background:var(--a)}
+.wbook .wb-contents .book.globe .open-ch img{aspect-ratio:3/2}
+.wbook .wb-contents .book.globe .open-ch .name{padding:18px 24px 22px}
+.wbook .wb-contents .book.globe .open-ch b{font-size:calc(1.6 * var(--rem))}
+.wbook .wb-contents .book.globe:not(:has(.continents)) .open-ch{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);align-items:center;border-radius:0 24px 24px 0}
+.wbook .wb-contents .book.globe:not(:has(.continents)) .open-ch img{aspect-ratio:21/9}
+.wbook .wb-contents .continents{align-content:center;gap:6px 0;padding:8px 8px 20px}
+.wbook .wb-contents .continent .tile{width:96px}
+}
+@media (min-width:1600px){
+.wbook .wb-contents .book.globe:has(.continents){grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.wbook .wb-contents .continent .tile{width:112px}
+.wbook .wb-contents .book.globe .open-ch b{font-size:calc(1.9 * var(--rem))}
 }
 .wbook .album .seen{font-weight:400;color:var(--soft)}
 .wbook .wb-switch{display:flex;justify-content:center;padding:10px 12px 0}
