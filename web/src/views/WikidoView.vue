@@ -14,13 +14,14 @@
 // segment, landing on the target scene with its own ancestors as trail.
 // Breadcrumbs span the whole journey, so a crumb from the previous world steps
 // back across worlds.
-import { computed, onBeforeUnmount, provide, ref, watch } from "vue";
+import { computed, onBeforeUnmount, provide, ref, shallowRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   WIKIDO_SHARE, buildWikidoLocation, coldJourneySegment, parseWikidoLocation, resolveWikidoTarget,
 } from "@/lib/wikido/urlState";
 import { listWikidoTopics, getWikidoTopic, loadWikidoTopic, fetchCloudTopics } from "@/services/wikido";
 import { sortStudioTopics } from "@/services/wikidoAdmin";
+import { fetchShelfIndex } from "@/lib/wikido/shelfIndex";
 import { useWikidoProgress } from "@/lib/wikido/progress";
 import { useSpeech } from "@/composables/useSpeech";
 import { useAuthStore } from "@/stores/auth";
@@ -48,8 +49,8 @@ import { APP_TITLE, wikidoPageTitle } from "@/lib/wikido/pageTitle";
 // open card, globe camera, narration panel): every navigation pushes a route,
 // and the journey below is rebuilt from the route — so a shared link, a
 // refresh and the browser's Back/Forward all land on exactly the same state.
-// Wikido is public: nobody has to sign in. Auth only decides whether a
-// superadmin also sees drafts.
+// Wikido is public: nobody has to sign in, and nothing published waits to learn
+// who is here. Auth only decides whether a superadmin also sees drafts.
 const router = useRouter();
 const route = useRoute();
 const loc = computed(() => parseWikidoLocation(route));
@@ -58,7 +59,14 @@ const { countSeen } = useWikidoProgress();
 const { stop, speakingId, loadingId } = useSpeech();
 
 const bundled = listWikidoTopics();
-const cloud = ref([]);        // studio topics (published; drafts for superadmins)
+const published = ref([]);    // studio topics everyone sees
+const drafts = ref([]);       // superadmins only; memory only, never stored
+const cloud = computed(() => {
+  const byId = new Map(published.value.map((t) => [t.id, t]));
+  if (auth.isSuperAdmin) for (const t of drafts.value) byId.set(t.id, t);
+  // Studio topics follow the bundled flagship pack, in the curator's order.
+  return sortStudioTopics([...byId.values()]);
+});
 const cloudLoading = ref(true);
 const opening = ref(false);   // fetching a topic's full pack (shelf or doorway)
 const shown = ref(false);     // something has been on screen: loading another world keeps it there
@@ -99,21 +107,48 @@ const topicDirectory = computed(() => {
   return dir;
 });
 
-// Cloud topics load for everyone once Firebase has said who is here (a moment,
-// even for a visitor who is not signed in): a superadmin also gets drafts.
+// ── the shelf: the build's index first, then the live list ──────────────────
+const inside = shallowRef({});   // what each world on the contents holds
+const indexed = shallowRef({});  // …as the index told it
+const indexSettled = ref(false);
+const live = ref(false);         // the live list has answered (or failed)
+let liveList = false;
+
+fetchShelfIndex().then((index) => {
+  if (index) {
+    indexed.value = index.inside;
+    inside.value = { ...index.inside, ...inside.value };
+    if (!liveList) published.value = index.cloud;
+  }
+  indexSettled.value = true;
+});
+// drafts are also filtered here in case a query ever returns one by accident
+fetchCloudTopics({ orNull: true }).then((fetched) => {
+  if (fetched) {
+    liveList = true;
+    published.value = fetched.filter((t) => !t.draft);
+  }
+  cloudLoading.value = false;
+  live.value = true;
+});
 watch(
-  () => (auth.initialized ? Boolean(auth.isSuperAdmin) : null),
-  async (superAdmin) => {
-    if (superAdmin === null) return;
-    // superadmins additionally preview studio drafts on the shelf; drafts are
-    // also filtered here in case a query ever returns one by accident.
-    // Studio topics follow the bundled flagship pack, in the curator's order.
-    const fetched = await fetchCloudTopics({ includeDrafts: auth.isSuperAdmin });
-    cloud.value = sortStudioTopics(fetched.filter((t) => auth.isSuperAdmin || !t.draft));
-    cloudLoading.value = false;
+  () => Boolean(auth.initialized && auth.isSuperAdmin),
+  async (superAdmin, was) => {
+    if (!superAdmin) {
+      if (was) { drafts.value = []; inside.value = { ...indexed.value }; } // nothing of a draft stays on screen
+      return;
+    }
+    const fetched = await fetchCloudTopics({ draftsOnly: true });
+    if (auth.isSuperAdmin) drafts.value = fetched.filter((t) => t.draft);
   },
   { immediate: true }
 );
+// an unchanged world keeps what is already drawn
+function onInside(id, data) {
+  if (JSON.stringify(inside.value[id]) !== JSON.stringify(data)) inside.value = { ...inside.value, [id]: data };
+}
+// the contents is drawn once, whole: not before the index has answered
+const contentsReady = computed(() => indexSettled.value || !cloudLoading.value);
 
 function totalFor(summary) {
   if (summary.source === "cloud") return summary.discoveryCount || 0;
@@ -230,7 +265,6 @@ let syncId = 0;
 async function syncRoute() {
   const id = ++syncId;
   clearTimeout(camTimer); // a camera note from the previous place must not stick to this one
-  if (!auth.initialized) return; // re-runs once it is known whether drafts may show
   const { topicId, sceneId, card, lens } = loc.value;
   if (!topicId) {
     if (journey.value.length) { stop(); journey.value = []; }
@@ -240,6 +274,7 @@ async function syncRoute() {
   try {
     const pack = await resolvePack(topicId);
     if (id !== syncId) return;
+    if (!pack && !auth.initialized) return; // could be a draft: tried again once auth is known
     if (!pack) {
       notify("That world isn't open right now — here are all the worlds.");
       router.replace(locationFor({}));
@@ -454,7 +489,7 @@ watch(() => lensList.value.length < 2, (none) => { if (none) hallOpen.value = fa
 watch(() => scene.value?.id, () => { hallOpen.value = false; });
 
 watch(
-  () => Boolean(!loc.value.topicId || scene.value),
+  () => Boolean(loc.value.topicId ? scene.value : contentsReady.value),
   (ready) => { if (ready) shown.value = true; },
   { immediate: true },
 );
@@ -476,9 +511,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="stageEl" class="wikido">
-    <!-- ── a link to a place: hold the backdrop while that world loads ── -->
+    <!-- ── hold the backdrop while a linked world, or the shelf, loads ── -->
     <div
-      v-if="loc.topicId && !topic && !shown && (!auth.initialized || opening)"
+      v-if="!shown && (loc.topicId ? !topic && (!auth.initialized || opening) : !contentsReady)"
       class="wd-wait"
       role="status"
       aria-label="Opening Wikido"
@@ -518,6 +553,9 @@ onBeforeUnmount(() => {
       <WikidoContents
         v-else
         :worlds="shelf"
+        :inside="inside"
+        :live="live"
+        @loaded="onInside"
         :total-for="totalFor"
         :loading="cloudLoading"
         @open="openTopic"

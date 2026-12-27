@@ -528,6 +528,8 @@ defineExpose({ go, pause, play });
 .st-card h2 { margin: 0; font: 800 clamp(32px, 7vw, 58px)/1.1 "Fraunces Variable", Georgia, serif; text-wrap: balance; }
 .st-card button { min-height: 56px; padding: 0 30px; border: 0; border-radius: 999px; background: #ffc94d; color: #2b2118; font: 700 18px "Literata Variable", serif; cursor: pointer; }
 .st-card button + button { background: #fff3dc; }
+/* until the icon font arrives an icon is its own name, wider than the icon */
+.st :deep(.material-symbols-rounded) { width: 1em; overflow: clip; }
 .st button:focus-visible { outline: 4px solid #6fb1ff; outline-offset: 3px; }
 @media (max-width: 700px) {
   .st-row { flex-wrap: wrap; gap: 8px; }

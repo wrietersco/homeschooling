@@ -2,24 +2,27 @@
 // The contents pages, on a few named shelves (see lib/wikido/shelves.js): a
 // chapter for every picture world (its cover, its sections and the stickers
 // earned there) and each globe with its places under their continents. What is
-// inside a world is loaded as it comes into view, never the whole library.
+// inside a world is loaded as it comes into view, never the whole library. What
+// the shelf index already told us (`inside`) is drawn at once and read again,
+// quietly, when the live list of worlds has arrived (`live`).
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import BookSticker from "./BookSticker.vue";
 import { loadWikidoChapter } from "@/services/wikido";
-import { chapterTheme, chapterTiles, readStickers, stickersOf } from "@/lib/wikido/book";
+import { chapterTheme, readStickers, stickersOf } from "@/lib/wikido/book";
 import { useWikidoProgress } from "@/lib/wikido/progress";
 import { SMALL_WORLDS, bookChapters, groupShelf } from "@/lib/wikido/shelves";
-import { tripGroups } from "@/lib/wikido/trip";
+import { worldInside } from "@/lib/wikido/shelfData";
 
 const props = defineProps({
   worlds: { type: Array, required: true }, // shelf summaries, picture and globe
   totalFor: { type: Function, required: true },
   loading: { type: Boolean, default: false },
+  inside: { type: Object, default: () => ({}) }, // id → { tiles } | { places }
+  live: { type: Boolean, default: true },
 });
-const emit = defineEmits(["open"]); // (topicId, sceneId?)
+const emit = defineEmits(["open", "loaded"]); // (topicId, sceneId?), (topicId, inside)
 
 const { countSeen } = useWikidoProgress();
-const tiles = ref({});
 const asked = new Set();
 const all = readStickers();
 const earned = (id) => stickersOf(id, all);
@@ -30,24 +33,17 @@ const shelves = computed(() => groupShelf(props.worlds));
 const numbers = computed(() => new Map(bookChapters(props.worlds).map((c, i) => [c.id, i + 1])));
 const isGlobe = (w) => w.view === "globe";
 const isSmall = (w) => SMALL_WORLDS.has(w.id);
-const places = ref({});
 // a still of our own 3D globe: whatever a world's pictures show, this says "globe"
 const GLOBE_COVER = "/wikido/globe-cover.webp";
 
 async function load(id) {
-  if (asked.has(id)) return;
+  const known = props.inside[id];
+  if (asked.has(id) || (known && !props.live)) return;
   asked.add(id);
-  const chapter = await loadWikidoChapter(id);
+  const chapter = await loadWikidoChapter(id, { strict: Boolean(known) });
   if (!chapter) return;
-  if (!isGlobe(props.worlds.find((w) => w.id === id) || {})) {
-    tiles.value = { ...tiles.value, [id]: chapterTiles(chapter.root, chapter.scene) };
-    return;
-  }
-  const groups = tripGroups(chapter.root, id).map((g) => ({
-    ...g,
-    spots: g.spots.map((s) => ({ id: s.childSceneId, name: s.label, img: chapter.scene(s.childSceneId)?.image?.src || "" })),
-  }));
-  places.value = { ...places.value, [id]: groups };
+  const globe = isGlobe(props.worlds.find((w) => w.id === id) || {});
+  emit("loaded", id, worldInside({ id, globe, root: chapter.root, scene: chapter.scene }));
 }
 
 let watcher = null;
@@ -68,15 +64,17 @@ onMounted(() => {
 });
 onBeforeUnmount(() => watcher?.disconnect());
 
+// read a section again, now if it is near the screen and otherwise when it gets there
+function again(id) {
+  asked.delete(id);
+  const el = sections.get(id);
+  if (el && watcher) { watcher.unobserve(el); watcher.observe(el); }
+  else if (el && !window.IntersectionObserver) load(id);
+}
+watch(() => props.live, (live) => { if (live) for (const id of sections.keys()) again(id); });
 // a studio edit replaced a bundled chapter once the cloud list arrived: read it again
-watch(() => props.worlds.map((c) => `${c.id}:${c.source}`), (now, was) => {
-  for (const key of now) {
-    if (was.includes(key)) continue;
-    const id = key.split(":")[0];
-    asked.delete(id);
-    const el = sections.get(id);
-    if (el && watcher) { watcher.unobserve(el); watcher.observe(el); }
-  }
+watch(() => props.worlds.map((c) => `${c.id}:${c.source}:${c.draft}`), (now, was) => {
+  for (const key of now) if (!was.includes(key)) again(key.split(":")[0]);
 });
 </script>
 
@@ -109,8 +107,8 @@ watch(() => props.worlds.map((c) => `${c.id}:${c.source}`), (now, was) => {
                 <small>Atlas: a 3D globe to spin. {{ c.tagline }}</small>
               </span>
             </button>
-            <div v-if="places[c.id]?.length" class="continents">
-              <div v-for="g in places[c.id]" :key="g.id" class="continent">
+            <div v-if="inside[c.id]?.places?.length" class="continents">
+              <div v-for="g in inside[c.id].places" :key="g.id" class="continent">
                 <h3>{{ g.name }}</h3>
                 <div class="tiles">
                   <button v-for="p in g.spots" :key="p.id" type="button" class="tile place" @click="emit('open', c.id, p.id)">
@@ -128,8 +126,8 @@ watch(() => props.worlds.map((c) => `${c.id}:${c.source}`), (now, was) => {
                 <small>Chapter {{ numbers.get(c.id) }}. {{ c.tagline }}</small>
               </span>
             </button>
-            <div v-if="tiles[c.id]?.length" class="tiles">
-              <button v-for="t in tiles[c.id]" :key="t.id" type="button" class="tile" @click="emit('open', c.id, t.id)">
+            <div v-if="inside[c.id]?.tiles?.length" class="tiles">
+              <button v-for="t in inside[c.id].tiles" :key="t.id" type="button" class="tile" @click="emit('open', c.id, t.id)">
                 <img :src="t.img" alt="" loading="lazy" />{{ t.title }}
               </button>
             </div>

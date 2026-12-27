@@ -115,6 +115,19 @@ export function createFixtureSource(fixture) {
   };
 }
 
+// each read is asked once, however many parts of the build want it
+export function cacheSource(source) {
+  const seen = new Map();
+  const once = async (key, read) => {
+    if (!seen.has(key)) seen.set(key, read());
+    return structuredClone(await seen.get(key));
+  };
+  return {
+    publishedTopics: () => once("topics", () => source.publishedTopics()),
+    scenes: (topicId) => once(`scenes/${topicId}`, () => source.scenes(topicId)),
+  };
+}
+
 // reads everything once and keeps what it saw, so a build can be replayed
 export async function snapshot(source) {
   const topics = await source.publishedTopics();

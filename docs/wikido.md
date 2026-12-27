@@ -580,6 +580,13 @@ then space, tools and people. A world no shelf lists appears under "More to
 Discover", so add new world ids there. Chapter numbers and page turning follow
 the order shown.
 
+So the page is complete in its first draw, each hosting build writes
+`/wikido/shelf-index.json` (`scripts/build-seo.mjs`, `lib/wikido/shelfIndex.js`):
+the published worlds' shelf cards, section tiles and globe places, never drafts
+(the file is public). The page draws from it, then live data refreshes it, so
+new, edited and unpublished worlds show without a deploy. If the file is missing,
+the page waits for the live data.
+
 ## Who can read it
 
 Wikido is public: no sign-in. Firestore rules let anyone read PUBLISHED worlds
