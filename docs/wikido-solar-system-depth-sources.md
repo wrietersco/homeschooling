@@ -30,6 +30,8 @@ Data: `functions/scripts/data/astronomy-solar-system.mjs`. Checked December 2026
 | neptune-closeup | Winds 2,000 km/h; Great Dark Spot 1989, later gone; Triton backwards, plumes; found 1846 by prediction; 165-year orbit; smaller but heavier than Uranus | <https://science.nasa.gov/neptune/facts/> |
 | inside-an-ice-giant | Water, ammonia, methane fluid over rocky core; tilted off-centre magnetism; diamond rain supported by experiments, never observed | <https://science.nasa.gov/uranus/facts/> <https://science.nasa.gov/neptune/facts/> <https://en.wikipedia.org/wiki/Extraterrestrial_diamonds> |
 | saturns-rings | 282,000 km wide, about 10 m thick; mostly water ice, dust to house-sized and larger; Cassini Division 4,700 km, 1675; age debated; ring rain | <https://science.nasa.gov/saturn/facts/> <https://en.wikipedia.org/wiki/Rings_of_Saturn> |
+| saturns-rings (Very Thin fact) | 270,000 km is about 70% of the average Earth to Moon distance of about 384,400 km | <https://science.nasa.gov/moon/facts/> (the distance; the share is our arithmetic) |
+| rocky-planets (Mercury card) | Mercury is about 4,879 km across and Mars about 6,779 km | <https://science.nasa.gov/mercury/facts/> <https://science.nasa.gov/mars/facts/> |
 | ring-gaps-and-tiny-moons | Pan about 28 km, walnut-shaped, Encke Gap; Daphnis about 8 km, Keeler Gap, waves; F ring shaped mainly by Prometheus; Mimas holds the Division edge | <https://en.wikipedia.org/wiki/Pan_(moon)> <https://en.wikipedia.org/wiki/Daphnis_(moon)> <https://en.wikipedia.org/wiki/Rings_of_Saturn> |
 | a-ring-chunk-up-close | Ice pieces; B ring pieces nearly touching much of the time; inner pieces orbit faster; tens of thousands of km/h (from orbital mechanics, no page states it) | <https://en.wikipedia.org/wiki/Rings_of_Saturn> <https://science.nasa.gov/missions/cassini/cassini-shows-saturn-rings-in-new-detail/> |
 | the-suns-layers | Surface 5,500 C; light takes many thousands of years; 8 minutes to Earth; helioseismology | <https://science.nasa.gov/sun/facts/> <https://science.nasa.gov/sun/solar-storms-and-flares/> |
@@ -45,3 +47,9 @@ Why the Red Spot is red; whether the 1600s spot is the same storm; where Mercury
 ## Not fetched one by one
 
 General reference statements written without a separate page check: Venus is usually the brightest night object after the Moon; Mars's butterscotch sky and Earth-like tilt; "Olympus Mons" means Mount Olympus; shield volcanoes and no moving plates on Mars; air about four fifths nitrogen, one fifth oxygen; plants and ocean life make oxygen; the mantle is most of Earth's volume; ice at the Moon's poles; Jupiter's ammonia clouds and expected cloud layers; Titan's orange sky; Europa's young surface and possible salts; magnetic field and compass; neutrino count per fingernail; the Sun's balance of gravity and pressure; Uranus's rings found in 1977.
+
+## Pictures changed by hand
+
+- uranus-closeup: the globe and rings are drawn by code (round globe, rings centred on it); the moons and stars are from the generated picture.
+- ring-gaps-and-tiny-moons: the small moon with edge waves was moved by code into the thin outer lane, and the F ring moon set just beside its strand. Lane widths and moon sizes are not to scale.
+- inside-the-earth: an oversized volcano was covered with cloud copied from the same picture.
