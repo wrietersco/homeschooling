@@ -5,7 +5,7 @@
 //   node functions/scripts/make-wikido-branch-assets.mjs --art [--scene <id>]   Gemini, paid per picture
 //   node functions/scripts/make-wikido-branch-assets.mjs --audio [--scene <id>] local Kokoro, free
 //
-// Existing files are kept; --force remakes them.
+// Existing files are kept; --force remakes them. --shard 0/3 does a third.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,10 @@ const only = value("scene");
 const wanted = branchAssets(data).filter((a) =>
   (flag("art") ? a.field === "image" : flag("audio") ? a.field !== "image" : false) &&
   (!only || a.sceneId === only) && (flag("force") || !existsSync(join(dir, a.path))));
-console.log(`${wanted.length} file(s) to make`);
+// --shard 0/3 takes every third file, so several processes can share the work
+const [shard, shards] = value("shard", "0/1").split("/").map(Number);
+const todo = wanted.filter((_, i) => i % shards === shard);
+console.log(`${todo.length} file(s) to make`);
 const save = (asset, bytes) => {
   const file = join(dir, asset.path);
   mkdirSync(dirname(file), { recursive: true });
@@ -36,7 +39,7 @@ if (flag("art")) {
   const secrets = readFileSync(join(repo, "functions", ".secret.local"), "utf8");
   const key = process.env.GEMINI_API_KEY || secrets.match(/^GEMINI_API_KEY=(.+)$/m)?.[1].trim().replace(/^["']|["']$/g, "");
   if (!key) throw new Error("No GEMINI_API_KEY");
-  for (const asset of wanted) {
+  for (const asset of todo) {
     const scene = data.scenes[asset.sceneId];
     const prompt = composeSceneArtPrompt({ artStyle: data.artStyle, artPrompt: scene.artPrompt });
     const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent", {
@@ -60,7 +63,7 @@ if (flag("audio")) {
   const lamejs = (await import("@breezystack/lamejs")).default;
   const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", { dtype: "q8" });
   let done = 0;
-  for (const asset of wanted) {
+  for (const asset of todo) {
     const text = data.spokenAs.reduce((t, [from, to]) => t.replace(from, to), asset.text);
     // Kokoro stops at about 500 phonemes, so long cards are spoken sentence by sentence
     const parts = text.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [text];
@@ -83,6 +86,6 @@ if (flag("audio")) {
     mp3.push(Buffer.from(encoder.flush()));
     save(asset, Buffer.concat(mp3));
     done += 1;
-    if (done % 20 === 0 || done === wanted.length) console.log(`✓ ${done}/${wanted.length}`);
+    if (done % 20 === 0 || done === todo.length) console.log(`✓ ${done}/${todo.length}`);
   }
 }
