@@ -4,7 +4,7 @@ import { fakeFirestore } from "./helpers/fakeFirestore.js";
 import { readTopic } from "../lib/wikidoStore.js";
 import { splitTopic, dropFrozen } from "../lib/wikidoMigrate.js";
 import * as data from "../scripts/data/astronomy-impacts.mjs";
-import { branchAssets, buildScenes, compareWorlds, planMerge, planUndo, writePlan } from "../scripts/wikido-branch.mjs";
+import { branchAssets, buildScenes, commitBranch, compareWorlds, planMerge, planUndo, writePlan } from "../scripts/wikido-branch.mjs";
 
 const spot = (id, extra = {}) => ({ id, label: id, blurb: id, x: 50, y: 50, info: { title: id, body: ["b"] }, ...extra });
 const scene = (id, hotspots) => ({ id, title: id, narration: "n", image: { src: `https://x/${id}.jpg`, alt: id }, hotspots });
@@ -109,4 +109,54 @@ test("undo refuses when another spot was pointed into the branch", async () => {
 
 test("undo on a world without the branch is refused", () => {
   assert.throws(() => planUndo(world(), data, { force: true }), /nothing to undo/);
+});
+
+// a commit that fails in the given way, with a record of what happened to the files
+const commit = async (db, extra = {}) => {
+  const calls = [];
+  const run = commitBranch({
+    db, topicId: "astronomy", data, scenes: scenes(), log: () => {},
+    saveManifest: () => calls.push("manifest"),
+    dropManifest: () => calls.push("drop manifest"),
+    removeUploads: async () => calls.push("delete uploads"),
+    ...extra,
+  });
+  return { calls, run };
+};
+
+test("the manifest is saved before the write, and a manifest failure writes nothing", async () => {
+  const db = legacyDb();
+  const { calls, run } = await commit(db, { saveManifest: () => { assert.equal(db.writes.length, 0); throw new Error("disk full"); } });
+  await assert.rejects(run, /disk full/);
+  assert.deepEqual(calls, ["delete uploads"]);
+  assert.equal(db.writes.length, 0);
+});
+
+test("a commit whose reply is lost keeps the uploaded files", async () => {
+  const db = legacyDb();
+  const real = db.runTransaction.bind(db);
+  db.runTransaction = async (fn) => { await real(fn); throw new Error("reply lost"); };
+  const { calls, run } = await commit(db);
+  await assert.rejects(run, /reply lost/);
+  assert.deepEqual(calls, ["manifest"]);
+  assert.ok((await stored(db)).scenes["asteroid-impacts"]);
+});
+
+test("a write that fails and left no new scene removes the uploads and the manifest", async () => {
+  const db = legacyDb();
+  db.runTransaction = async () => { throw new Error("unavailable"); };
+  const { calls, run } = await commit(db);
+  await assert.rejects(run, /unavailable/);
+  assert.deepEqual(calls, ["manifest", "delete uploads", "drop manifest"]);
+});
+
+test("a write that fails with an unreadable world keeps the uploaded files", async () => {
+  const db = legacyDb();
+  db.runTransaction = async () => {
+    db.doc = db.collection = () => { throw new Error("offline"); };
+    throw new Error("unavailable");
+  };
+  const { calls, run } = await commit(db);
+  await assert.rejects(run, /unavailable/);
+  assert.deepEqual(calls, ["manifest"]);
 });

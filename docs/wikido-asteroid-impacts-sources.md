@@ -68,7 +68,7 @@ Checked 2026-12-27. Most rows were checked from web-search summaries of the link
 | Meteorites about 4.5 billion years, little changed | gifts-from-impacts / time-capsules | <https://science.nasa.gov/science-research/astromaterials/nasa-study-of-pristine-meteorite-adds-to-story-of-ancient-asteroids/> <https://curator.jsc.nasa.gov/Education/_documents/EducationMeteorite.pdf> |
 | Sky surveys; NEO Surveyor being built | protecting-earth / watching | <https://science.nasa.gov/planetary-defense-overview/> <https://science.nasa.gov/blogs/neo-surveyor/> |
 | Sep 2022; orbit changed 32-33 minutes; first such change by people | protecting-earth / dart | <https://science.nasa.gov/solar-system/asteroids/didymos> <https://www.jpl.nasa.gov/news/nasa-study-asteroids-orbit-shape-changed-after-dart-impact/> |
-| Arrived November 2026; carries two shoebox-sized CubeSats (release planned January 2027) | protecting-earth / hera | <https://www.esa.int/Space_Safety/Hera/ESA_s_Hera_targets_early_arrival_at_Didymos_asteroids> <https://www.esa.int/articles/about-us/directorates/operations/space-safety/hera/hera-reveals-stadium-sized-asteroid-crater-left-after-spacecraft-impact> |
+| Arrived November 2026; DART left a stadium-sized crater on Dimorphos (first results); two shoebox-sized CubeSats due to be released (January 2027 per ESA) | protecting-earth / hera | <https://www.esa.int/articles/about-us/directorates/operations/space-safety/hera/hera-reveals-stadium-sized-asteroid-crater-left-after-spacecraft-impact> (opened and read) <https://www.esa.int/Space_Safety/Hera/ESA_s_Hera_targets_early_arrival_at_Didymos_asteroids> |
 | Concept only, not flown | protecting-earth / gravity-tractor | <https://ntrs.nasa.gov/citations/20150010968> |
 | 13 April 2029, about 32,000 km, safe; about 340 m; visible to naked eye | protecting-earth / apophis | <https://science.nasa.gov/solar-system/asteroids/apophis-facts/> <https://www.esa.int/Space_Safety/Planetary_Defence/Apophis> |
 | Same 100-year statement | protecting-earth / good-news | <https://science.nasa.gov/planetary-defense-overview/> |
@@ -109,15 +109,15 @@ All pictures are artist's impressions in one cinematic style; sizes and distance
 | how-a-crater-forms | No rock left in the crater. Shock waves drawn as faint arcs; glass beads much bigger than real (said on a card). |
 | kinds-of-craters | Earth and Moon craters side by side (said on a card). The Moon's horizon has a faint glow it would not really have. |
 | ocean-impact | Small and big impact in one view (said on a card). Sea floor shown through shallow water. |
-| the-day-that-changed-earth | Rock, crater and rock layer shown together (said on a card). Ferns and palm-like plants only; no animals. |
+| the-day-that-changed-earth | Seen from very high up: the crater is far wider than the rock. Arriving rock, finished crater, waves and clay layer are shown together (said on a card). The dark layer is drawn much thicker than the real one. Ferns, cycads and conifers only; no animals. |
 | the-long-dark-winter | Plants and animals of the time or close look-alikes; the small bird is a generic ground bird. |
-| impacts-on-other-worlds | Worlds drawn close together (said on a card); Jupiter's 1994 scars are simplified and shown all at once. |
+| impacts-on-other-worlds | Worlds drawn close together (said on a card). Jupiter's 1994 scars are simplified to four flat smudges shown at once; the icy moon's rings are a generic ringed scar. |
 | when-planets-crash | Theia impact as soft, molten deformation; young Earth has no oceans or continents. Worlds and ages squeezed together (said on a card). |
 | gifts-from-impacts | An imagined landscape holding several craters' gifts; the carbon-rich stone lies on the ground. |
 | protecting-earth | Spacecraft and asteroids big and close (said on a card); spacecraft are stylised, not exact models. |
 | cosmic-collisions | Six events squeezed into one view (said on a card); the planet against the star is tiny. |
-| planet-falls-into-a-star | One planet shown four times (said on a card). Planet drawn larger than true scale near the star; wisps are artistic. |
-| a-star-comes-to-a-planet | Planets and white dwarf much bigger than real (said on two cards). The inner planet appears in front of the giant. |
+| planet-falls-into-a-star | One planet shown four times (said on a card). The stretching is exaggerated, and the planet is drawn large compared with the star. One gas stream; a bright patch for the flash. |
+| a-star-comes-to-a-planet | Planets, passing star's family and white dwarf drawn much bigger and closer than real (said on two cards). The inner planet appears in front of the giant. The lonely planet is drawn with faint rings. |
 | when-stars-collide | One pair shown at several moments; gaps squeezed (said on a card). |
 | when-dead-stars-crash | Neutron stars far bigger than real (said on a card); ripples drawn visible though they are not. |
 | when-galaxies-meet | Pink star-forming clouds and tails follow telescope pictures; the other galaxies are drawn near each other. |

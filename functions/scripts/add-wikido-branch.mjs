@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Add the asteroid-impact branch to the live `astronomy` world, or undo that.
+// Add the cosmic collisions branch to the live `astronomy` world, or undo that.
 //
 //   node functions/scripts/add-wikido-branch.mjs                  dry run: what would change
 //   ... --apply                       back up, upload, write in one transaction, read back
@@ -13,7 +13,7 @@
 // ~/wikido-backups), --assets <dir>. Against the emulators set both
 // FIRESTORE_EMULATOR_HOST and FIREBASE_STORAGE_EMULATOR_HOST. Live access
 // needs Application Default Credentials.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { readTopic } from "../lib/wikidoStore.js";
 import * as data from "./data/astronomy-impacts.mjs";
-import { BranchRefused, assetKey, branchAssets, buildScenes, compareWorlds, planMerge, planUndo, writePlan } from "./wikido-branch.mjs";
+import { BranchRefused, assetKey, branchAssets, buildScenes, commitBranch, compareWorlds, planMerge, planUndo, writePlan } from "./wikido-branch.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -162,22 +162,22 @@ try {
       if (missing.length) throw new Error("Make the missing files first");
       const dir = backup(found);
       const uploaded = [];
+      const removeUploads = () => removeFiles(uploaded);
       let urls;
-      let expected;
       try {
         urls = await upload(uploaded);
-        const scenes = buildScenes(data, (a) => urls.get(assetKey(a)));
-        await writePlan(db, topicId, (current) => {
-          const next = planMerge(current, data, scenes);
-          expected = next.pack;
-          return next;
-        });
-        writeFileSync(join(dir, MANIFEST), JSON.stringify({ projectId, topicId, appliedAt: new Date().toISOString(), files: uploaded, scenes }, null, 2));
       } catch (e) {
-        await removeFiles(uploaded);
-        console.log(`nothing was written; removed ${uploaded.length} uploaded files`);
+        await removeUploads();
+        console.log(`nothing was written to the world; removed ${uploaded.length} uploaded files`);
         throw e;
       }
+      const scenes = buildScenes(data, (a) => urls.get(assetKey(a)));
+      const manifestFile = join(dir, MANIFEST);
+      const expected = await commitBranch({
+        db, topicId, data, scenes, removeUploads,
+        saveManifest: () => writeFileSync(manifestFile, JSON.stringify({ projectId, topicId, appliedAt: new Date().toISOString(), files: uploaded, scenes }, null, 2)),
+        dropManifest: () => rmSync(manifestFile, { force: true }),
+      });
       await verify(expected);
       console.log(`manifest: ${join(dir, MANIFEST)}`);
       console.log(`to undo: node functions/scripts/add-wikido-branch.mjs --undo --apply --manifest "${join(dir, MANIFEST)}"`);

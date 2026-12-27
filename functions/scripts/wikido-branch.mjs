@@ -1,7 +1,7 @@
 // Merging a hand-written branch of scenes into a Studio-made Wikido world, and
 // taking it out again. Pure planning plus one transaction each way; used by
 // add-wikido-branch.mjs and record-wikido-branch.mjs.
-import { mutateTopic, withoutUndefined } from "../lib/wikidoStore.js";
+import { mutateTopic, readTopic, withoutUndefined } from "../lib/wikidoStore.js";
 import { sameValue } from "../lib/wikidoMerge.js";
 import { validateTopicPack } from "../lib/wikidoPack.js";
 import { validateTopicPack as validateForWeb } from "../../web/src/lib/wikido/schema.js";
@@ -167,6 +167,46 @@ export const writePlan = (db, topicId, plan) =>
     const { pack, changes } = plan(current);
     return { pack, result: changes };
   });
+
+// Writes the merged branch after its files are uploaded. The record needed for
+// an undo is saved first. If the write throws, the uploads are deleted only when
+// the world can be read and holds none of the new scenes: a commit whose reply
+// was lost, or a world that cannot be read, keeps every file.
+// → the merged world that was planned.
+export async function commitBranch({ db, topicId, data, scenes, saveManifest, dropManifest, removeUploads, log = console.log }) {
+  let expected;
+  try {
+    saveManifest();
+  } catch (e) {
+    await removeUploads();
+    log("nothing was written to the world; removed the uploaded files");
+    throw e;
+  }
+  try {
+    await writePlan(db, topicId, (current) => {
+      const next = planMerge(current, data, scenes);
+      expected = next.pack;
+      return next;
+    });
+  } catch (e) {
+    let now;
+    try {
+      now = await readTopic(db, topicId);
+    } catch {
+      log("could not read the world back, so the uploaded files were KEPT: check the world, then undo with the manifest if the new scenes are there");
+      throw e;
+    }
+    if (data.newSceneIds.some((id) => now?.pack?.scenes?.[id])) {
+      log("new scenes are in the world, so the uploaded files were KEPT: compare the world with the manifest, or undo with it");
+    } else {
+      await removeUploads();
+      dropManifest();
+      log("nothing was written to the world; removed the uploaded files");
+    }
+    throw e;
+  }
+  return expected;
+}
 
 // Differences between what a write should have produced and what is stored.
 // Timestamps and the derived counts are expected to move.
