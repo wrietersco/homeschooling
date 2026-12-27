@@ -582,7 +582,7 @@ const list = [
       spot("pan", "Pan", 27, 60, "A moon shaped like a walnut", "Pan",
         ["Little Pan orbits inside a lane called the Encke Gap and helps keep it clear.", "A ridge around its middle gives it the shape of a walnut."],
         "Pan is only about 28 kilometres across."),
-      spot("daphnis", "Daphnis", 87, 34, "The wave maker", "Daphnis Makes Waves",
+      spot("daphnis", "Daphnis", 89, 34, "The wave maker", "Daphnis Makes Waves",
         ["Tiny Daphnis travels in the narrow Keeler Gap.", "Its gravity tugs the ring pieces and raises waves along the edges."],
         "Daphnis is only about 8 kilometres across."),
       spot("shepherds", "Shepherd Moons", 86, 55, "Keeping a thin ring tidy", "The Twisted F Ring",
