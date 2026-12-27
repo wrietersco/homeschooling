@@ -9,11 +9,12 @@ import { branchAssets, buildScenes, compareWorlds, planMerge, planUndo, writePla
 const spot = (id, extra = {}) => ({ id, label: id, blurb: id, x: 50, y: 50, info: { title: id, body: ["b"] }, ...extra });
 const scene = (id, hotspots) => ({ id, title: id, narration: "n", image: { src: `https://x/${id}.jpg`, alt: id }, hotspots });
 
-// the two doorway scenes of the live world, under a root that reaches them
+// the three doorway scenes of the live world, under a root that reaches them
 const world = () => ({
   id: "astronomy", title: "Astronomy", tagline: "t", status: "published", rootSceneId: "root", createdBy: "u",
   scenes: {
-    root: scene("root", [spot("a", { childSceneId: "solar-system-overview" }), spot("b", { childSceneId: "the-moon-closeup" })]),
+    root: scene("root", [spot("a", { childSceneId: "solar-system-overview" }), spot("b", { childSceneId: "the-moon-closeup" }), spot("d", { childSceneId: "beyond-solar-system" })]),
+    "beyond-solar-system": scene("beyond-solar-system", [spot("other-galaxies")]),
     "solar-system-overview": scene("solar-system-overview", [spot("asteroid-belt", { audio: "https://x/a.mp3" })]),
     "the-moon-closeup": scene("the-moon-closeup", [spot("moon-craters")]),
   },
@@ -27,19 +28,20 @@ const stored = async (db) => (await readTopic(db, "astronomy")).pack;
 test("every recording and picture has its own path", () => {
   const paths = branchAssets(data).map((a) => a.path);
   assert.equal(new Set(paths).size, paths.length);
-  assert.equal(paths.filter((p) => p.startsWith("art/")).length, 12);
+  assert.equal(paths.filter((p) => p.startsWith("art/")).length, 18);
 });
 
-test("adding touches only the new scenes and the two doorway fields", async () => {
+test("adding touches only the new scenes and the three doorway fields", async () => {
   const db = legacyDb();
   await add(db);
   const after = await stored(db);
   const before = world();
-  assert.equal(Object.keys(after.scenes).length, 3 + 12);
+  assert.equal(Object.keys(after.scenes).length, 4 + 18);
   assert.deepEqual(after.scenes.root, before.scenes.root);
   const belt = after.scenes["solar-system-overview"].hotspots[0];
   assert.deepEqual(belt, { ...before.scenes["solar-system-overview"].hotspots[0], childSceneId: "asteroid-impacts" });
   assert.equal(after.scenes["the-moon-closeup"].hotspots[0].childSceneId, "how-a-crater-forms");
+  assert.equal(after.scenes["beyond-solar-system"].hotspots[0].childSceneId, "when-galaxies-meet");
   assert.equal(after.createdBy, "u");
   assert.deepEqual(compareWorlds(planMerge(before, data, scenes()).pack, after), []);
 });
@@ -52,11 +54,12 @@ test("a split world gets one document per new scene and no rewrite of the others
   await add(db);
   const written = db.writes.map(([, path]) => path);
   assert.ok(!written.includes("wikidoTopics/astronomy/scenes/root"));
-  assert.equal(written.filter((p) => p.includes("/scenes/")).length, 14);
+  assert.equal(written.filter((p) => p.includes("/scenes/")).length, 21);
 });
 
 for (const [name, breakIt] of [
   ["a new scene id exists", (w) => { w.scenes["sky-explosion"] = scene("sky-explosion", [spot("z")]); w.scenes.root.hotspots.push(spot("c", { childSceneId: "sky-explosion" })); }],
+  ["the galaxies doorway already opens something", (w) => { w.scenes["beyond-solar-system"].hotspots[0].childSceneId = "the-moon-closeup"; }],
   ["a doorway already opens something", (w) => { w.scenes["the-moon-closeup"].hotspots[0].childSceneId = "solar-system-overview"; }],
   ["a doorway spot is gone", (w) => { w.scenes["solar-system-overview"].hotspots = [spot("other")]; }],
 ]) {
