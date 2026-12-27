@@ -1,12 +1,12 @@
-# Sources: Wikido astronomy, asteroid-impact branch
+# Sources: Wikido astronomy, cosmic collisions branch
 
-Checked 2026-12-27. Most rows were checked from web-search summaries of the linked page; the four NASA pages for asteroid facts, meteors, planetary defense and Chelyabinsk were opened and read. Numbers labelled as estimates or models are worded as such in the content.
+Checked 2026-12-27. Most rows were checked from web-search summaries of the linked page. Opened and read: the NASA pages for asteroid facts, meteors, planetary defense and Chelyabinsk, the JPL Webb release on ZTF SLRN-2020, NASA's red giant chapter, the Antennae, neutron star merger and blue straggler pages, ESA's Gaia close encounters page and the V1309 Scorpii encyclopedia entry. Numbers labelled as estimates or models are worded as such in the content.
 
 | Claim | Scene / spot | Source |
 | --- | --- | --- |
 | Kinetic energy rises with speed squared (twice as fast, four times) | asteroid-impacts / what-decides | <https://www.grc.nasa.gov/WWW/K-12/airplane/thermo1f.html> |
-| About 44 tonnes of material falls on Earth daily (NASA estimate; others differ widely) | asteroid-impacts / shooting-star | <https://science.nasa.gov/solar-system/meteors-meteorites/facts/> |
-| 2013, house-sized rock, about 23 km above Russia | asteroid-impacts / air-burst | <https://www.nasa.gov/solar-system/five-years-after-the-chelyabinsk-meteor-nasa-leads-efforts-in-planetary-defense/> |
+| About 44 tonnes of material falls on Earth daily (NASA estimate; others differ widely) | sky-explosion / shooting-star | <https://science.nasa.gov/solar-system/meteors-meteorites/facts/> |
+| 2013, house-sized rock, about 23 km above Russia | asteroid-impacts / never-lands | <https://www.nasa.gov/solar-system/five-years-after-the-chelyabinsk-meteor-nasa-leads-efforts-in-planetary-defense/> |
 | Meteor Crater about 1.2 km across | asteroid-impacts / crater | <https://www.usgs.gov/centers/astrogeology-science-center/science/meteor-crater-sample-collection> |
 | Small asteroid may never reach a deep sea floor (model) | asteroid-impacts / ocean-splash | <https://onlinelibrary.wiley.com/doi/full/10.1111/maps.12326> |
 | About 66 million years ago; 10 km rock about once per 100 million years | asteroid-impacts / whole-world | <https://science.nasa.gov/solar-system/asteroids/facts/> |
@@ -55,7 +55,7 @@ Checked 2026-12-27. Most rows were checked from web-search summaries of the link
 | No real air; NASA has recorded hundreds of lunar flashes | impacts-on-other-worlds / moon-mercury | <https://www.nasa.gov/meteoroid-environment-office/about-lunar-impact-monitoring/> |
 | No craters under about 1.5-2 km; radar mapping | impacts-on-other-worlds / venus | <https://www.nasa.gov/wp-content/uploads/2009/12/venus_lithograph.pdf> <https://nssdc.gsfc.nasa.gov/planetary/magellan.html> |
 | Europa's ringed structure Tyre | impacts-on-other-worlds / icy-moons | <https://europa.nasa.gov/resources/137/the-tyre-multi-ring-structure-on-europa/> |
-| Mars-sized Theia, about 4.5 billion years ago (hypothesis); Apollo rocks as clue | impacts-on-other-worlds / when-planets-crash / planets-crash, theia | <https://science.nasa.gov/moon/formation/> |
+| Mars-sized Theia, about 4.5 billion years ago (hypothesis); Apollo rocks as clue | when-planets-crash / theia; cosmic-collisions / planet-meets-planet | <https://science.nasa.gov/moon/formation/> |
 | Much of Earth melted (hypothesis) | when-planets-crash / magma-ocean | <https://science.nasa.gov/moon/formation/> |
 | Tilt about 98 degrees; collision is a leading idea | when-planets-crash / uranus | <https://science.nasa.gov/uranus/facts/> |
 | Asteroid families from break-ups on similar orbits | when-planets-crash / broken-worlds | <https://www.nasa.gov/centers/jpl/news/neowise20130528.html> |
@@ -72,6 +72,55 @@ Checked 2026-12-27. Most rows were checked from web-search summaries of the link
 | Concept only, not flown | protecting-earth / gravity-tractor | <https://ntrs.nasa.gov/citations/20150010968> |
 | 13 April 2029, about 32,000 km, safe; about 340 m; visible to naked eye | protecting-earth / apophis | <https://science.nasa.gov/solar-system/asteroids/apophis-facts/> <https://www.esa.int/Space_Safety/Planetary_Defence/Apophis> |
 | Same 100-year statement | protecting-earth / good-news | <https://science.nasa.gov/planetary-defense-overview/> |
+| None of the cosmic crashes is about to happen to us; no known star on course to hit the Sun; Gliese 710 passes in about 1.3 million years | asteroid-impacts / bigger-crashes; cosmic-collisions; a-star-comes-to-a-planet / passing-star | <https://www.esa.int/Science_Exploration/Space_Science/Gaia/Close_encounters_of_the_stellar_kind> <https://en.wikipedia.org/wiki/Gliese_710> |
+| Tides can shrink a close orbit (leading explanation, not directly observed) | planet-falls-into-a-star / orbit-shrinks | <https://arxiv.org/html/2504.07275v1> |
+| Some giant planets orbit in under a day (WASP-19b, 0.79 days) | planet-falls-into-a-star / orbit-shrinks | <https://en.wikipedia.org/wiki/WASP-19b> |
+| WASP-12b stretched into an egg shape and losing gas to its star | planet-falls-into-a-star / stretched, gas-stripped | <https://science.nasa.gov/universe/exoplanets/wasp-12b-an-egg-shaped-planet/> <https://science.nasa.gov/missions/hubble/hubble-finds-star-eating-a-planet> |
+| ZTF SLRN-2020: 12,000 light-years, Jupiter-sized planet, seen 2020, reported 2023; Webb: orbit shrank, the star had not swelled | planet-falls-into-a-star / swallowed, flash | <https://www.jpl.nasa.gov/news/nasa-webbs-autopsy-of-planet-swallowed-by-star-yields-surprise/> <https://www.pma.caltech.edu/news/star-eats-planet-brightens-dramatically> |
+| Red giant in about 5 billion years (NASA page says about 6); Mercury and Venus swallowed | a-star-comes-to-a-planet / red-giant | <https://science.nasa.gov/exoplanets/resources/life-and-death/chapter-6/> <https://www.space.com/14732-sun-burns-star-death.html> |
+| Red giant more than 100 times wider than the Sun today | a-star-comes-to-a-planet / red-giant | <https://solar-center.stanford.edu/FAQ/Qsunendstate.html> |
+| Earth's fate uncertain; depends on the Sun's mass loss | a-star-comes-to-a-planet / earth-fate | <https://space.com/astronomy/earth/earth-may-survive-the-suns-death-after-all-new-study-suggests> |
+| Passing stars can free planets; other planets are the more common way; found by gravitational lensing | a-star-comes-to-a-planet / passing-star, rogue | <https://science.nasa.gov/universe/exoplanets/free-floating-planets-may-be-more-common-than-stars> <https://www.scientificamerican.com/article/how-many-rogue-planets-are-in-the-milky-way/> |
+| White dwarf about Earth-sized, about half the Sun's mass | a-star-comes-to-a-planet / white-dwarf; when-dead-stars-crash / white-dwarfs | <https://imagine.gsfc.nasa.gov/science/objects/dwarfs1.html> |
+| WD 1145+017: disintegrating rocky bodies (2015) | a-star-comes-to-a-planet / white-dwarf | <https://arxiv.org/pdf/1510.06387> |
+| Nearly half of Sun-like stars have a companion (44-46%) | when-stars-collide / circling | <https://arxiv.org/pdf/1007.0414> |
+| Contact binaries share gas and an outer layer | when-stars-collide / sharing, merge | <https://www.aanda.org/articles/aa/full_html/2011/04/aa16221-10/aa16221-10.html> |
+| V1309 Scorpii: 2008, about 10,000 times brighter, shrinking period before, merger | when-stars-collide / flare | <https://en.wikipedia.org/wiki/V1309_Scorpii> <https://arxiv.org/abs/1012.0163> |
+| Blue stragglers: mergers or gas transfer in crowded clusters (mechanism debated) | when-stars-collide / blue-stragglers | <https://science.nasa.gov/missions/hubble/hubble-catches-up-with-a-blue-straggler-star> |
+| Nearest star about 4.2 light-years; marble comparison computed (Sun 1.39 million km as 1.5 cm gives about 430 km) | when-stars-collide / so-far | <https://imagine.gsfc.nasa.gov/features/cosmic/nearest_star_info.html> |
+| Neutron star about 20 km, more mass than the Sun | when-dead-stars-crash / neutron-stars | <https://esahubble.org/static/archives/releases/pdf/heic1717-faq.pdf> |
+| A teaspoon weighs about as much as a great mountain (NASA compares it with Everest) | when-dead-stars-crash / neutron-stars | <https://science.nasa.gov/universe/whats-inside-a-dead-star> |
+| GW170817 (2017), about 130 million light-years; gold and platinum, many Earth masses (estimate) | when-dead-stars-crash / ripples, gold | <https://science.nasa.gov/svs/doomed-neutron-stars-create-blast-of-light-and-gravitational-waves/> |
+| White dwarf mergers may cause some supernovas (debated) | when-dead-stars-crash / white-dwarfs | <https://arxiv.org/pdf/1607.00161> |
+| Black hole merger detected September 2015, announced February 2016 | when-dead-stars-crash / black-holes | <https://ligo.org/science-summaries/gw150914/> |
+| Galaxy collisions: stars rarely hit, gas collides, new stars form | when-galaxies-meet / stars-miss, new-stars | <https://science.nasa.gov/image-article/apod-2006-october-24-the-antennae-galaxies-in-collision/> |
+| Antennae: named for two long tails; meeting lasts hundreds of millions of years | when-galaxies-meet / pass-through, tails | <https://science.nasa.gov/missions/hubble/nasa-hubble-sees-sparring-antennae-galaxies/> <https://sci.esa.int/web/hubble/-/40144-the-colliding-antennae-galaxies-heic0615> |
+| 2025: about 50-50 chance of a Milky Way-Andromeda merger in 10 billion years; still debated | when-galaxies-meet / our-galaxy | <https://www.nature.com/articles/s41550-025-02563-1> (read from search summaries only; the page returned 503) |
+
+## Picture accuracy notes
+
+All pictures are artist's impressions in one cinematic style; sizes and distances are not to scale. Each liberty is listed.
+
+| Picture | Note |
+| --- | --- |
+| asteroid-impacts | Many separate events in one view (said on the what-decides card). Planets are drawn in Earth's sky as if nearby. |
+| what-decides-an-impact | Rocks in space are unlit trails-free; meteors glow only against the planet. Rocks drawn close together and large; present-day map. |
+| sky-explosion | Two events in one view (Tunguska 1908, Chelyabinsk 2013), said on a card. Shooting star shown at dawn. |
+| how-a-crater-forms | No rock left in the crater. Shock waves drawn as faint arcs; glass beads much bigger than real (said on a card). |
+| kinds-of-craters | Earth and Moon craters side by side (said on a card). The Moon's horizon has a faint glow it would not really have. |
+| ocean-impact | Small and big impact in one view (said on a card). Sea floor shown through shallow water. |
+| the-day-that-changed-earth | Rock, crater and rock layer shown together (said on a card). Ferns and palm-like plants only; no animals. |
+| the-long-dark-winter | Plants and animals of the time or close look-alikes; the small bird is a generic ground bird. |
+| impacts-on-other-worlds | Worlds drawn close together (said on a card); Jupiter's 1994 scars are simplified and shown all at once. |
+| when-planets-crash | Theia impact as soft, molten deformation; young Earth has no oceans or continents. Worlds and ages squeezed together (said on a card). |
+| gifts-from-impacts | An imagined landscape holding several craters' gifts; the carbon-rich stone lies on the ground. |
+| protecting-earth | Spacecraft and asteroids big and close (said on a card); spacecraft are stylised, not exact models. |
+| cosmic-collisions | Six events squeezed into one view (said on a card); the planet against the star is tiny. |
+| planet-falls-into-a-star | One planet shown four times (said on a card). Planet drawn larger than true scale near the star; wisps are artistic. |
+| a-star-comes-to-a-planet | Planets and white dwarf much bigger than real (said on two cards). The inner planet appears in front of the giant. |
+| when-stars-collide | One pair shown at several moments; gaps squeezed (said on a card). |
+| when-dead-stars-crash | Neutron stars far bigger than real (said on a card); ripples drawn visible though they are not. |
+| when-galaxies-meet | Pink star-forming clouds and tails follow telescope pictures; the other galaxies are drawn near each other. |
 
 ## Dropped or softened
 
