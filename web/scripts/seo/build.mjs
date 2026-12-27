@@ -11,6 +11,7 @@ import {
   describeScene, guidePage, hubPage, notFoundPage, pickAnswer, scenePage, titleOfScene,
 } from "./render.mjs";
 import { appShell, llmsTxt, robots, sitemap } from "./site.mjs";
+import { learnScript, measurementId } from "./analytics.mjs";
 
 const sha8 = (data) => createHash("sha256").update(data).digest("hex").slice(0, 8);
 const MIN_GUIDE_ITEMS = 3;
@@ -80,6 +81,7 @@ async function stylesheet({ cssFile, themeOf, worlds, fonts, mediaDir }) {
 export async function generate({
   distDir, publicDir, cacheDir, source, bundled, bucket, fetchImage,
   cssFile, fonts = [], themeOf, guides = GUIDES, excluded, log = console.log,
+  gaId = measurementId(),
 }) {
   const indexHtml = await readFile(join(distDir, "index.html"), "utf8").catch(() => {
     throw new Error(`no built app in ${distDir}: run vite build first`);
@@ -105,6 +107,12 @@ export async function generate({
   }
   const { pictures, stats } = await buildPictures({ pictures: wanted, mediaDir, cacheDir, publicDir, fetchImage });
   const assets = await stylesheet({ cssFile, themeOf, worlds, fonts, mediaDir });
+  if (gaId) {
+    const code = learnScript(gaId);
+    const name = `analytics-${sha8(code)}.js`;
+    await writeFile(join(mediaDir, name), code);
+    assets.script = `/learn/media/${name}`;
+  }
 
   const written = [];
   const write = async (rel, content) => {

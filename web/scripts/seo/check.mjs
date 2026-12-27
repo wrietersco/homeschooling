@@ -1,7 +1,9 @@
 // Reads the built site back and reports anything broken. Run by `npm run build`.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { SITE_ORIGIN } from "./config.mjs";
+import { LEARN_SCRIPT_URL, learnScript } from "./analytics.mjs";
 
 const walk = (dir) => (existsSync(dir)
   ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]))
@@ -10,6 +12,18 @@ const walk = (dir) => (existsSync(dir)
 const unescape = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
 const STORAGE = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\//;
+
+// the only script a /learn page may run: our analytics file, unaltered
+function isAnalytics(tag, source, distDir) {
+  const { src = "" } = tag.attrs;
+  if (!LEARN_SCRIPT_URL.test(src) || Object.keys(tag.attrs).sort().join() !== "defer,src") return false;
+  if (!source.includes(`<script defer src="${src}"></script>`)) return false;
+  const file = join(distDir, src);
+  if (!existsSync(file)) return false;
+  const code = readFileSync(file, "utf8");
+  const id = code.match(/\}\)\("(G-[A-Z0-9]+)"\);\s*$/)?.[1];
+  return !!id && code === learnScript(id) && src.includes(createHash("sha256").update(code).digest("hex").slice(0, 8));
+}
 
 // every <tag ...> with its attributes; comments are dropped first
 function tags(source) {
@@ -105,8 +119,11 @@ export function checkSite(distDir, { excludedIds = [], excludedTexts = [] } = {}
       if (appScripts(page.source) !== appScripts(appIndex)) errors.push(`${name}: scripts differ from the built app`);
     } else {
       // the /learn CSP is default-src 'none'
+      let analytics = 0;
       for (const t of page.list) {
-        if (t.name === "script" && t.attrs.type !== "application/ld+json") errors.push(`${name}: script element`);
+        if (t.name === "script" && t.attrs.type !== "application/ld+json") {
+          if (page.noindex || !isAnalytics(t, page.source, distDir) || ++analytics > 1) errors.push(`${name}: script element`);
+        }
         if (t.name === "style" || "style" in t.attrs) errors.push(`${name}: inline style`);
         if (Object.keys(t.attrs).some((a) => a.startsWith("on"))) errors.push(`${name}: inline event handler`);
         if (["iframe", "object", "embed", "form", "base"].includes(t.name)) errors.push(`${name}: <${t.name}> is not allowed`);

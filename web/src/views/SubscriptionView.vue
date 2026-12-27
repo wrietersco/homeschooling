@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from "vue";
 import { getMySubscription, requestPlanChange } from "@/services/admin";
+import { trackEvent } from "@/lib/analytics";
 import { learningAllowances, learningFeatures, packageDescriptions, packageStates } from "@/lib/packageCopy";
 const data = ref(null), error = ref(""), loading = ref(false), submitting = ref(false), message = ref("");
 const labels = Object.fromEntries(Object.entries(learningAllowances).map(([id, value]) => [id, value.label]));
@@ -10,7 +11,7 @@ async function load() { loading.value = true; error.value = ""; try { data.value
 onMounted(load);
 async function choose(planId) {
   submitting.value = true; error.value = ""; message.value = "";
-  try { const r = await requestPlanChange(planId); data.value.planRequest = r.request; message.value = "Request submitted. Arrange payment with the administrator; your package changes after approval."; }
+  try { const r = await requestPlanChange(planId); trackEvent("subscription_request"); data.value.planRequest = r.request; message.value = "Request submitted. Arrange payment with the administrator; your package changes after approval."; }
   catch (e) { error.value = e.message; } finally { submitting.value = false; }
 }
 </script>

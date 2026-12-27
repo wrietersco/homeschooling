@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { createFamily } from "@/services/onboarding";
+import { trackEvent } from "@/lib/analytics";
 
 const auth = useAuthStore();
 const router = useRouter();
@@ -29,6 +30,7 @@ async function submit() {
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         displayName: auth.user?.displayName || "",
       });
+      trackEvent("onboarding_complete");
     } catch (e) {
       // An earlier attempt already made the family: carry on into the app.
       if (e?.code !== "functions/already-exists") throw e;

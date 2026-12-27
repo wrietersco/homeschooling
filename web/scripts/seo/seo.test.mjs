@@ -9,6 +9,7 @@ import { classifyMedia, escapeHtml, html, insideDir, isSlug, jsonLd, safeHref, s
 import { createFirestoreSource, createFixtureSource, decodeFields, fetchRetry, snapshot } from "./firestore.mjs";
 import { loadWorlds } from "./model.mjs";
 import { generate, resolveGuides } from "./build.mjs";
+import { learnScript } from "./analytics.mjs";
 import { checkSite, openingSignature } from "./check.mjs";
 import { isAppOnly, isInformative, pickLead, splitSentences, summary, withoutAppOnly } from "./lead.mjs";
 import { appShell, sitemap } from "./site.mjs";
@@ -59,6 +60,7 @@ async function site(data = fixture(), extra = {}) {
     bucket: BUCKET,
     fetchImage: async (src) => { fetched.push(src); return blank; },
     cssFile,
+    gaId: null,
     themeOf: () => ({ "--a": "#111", "--b": "#222", "--t": "#eee" }),
     guides: GUIDES,
     log: (m) => logs.push(m),
@@ -404,4 +406,53 @@ describe("building the site", () => {
     }
     expect((await readdir(join(distDir, "learn/media"))).length).toBeGreaterThan(0);
   }, 60000);
+});
+
+describe("analytics on /learn", () => {
+  const ID = "G-FAKE000TEST";
+
+  it("adds no script without a measurement ID", async () => {
+    const { distDir, run, read } = await site();
+    await run();
+    expect(await read("learn/plants/leaf/index.html")).not.toContain("<script defer");
+    expect((await readdir(join(distDir, "learn/media"))).filter((f) => f.endsWith(".js"))).toEqual([]);
+  }, 60000);
+
+  it("adds our one script, not on the 404 page, and the checker accepts only that", async () => {
+    const { distDir, run, read } = await site(fixture(), { gaId: ID });
+    await run();
+    const file = join(distDir, "learn/plants/leaf/index.html");
+    const leaf = await read("learn/plants/leaf/index.html");
+    const [tag, src] = leaf.match(/<script defer src="([^"]+)"><\/script>/);
+    expect(await read("404.html")).not.toContain("<script defer");
+    expect(checkSite(distDir).errors).toEqual([]);
+
+    for (const bad of [`${tag}${tag}`, '<script defer src="/learn/media/other.js"></script>', `<script defer src="${src}">x()</script>`, `<script src="${src}"></script>`]) {
+      await writeFile(file, leaf.replace(tag, bad));
+      expect(checkSite(distDir).errors.join("\n"), bad).toContain("script element");
+    }
+    await writeFile(file, leaf);
+    await writeFile(join(distDir, src), (await read(src)) + "fetch('/x');");
+    expect(checkSite(distDir).errors.join("\n")).toContain("script element");
+  }, 60000);
+
+  it("is a script that runs on its own and sends only the page address", () => {
+    const appended = [];
+    const win = { sessionStorage: { getItem: () => null, setItem: () => {} } };
+    const doc = Object.assign(Object.create({ get cookie() { return ""; }, set cookie(v) {} }), {
+      referrer: "https://search.example/q?text=SECRET",
+      title: "Leaf",
+      createElement: () => ({}),
+      head: { appendChild: (el) => appended.push(el) },
+    });
+    const location = { origin: "https://x.test", pathname: "/learn/plants/leaf", search: "?SECRET", hash: "#SECRET" };
+    new Function("window", "document", "location", learnScript(ID))(win, doc, location);
+    const sent = win.dataLayer.map((a) => [...a]);
+    expect(sent.at(-1)).toEqual(["event", "page_view", {
+      page_location: "https://x.test/learn/plants/leaf", page_referrer: "https://search.example/", page_title: "Leaf",
+    }]);
+    expect(JSON.stringify(sent)).not.toContain("SECRET");
+    expect(appended[0].src).toBe(`https://www.googletagmanager.com/gtag/js?id=${ID}`);
+    expect(() => learnScript('G-X");alert(1)//')).toThrow();
+  });
 });

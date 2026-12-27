@@ -10,11 +10,13 @@ import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   signInWithPopup,
+  getAdditionalUserInfo,
   updateProfile,
 } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { clearSubscriptionCache } from "@/lib/subscriptionGate";
+import { trackEvent } from "@/lib/analytics";
 
 export const useAuthStore = defineStore("auth", () => {
   const user = ref(null);
@@ -94,15 +96,20 @@ export const useAuthStore = defineStore("auth", () => {
 
   async function register(email, password, displayName) {
     const cred = await createUserWithEmailAndPassword(auth, email, password);
+    trackEvent("sign_up", "password");
     if (displayName) await updateProfile(cred.user, { displayName });
     return cred.user;
   }
   async function login(email, password) {
     const cred = await signInWithEmailAndPassword(auth, email, password);
+    trackEvent("login", "password");
     return cred.user;
   }
   async function loginWithGoogle() {
     const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+    let isNew = false;
+    try { isNew = !!getAdditionalUserInfo(cred)?.isNewUser; } catch { /* count it as a sign-in */ }
+    trackEvent(isNew ? "sign_up" : "login", "google");
     return cred.user;
   }
   // Resolves only once the store shows nobody signed in. Callers navigate

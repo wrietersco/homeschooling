@@ -76,6 +76,7 @@ ${noindex ? raw('<meta name="robots" content="noindex">') : raw(`<meta name="rob
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 ${assets.preload.map((f) => html`<link rel="preload" href="${f}" as="font" type="font/woff2" crossorigin>`)}
 <link rel="stylesheet" href="${assets.css}">
+${assets.script && !noindex ? raw(`<script defer src="${assets.script}"></script>`) : ""}
 ${noindex ? "" : raw(socialMeta({ title, description, path, card }))}
 ${graph ? jsonLd({ "@context": "https://schema.org", "@graph": [orgLd, siteLd, ...graph] }) : ""}
 </head>
