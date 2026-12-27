@@ -66,7 +66,7 @@ if (flag("audio")) {
   for (const asset of todo) {
     const text = data.spokenAs.reduce((t, [from, to]) => t.replace(from, to), asset.text);
     // Kokoro stops at about 500 phonemes, so long cards are spoken sentence by sentence
-    const parts = text.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [text];
+    const parts = text.split(/(?<=[.!?])\s+/).filter((p) => p.trim());
     const chunks = [];
     let rate = 24000;
     for (const part of parts) {
