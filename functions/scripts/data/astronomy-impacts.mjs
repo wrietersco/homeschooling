@@ -118,7 +118,7 @@ const list = [
   scene(
     "how-a-crater-forms",
     "How a Crater Forms",
-    "When a big space rock hits solid ground, a crater can form in just minutes or less, even a very large one. It happens in a few quick steps. Tap each part of the picture to follow them!",
+    "When a big space rock hits solid ground, a crater forms very fast. It happens in a few quick steps. Tap each part of the picture to follow them!",
     "A cutaway view of an impact crater showing shock waves in the ground, rock flying outward, a raised centre and glowing melted rock.",
     "A large educational cutaway picture of one impact crater on a rocky plain, ground sliced open at the front to show the layers underneath. No people. COMPOSITION (left to right): far left, inside the cut ground, curved ripples of a shock wave spreading down through the rock layers; upper left, a curtain of rocks and dust flying outward from the crater; centre, the wide round bowl with its raised circular rim seen clearly; lower centre, a mound of rock pushed back up in the middle of the floor with a pool of glowing orange melted rock around it; upper right, far in the distance, a second small simple round crater seen from above; far right foreground, a cluster of sparkling green and black glass beads and a few crystals lying on the ground.",
     [
