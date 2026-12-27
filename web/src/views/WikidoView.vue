@@ -674,13 +674,8 @@ onBeforeUnmount(() => {
   .wd-has-switch :deep(.wd-top) { top: 76px; }
   .wd-has-switch :deep(.wd-hint), .wd-has-switch :deep(.wd-pan-hint) { top: 132px; }
 }
-/* phones: the crumbs and the tools each get their own row */
+/* phones: the globe's hints clear the switch, the Back bar and the tools */
 @media (max-width: 700px) {
-  .wd-has-switch :deep(.wd-top) { flex-direction: column; align-items: stretch; gap: 8px; left: 10px; right: 10px; }
-  .wd-has-switch :deep(.wd-crumbs) { flex-wrap: nowrap; overflow: hidden; }
-  .wd-has-switch :deep(.wd-crumbs > *) { flex: 0 1 auto; min-width: 0; }
-  .wd-has-switch :deep(.wd-home), .wd-has-switch :deep(.wd-crumb-sep) { flex: none; }
-  .wd-has-switch :deep(.wd-tools) { justify-content: flex-end; }
   .wd-has-switch :deep(.music-toggle > span:last-child) { display: none; }
   .wd-has-switch :deep(.wd-hint), .wd-has-switch :deep(.wd-pan-hint) { top: 184px; }
 }

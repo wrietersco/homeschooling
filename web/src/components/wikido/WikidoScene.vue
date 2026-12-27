@@ -9,6 +9,7 @@
 // the shelf (topicDirectory) — a draft or missing world never breaks the screen.
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import SpeakButton from "@/components/SpeakButton.vue";
+import WikidoCrumbs from "./WikidoCrumbs.vue";
 import WikidoHotspot from "./WikidoHotspot.vue";
 import WikidoInfoCard from "./WikidoInfoCard.vue";
 import { useWikidoProgress } from "@/lib/wikido/progress";
@@ -268,22 +269,15 @@ async function toggleFullscreen() {
 
     <!-- top chrome: breadcrumb trail + tools -->
     <header class="wd-top">
-      <nav class="wd-crumbs" aria-label="Where you are">
-        <button
-          type="button"
-          class="wd-home"
-          :aria-label="backToBook ? 'Back to the page' : 'Back to all Wikido topics'"
-          :title="backToBook ? 'Back to the page' : 'All topics'"
-          @click="emit('exit')"
-        >
-          <span class="material-symbols-rounded">{{ backToBook ? "menu_book" : "home" }}</span>
-        </button>
-        <template v-for="crumb in trail" :key="`${crumb.topicId}:${crumb.sceneId}`">
-          <button type="button" class="wd-crumb" @click="emit('navigate', crumb)">{{ crumb.title }}</button>
-          <span class="material-symbols-rounded wd-crumb-sep" aria-hidden="true">chevron_right</span>
-        </template>
-        <span class="wd-crumb current" aria-current="location">{{ scene.title }}</span>
-      </nav>
+      <WikidoCrumbs
+        :trail="trail"
+        :current="scene.title"
+        :home-label="backToBook ? 'Back to the page' : 'Back to all Wikido topics'"
+        :home-title="backToBook ? 'Back to the page' : 'All topics'"
+        :home-icon="backToBook ? 'menu_book' : 'home'"
+        @exit="emit('exit')"
+        @navigate="(crumb) => emit('navigate', crumb)"
+      />
       <div class="wd-tools">
         <slot name="tools" />
         <span class="wd-progress" :title="`${discovered} of ${totalPlaces} discoveries in ${topic.title}`">
@@ -419,50 +413,6 @@ async function toggleFullscreen() {
 }
 .wd-top > * { pointer-events: auto; }
 
-.wd-crumbs { display: flex; align-items: center; gap: 0.35rem; min-width: 0; flex-wrap: wrap; }
-.wd-home {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, .35);
-  background: rgba(30, 18, 52, .55);
-  color: #FFF7EA;
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-  transition: background .15s ease;
-}
-.wd-home:hover { background: rgba(76, 29, 149, .75); }
-.wd-home .material-symbols-rounded { font-size: 20px; }
-
-.wd-crumb {
-  border: none;
-  cursor: pointer;
-  max-width: 220px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 0.45rem 0.85rem;
-  border-radius: 999px;
-  background: rgba(30, 18, 52, .55);
-  border: 1.5px solid rgba(255, 255, 255, .28);
-  color: #FFF7EA;
-  font-size: 0.85rem;
-  font-weight: 700;
-  font-family: inherit;
-  backdrop-filter: blur(6px);
-  transition: background .15s ease;
-}
-.wd-crumb:hover { background: rgba(76, 29, 149, .75); }
-.wd-crumb.current {
-  background: rgba(255, 253, 247, .92);
-  color: #3B0764;
-  border-color: transparent;
-  cursor: default;
-}
-.wd-crumb-sep { font-size: 16px; color: rgba(255, 247, 234, .8); }
-
 .wd-tools { display: flex; align-items: center; gap: 0.5rem; }
 .wd-progress {
   display: inline-flex;
@@ -569,5 +519,13 @@ async function toggleFullscreen() {
   .wd-layer { will-change: transform; }
   .wd-card { top: auto; right: 12px; left: 12px; bottom: 12px; max-height: 62vh; overflow-y: auto; }
   .wd-intro { width: calc(100vw - 24px); left: 12px; bottom: 12px; }
+}
+/* phones: the Back bar and the tools each get their own row. Only the buttons
+   themselves take taps, so the picture around them can still be dragged. */
+@media (max-width: 700px) {
+  .wd-top { flex-direction: column; align-items: flex-start; gap: 8px; top: 10px; left: 10px; right: 10px; }
+  .wd-top .wd-crumbs { max-width: 100%; }
+  .wd-tools { align-self: flex-end; }
+  .wd-pan-hint { top: 116px; }
 }
 </style>
