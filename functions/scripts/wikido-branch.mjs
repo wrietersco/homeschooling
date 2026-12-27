@@ -121,7 +121,9 @@ export function planUndo(current, data, { applied = null, force = false } = {}) 
   for (const [sceneId, scene] of Object.entries(current.scenes)) {
     if (ours.has(sceneId)) {
       for (const spot of scene.hotspots || []) {
-        if (spot.childSceneId && !spot.childTopicId && !ours.has(spot.childSceneId)) {
+        // a doorway the branch was written with (into an older scene) is not a later edit
+        const written = data.scenes[sceneId]?.hotspots.find((h) => h.id === spot.id)?.childSceneId;
+        if (spot.childSceneId && !spot.childTopicId && !ours.has(spot.childSceneId) && spot.childSceneId !== written) {
           problems.push(`${sceneId} / ${spot.id} was given a doorway to "${spot.childSceneId}", which would be stranded`);
         }
       }

@@ -4,6 +4,7 @@ import { fakeFirestore } from "./helpers/fakeFirestore.js";
 import { readTopic } from "../lib/wikidoStore.js";
 import { splitTopic, dropFrozen } from "../lib/wikidoMigrate.js";
 import * as data from "../scripts/data/astronomy-impacts.mjs";
+import * as solar from "../scripts/data/astronomy-solar-system.mjs";
 import { branchAssets, buildScenes, commitBranch, compareWorlds, planMerge, planUndo, writePlan } from "../scripts/wikido-branch.mjs";
 
 const spot = (id, extra = {}) => ({ id, label: id, blurb: id, x: 50, y: 50, info: { title: id, body: ["b"] }, ...extra });
@@ -159,4 +160,91 @@ test("a write that fails with an unreadable world keeps the uploaded files", asy
   const { calls, run } = await commit(db);
   await assert.rejects(run, /unavailable/);
   assert.deepEqual(calls, ["manifest"]);
+});
+
+// ── the two branches together ───────────────────────────────────────────────
+// the live world as it is before either branch: every doorway spot, under a root
+const bothWorld = () => {
+  const spots = new Map();
+  for (const door of [...data.doorways, ...solar.doorways]) {
+    spots.set(door.sceneId, [...(spots.get(door.sceneId) || []), spot(door.spotId)]);
+  }
+  spots.get("solar-system-overview").push(spot("the-sun", { childSceneId: "the-sun-closeup" }));
+  const targets = [...spots.keys()].filter((id) => id !== "the-sun-closeup");
+  return {
+    ...world(),
+    scenes: {
+      root: scene("root", targets.map((id, i) => spot(`r${i}`, { childSceneId: id }))),
+      ...Object.fromEntries([...spots].map(([id, list]) => [id, scene(id, list)])),
+    },
+  };
+};
+const built = (set) => buildScenes(set, (a) => `https://x/${set.newSceneIds[0]}/${a.path}`);
+const apply = (db, set) => writePlan(db, "astronomy", (pack) => planMerge(pack, set, built(set)));
+const unapply = (db, set) => writePlan(db, "astronomy", (pack) => planUndo(pack, set, { applied: built(set) }));
+const bothDb = () => fakeFirestore({ "wikidoTopics/astronomy": bothWorld() });
+
+for (const [name, set] of [["impacts", data], ["solar system", solar]]) {
+  test(`the ${name} set is complete and every file has its own path`, () => {
+    assert.equal(new Set(set.newSceneIds).size, set.newSceneIds.length);
+    const paths = branchAssets(set).map((a) => a.path);
+    assert.equal(new Set(paths).size, paths.length);
+    assert.equal(paths.filter((p) => p.startsWith("art/")).length, set.newSceneIds.length);
+  });
+}
+
+test("the two sets share no scene id and no doorway spot", () => {
+  assert.equal(solar.newSceneIds.length, 29);
+  assert.deepEqual(solar.newSceneIds.filter((id) => data.newSceneIds.includes(id)), []);
+  const taken = new Set(data.doorways.map((d) => `${d.sceneId}/${d.spotId}`));
+  assert.deepEqual(solar.doorways.filter((d) => taken.has(`${d.sceneId}/${d.spotId}`)), []);
+});
+
+test("both sets apply to one world, which stays valid", async () => {
+  const db = bothDb();
+  await apply(db, data);
+  await apply(db, solar);
+  assert.equal(Object.keys((await stored(db)).scenes).length, Object.keys(bothWorld().scenes).length + 18 + 29);
+});
+
+test("every annotation on Our Solar System goes at least three scenes down", async () => {
+  const db = bothDb();
+  await apply(db, data);
+  await apply(db, solar);
+  const { scenes: all } = await stored(db);
+  const depth = (id, seen) => {
+    assert.ok(!seen.includes(id), `loop: ${[...seen, id].join(" > ")}`);
+    return 1 + Math.max(0, ...all[id].hotspots.filter((h) => h.childSceneId).map((h) => depth(h.childSceneId, [...seen, id])));
+  };
+  for (const h of all["solar-system-overview"].hotspots) {
+    assert.ok(h.childSceneId, `${h.id} opens nothing`);
+    assert.ok(depth(h.childSceneId, ["solar-system-overview"]) >= 3, `${h.id} is too shallow`);
+  }
+});
+
+test("undoing the solar system set leaves the impacts set exactly as it was", async () => {
+  const db = bothDb();
+  await apply(db, data);
+  const before = await stored(db);
+  await apply(db, solar);
+  await unapply(db, solar);
+  assert.deepEqual(compareWorlds(before, await stored(db)), []);
+});
+
+test("undoing the solar system set does not touch impacts scenes added after it", async () => {
+  const db = bothDb();
+  await apply(db, data);
+  await apply(db, solar);
+  await unapply(db, solar);
+  await unapply(db, data);
+  assert.deepEqual(compareWorlds(bothWorld(), await stored(db)), []);
+});
+
+test("impacts cannot be undone from under the solar system doorways into it", async () => {
+  const db = bothDb();
+  await apply(db, data);
+  await apply(db, solar);
+  db.writes.length = 0;
+  await assert.rejects(() => unapply(db, data), { message: /also opens/ });
+  assert.equal(db.writes.length, 0);
 });

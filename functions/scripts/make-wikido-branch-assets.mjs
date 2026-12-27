@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Pictures and recordings for the asteroid-impact branch, into
-// content/wikido/astronomy-impacts/ where add-wikido-branch.mjs reads them.
+// Pictures and recordings for a branch of scenes (--set impacts, the default, or
+// --set solar-system), into content/wikido/<folder>/ where add-wikido-branch.mjs
+// reads them.
 //
 //   node functions/scripts/make-wikido-branch-assets.mjs --art [--scene <id>]   Gemini, paid per picture
 //   node functions/scripts/make-wikido-branch-assets.mjs --audio [--scene <id>] local Kokoro, free
@@ -9,7 +10,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as data from "./data/astronomy-impacts.mjs";
+import { branchSet } from "./wikido-branch-sets.mjs";
 import { branchAssets } from "./wikido-branch.mjs";
 import { composeSceneArtPrompt } from "../lib/wikidoPack.js";
 
@@ -20,7 +21,9 @@ const value = (name, fallback = "") => {
   return i >= 0 ? args[i + 1] : fallback;
 };
 const repo = resolve(fileURLToPath(import.meta.url), "../../..");
-const dir = join(repo, "content", "wikido", "astronomy-impacts");
+const set = await branchSet(value("set", "impacts"));
+const { data } = set;
+const dir = join(repo, "content", "wikido", set.folder);
 const only = value("scene");
 const wanted = branchAssets(data).filter((a) =>
   (flag("art") ? a.field === "image" : flag("audio") ? a.field !== "image" : false) &&

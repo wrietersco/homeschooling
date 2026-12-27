@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Add the cosmic collisions branch to the live `astronomy` world, or undo that.
+// Add a hand-written branch of scenes to the live `astronomy` world, or undo that.
 //
 //   node functions/scripts/add-wikido-branch.mjs                  dry run: what would change
+//   ... --set solar-system            the Solar System layers (default: impacts)
 //   ... --apply                       back up, upload, write in one transaction, read back
 //   ... --undo                        dry run of the undo
 //   ... --undo --apply                back up, then remove the branch
@@ -22,7 +23,7 @@ import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { readTopic } from "../lib/wikidoStore.js";
-import * as data from "./data/astronomy-impacts.mjs";
+import { branchSet } from "./wikido-branch-sets.mjs";
 import { BranchRefused, assetKey, branchAssets, buildScenes, commitBranch, compareWorlds, planMerge, planUndo, writePlan } from "./wikido-branch.mjs";
 
 const args = process.argv.slice(2);
@@ -31,19 +32,21 @@ const value = (name, fallback = "") => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : fallback;
 };
-const known = ["apply", "undo", "force", "fixture", "manifest", "project", "out", "assets"];
+const known = ["apply", "undo", "force", "fixture", "manifest", "project", "out", "assets", "set"];
 const unknown = args.filter((a) => a.startsWith("--") && !known.includes(a.slice(2)));
 if (unknown.length) throw new Error(`Unknown option ${unknown.join(" ")}`);
 
 const repo = resolve(fileURLToPath(import.meta.url), "../../..");
-const assetsDir = resolve(value("assets", join(repo, "content", "wikido", "astronomy-impacts")));
+const set = await branchSet(value("set", "impacts"));
+const { data } = set;
+const assetsDir = resolve(value("assets", join(repo, "content", "wikido", set.folder)));
 const projectId = value("project", "homeschooling-b3e57");
 const outRoot = value("out", join(homedir(), "wikido-backups"));
 const fixture = value("fixture");
 const apply = flag("apply");
 const undo = flag("undo");
 const { topicId } = data;
-const MANIFEST = "astronomy-impacts-manifest.json";
+const MANIFEST = `${set.folder}-manifest.json`;
 
 if (fixture && apply) throw new Error("--fixture is for dry runs only");
 const fsEmulator = process.env.FIRESTORE_EMULATOR_HOST;
@@ -180,7 +183,7 @@ try {
       });
       await verify(expected);
       console.log(`manifest: ${join(dir, MANIFEST)}`);
-      console.log(`to undo: node functions/scripts/add-wikido-branch.mjs --undo --apply --manifest "${join(dir, MANIFEST)}"`);
+      console.log(`to undo: node functions/scripts/add-wikido-branch.mjs --undo --apply --set ${set.name} --manifest "${join(dir, MANIFEST)}"`);
     }
   }
   if (!apply) console.log("Dry run: nothing was written.");
