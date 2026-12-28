@@ -116,3 +116,77 @@ a:focus-visible,audio:focus-visible{outline:4px solid #1463d6;outline-offset:3px
   .explore{display:block;padding-inline:14px;font-size:1rem}
 }
 @media print{body{background:#fff}.top,.foot,.listen,.cta,.skip{display:none}.sheet{box-shadow:none}}
+
+/* /free-encyclopedia-for-kids: the same book, opened wide */
+.landing .top,.landing .foot,.landing .sheet{max-width:1200px}
+.landing section{scroll-margin-top:12px}
+/* nine worlds sit as three rows of three */
+@media (min-width:700px){.landing .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px 40px;align-items:center;padding:28px clamp(18px,4vw,52px) 40px;border-radius:6px 22px 0 0;background:#2f1b4e;color:#fff}
+.hero .crumbs a{color:#fff}
+.hero h1{margin:14px 0 16px}
+.hero .lead{font-size:1.18rem;font-weight:400}
+.hero .quiet{color:#fff;border-color:#ffc94a}
+.hero a:focus-visible{outline-color:#ffc94a}
+.hero-picture{margin:0;background:#fff;padding:9px;border-radius:8px;transform:rotate(1.2deg);box-shadow:0 18px 36px rgba(0,0,0,.45)}
+.hero-picture img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.hero-picture figcaption{padding:8px 4px 2px;font-size:.85rem;color:var(--soft)}
+.actions{display:flex;flex-wrap:wrap;gap:14px 16px;align-items:center;margin:22px 0 4px}
+.quiet{display:inline-block;min-height:56px;padding:12px 24px;border:3px solid var(--a);border-radius:999px;font-weight:700;text-align:center;text-decoration:none}
+.quiet:hover{text-decoration:underline}
+.numbers{padding:22px clamp(18px,4vw,52px);background:var(--gold);text-align:center}
+.numbers h2{margin-bottom:10px;color:var(--ink);font-size:1.3rem}
+.numbers ul{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 40px;margin:0;padding:0;list-style:none}
+.numbers li{display:flex;flex-direction:column;min-width:130px;line-height:1.25}
+.numbers strong{white-space:nowrap;font:900 clamp(2.2rem,4.6vw,3.2rem)/1.1 "Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100}
+.numbers span{font-size:.95rem;font-weight:600}
+@media (min-width:621px){.numbers ul{display:grid;grid-auto-flow:column;gap:14px clamp(14px,3vw,40px)}.numbers li{min-width:0}}
+.landing .actions .explore{text-align:center}
+.landing .body{padding:34px clamp(16px,4vw,52px) 40px}
+.landing .body>section+section{margin-top:56px}
+.rows,.also{margin:0;padding:0;list-style:none}
+.rows{display:grid;gap:30px;margin-top:22px}
+.rows li{display:grid;grid-template-columns:minmax(0,11fr) minmax(0,9fr);gap:12px 36px;align-items:center}
+.rows li:nth-child(even) .frame{order:2}
+.rows h3{font-size:1.65rem;margin-bottom:8px}
+.frame{background:#fff;padding:7px;border-radius:8px;box-shadow:0 8px 20px rgba(60,40,10,.3)}
+.frame img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--t)}
+.also{display:flex;flex-wrap:wrap;justify-content:center;gap:30px 24px;margin-top:40px}
+.also li{flex:1 1 280px;max-width:352px}
+.also h3{margin:14px 0 4px}
+.also p{font-size:1rem}
+.packages{padding:26px clamp(14px,3vw,34px);background:var(--t);border-radius:18px}
+.packages h2{margin-bottom:12px}
+.packages table{width:100%;margin:18px 0 26px;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:1rem}
+.packages caption{text-align:left;font-weight:700;padding-bottom:8px}
+.packages th,.packages td{padding:11px 14px;border-bottom:1px solid #e6dcc2;text-align:left;vertical-align:top}
+.packages thead th{background:#4b2a7a;color:#fff}
+.packages tbody th{font-weight:400}
+.packages td{width:18%;text-align:center;font-weight:700}
+.packages td.yes{color:#14603a}
+.packages td.no{color:#6b5a48;font-weight:400}
+.benefits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 36px}
+.benefits dt{margin-top:14px;font-weight:700}
+.benefits dd{margin:2px 0 0}
+.landing .faq h2{margin-bottom:6px}
+.closing{text-align:center}
+.closing .actions{justify-content:center}
+.closing h2{margin-bottom:10px}
+@media (max-width:900px){
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .benefits{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+  .rows li{grid-template-columns:minmax(0,1fr)}
+  .rows li:nth-child(even) .frame{order:0}
+}
+@media (max-width:620px){
+  .hero{padding-inline:18px}
+  .landing .body{padding-inline:14px}
+  .actions>a{flex:1 1 100%}
+  .numbers ul{gap:14px 18px}
+  .also li{max-width:none}
+  .packages{margin-inline:-6px;padding-inline:10px}
+  .packages table{font-size:.9rem}
+  .packages th,.packages td{padding:9px 6px}
+}

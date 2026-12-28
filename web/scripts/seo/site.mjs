@@ -3,6 +3,7 @@
 import { escapeHtml } from "./safe.mjs";
 import { SITE_NAME, SITE_ORIGIN, AI_NOTICE } from "./config.mjs";
 import { abs, socialMeta } from "./render.mjs";
+import { LANDING_PATH } from "../../src/lib/wikido/showcase.js";
 
 // entries: [{ path, updated, image? }]
 export function sitemap(entries) {
@@ -50,6 +51,9 @@ ${worlds.map((w) => `- [${md(w.title)}](${abs(`/learn/${w.id}`)}): ${md(w.taglin
 
 ## Guides
 ${guides.map((g) => `- [${md(g.heading)}](${abs(`/learn/guides/${g.slug}`)}): ${md(g.description)}`).join("\n")}
+
+## For parents
+- [Free encyclopedia for kids](${abs(LANDING_PATH)}): what Wikido gives free and what a family package adds
 
 ## Everything
 - [All books](${abs("/learn")})

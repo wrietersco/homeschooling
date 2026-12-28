@@ -4,6 +4,10 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { SITE_ORIGIN } from "./config.mjs";
 import { LEARN_SCRIPT_URL, learnScript } from "./analytics.mjs";
+import { LANDING_PATH } from "../../src/lib/wikido/showcase.js";
+
+// addresses the app answers itself, so there is no file to look for
+const APP_ROUTES = new Set(["/subscription"]);
 
 const walk = (dir) => (existsSync(dir)
   ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]))
@@ -55,14 +59,14 @@ export function checkSite(distDir, { excludedIds = [], excludedTexts = [] } = {}
   const errors = [];
   const rel = (f) => relative(distDir, f).split(sep).join("/");
   const shellFiles = walk(join(distDir, "wikido")).filter((f) => f.endsWith(".html"));
-  const learnFiles = [...walk(join(distDir, "learn")).filter((f) => f.endsWith(".html")), join(distDir, "404.html")];
+  const learnFiles = [...walk(join(distDir, "learn")).filter((f) => f.endsWith(".html")), join(distDir, "404.html"), join(distDir, LANDING_PATH.slice(1), "index.html")];
   const appIndex = readFileSync(join(distDir, "index.html"), "utf8");
   const appScripts = (s) => tags(s).filter((t) => t.name === "script").map((t) => t.attrs.src).join("|");
 
   // a site path → the file Hosting would serve for it
   const fileFor = (path) => {
     const clean = decodeURIComponent(path.split(/[?#]/)[0]).replace(/\/+$/, "");
-    if (!clean) return join(distDir, "index.html");
+    if (!clean || APP_ROUTES.has(clean)) return join(distDir, "index.html");
     const direct = join(distDir, clean);
     if (existsSync(direct) && statSync(direct).isFile()) return direct;
     const index = join(direct, "index.html");

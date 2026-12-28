@@ -101,6 +101,7 @@ async function writeCache(dir, key, files) {
 // keep only what this build used (D: is small)
 async function pruneCache(dir, used) {
   for (const f of await readdir(dir)) {
+    if (f.startsWith("audio-")) continue; // recording lengths (stats.mjs)
     if (!used.has(f.split(".")[0])) await rm(join(dir, f), { force: true });
   }
 }

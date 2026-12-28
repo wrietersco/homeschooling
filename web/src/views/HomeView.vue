@@ -45,6 +45,8 @@ const places = computed(() => [
         <RouterLink class="start" :to="cta.to">{{ cta.label }}</RouterLink>
         <RouterLink class="secondary" to="/wikido">Try Wikido</RouterLink>
         <p class="free">Wikido, our picture encyclopedia, needs no account.</p>
+        <!-- a static page, not an app route: a full page load -->
+        <a class="privacy" href="/free-encyclopedia-for-kids">What Wikido gives your child, free</a>
         <RouterLink class="privacy" to="/privacy">Privacy</RouterLink>
       </section>
     </template>

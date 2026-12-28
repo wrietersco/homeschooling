@@ -11,6 +11,7 @@ import sharp from "sharp";
 import { cacheSource, createFirestoreSource, createFixtureSource, snapshot } from "./seo/firestore.mjs";
 import { fetchPicture } from "./seo/media.mjs";
 import { generate } from "./seo/build.mjs";
+import { fetchClipHead } from "./seo/stats.mjs";
 import { wikidoTopicPacks } from "../src/lib/wikido/index.js";
 import { chapterTheme } from "../src/lib/wikido/book.js";
 import { SHELF_INDEX_URL, buildShelfIndex } from "../src/lib/wikido/shelfIndex.js";
@@ -60,6 +61,8 @@ try {
     bundled: wikidoTopicPacks,
     bucket,
     fetchImage,
+    // a fixture build makes no network calls, so it has no hours figure
+    fetchClip: env.SEO_FIXTURE ? null : (url) => fetchClipHead(url),
     cssFile: at("scripts/seo/seo.css"),
     fonts,
     themeOf: chapterTheme,
@@ -76,6 +79,7 @@ try {
 
   for (const s of result.skipped) console.log(`seo: skipped ${s.ref}: ${s.reason}`);
   console.log(`seo: pages ${JSON.stringify(result.counts)}`);
+  console.log(`seo: content ${JSON.stringify(result.content)}`);
   console.log(`seo: ${(result.bytes / 1048576).toFixed(1)} MB written, pictures ${result.stats.fetched} made / ${result.stats.cached} from cache, ${((Date.now() - started) / 1000).toFixed(1)}s`);
 } catch (e) {
   // fail the build: a partial site would drop pages from search

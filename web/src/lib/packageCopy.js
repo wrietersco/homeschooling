@@ -18,3 +18,32 @@ export const packageDescriptions = {
   premium: { eyebrow: "A larger learning collection", description: "Prepare more activities for wider subject coverage, extra practice or learning together as a family." },
 };
 export const packageStates = { pending: "Not activated", active: "Ready to learn", scheduled: "Starts soon", expired: "Ready for renewal", suspended: "Access paused", cancelled: "Cancelled", invalid: "Contact the administrator" };
+
+// Free Wikido vs a family package: one wording for the public landing page
+// (scripts/seo/landing.mjs) and the packages page. No prices or allowance
+// numbers here: the superadmin changes those in Firestore.
+export const wikidoComparison = [
+  { label: "Wikido pictures, audio and story mode", free: true, pack: true },
+  { label: "Use without an account", free: true, pack: false },
+  { label: "A curriculum planned around each child", free: false, pack: true },
+  { label: "Prepared activities with worked examples and parent guidance", free: false, pack: true },
+  { label: "Family planner and progress records", free: false, pack: true },
+  { label: "Guide, for your questions about teaching", free: false, pack: true },
+  { label: "Explore, a learning companion your child talks with", free: false, pack: true },
+  { label: "Phonics playground", free: false, pack: true },
+];
+export const familyBenefits = {
+  parents: [
+    { title: "Less time preparing", text: "Activities are prepared for you with learning content, worked examples and guidance. You read them through and use them." },
+    { title: "Knowing what to teach next", text: "A curriculum is built around your child's age, interests and developing skills, across the subjects you choose." },
+    { title: "A routine you can see", text: "Put activities in the family planner, record progress and come back to saved ones for more practice." },
+    { title: "Help when you are unsure", text: "Ask Guide about your children, their curriculum, activities and what you have observed." },
+  ],
+  children: [
+    { title: "Practice at their own level", text: "Activities are planned around what your child is developing, and a saved one can be repeated as often as needed." },
+    { title: "Someone to ask", text: "Explore is a voice companion that answers in stories and helps with things like speech, maths and reading." },
+    { title: "Playing with sounds", text: "In Phonics, your child builds words from letter sounds and hears them spoken." },
+    { title: "Games", text: "A Games area gathers playful practice in one place, including maths games." },
+  ],
+};
+export const packageNote = "Every package includes the same learning tools; how long it lasts and how much it can prepare differ. Packages and prices are shown after you sign in, and a package starts after the administrator approves it.";

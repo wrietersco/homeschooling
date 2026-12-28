@@ -46,6 +46,14 @@ test("private app routes are noindex, public ones are not", () => {
   }
 });
 
+test("the landing page is a static, indexable file under the same policy as /learn", () => {
+  const url = "/free-encyclopedia-for-kids";
+  assert.ok(!rewritten(url), "it must be served from its own file");
+  assert.equal(headersFor(url)["X-Robots-Tag"], undefined);
+  assert.equal(headersFor(url)["Content-Security-Policy"], headersFor("/learn")["Content-Security-Policy"]);
+  assert.match(headersFor(url)["Content-Security-Policy"], /default-src 'none'/);
+});
+
 test("the report-only policy covers the inline script on the Math Games hub", () => {
   const csp = hosting.headers[0].headers.find((h) => h.key === "Content-Security-Policy-Report-Only").value;
   for (const [, body] of read("web/public/games/math/index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)) {

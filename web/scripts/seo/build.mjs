@@ -7,6 +7,8 @@ import { ORG_NAME, SITE_NAME } from "./config.mjs";
 import { loadWorlds } from "./model.mjs";
 import { buildPictures } from "./media.mjs";
 import { GUIDES } from "./guides.mjs";
+import { contentStats } from "./stats.mjs";
+import { LANDING_DESCRIPTION, LANDING_PATH, LANDING_TITLE, landingPage } from "./landing.mjs";
 import {
   describeScene, guidePage, hubPage, notFoundPage, pickAnswer, scenePage, titleOfScene,
 } from "./render.mjs";
@@ -81,7 +83,7 @@ async function stylesheet({ cssFile, themeOf, worlds, fonts, mediaDir }) {
 export async function generate({
   distDir, publicDir, cacheDir, source, bundled, bucket, fetchImage,
   cssFile, fonts = [], themeOf, guides = GUIDES, excluded, log = console.log,
-  gaId = measurementId(),
+  gaId = measurementId(), fetchClip = null,
 }) {
   const indexHtml = await readFile(join(distDir, "index.html"), "utf8").catch(() => {
     throw new Error(`no built app in ${distDir}: run vite build first`);
@@ -147,6 +149,13 @@ export async function generate({
   );
   await write("learn/index.html", hubPage({ assets, pictures, ...hubMeta, card: firstCard, updated }, worlds, resolved));
   map.push({ path: "/learn", updated });
+
+  // ── the page for parents, and the numbers it (and the app) quotes ──────────
+  const content = await contentStats({ worlds, publicDir, cacheDir, fetchClip, log });
+  await write("wikido/stats.json", JSON.stringify(content));
+  const landingMeta = meta(LANDING_TITLE, LANDING_DESCRIPTION, "Parents");
+  await write(pageFile(LANDING_PATH), landingPage({ assets, pictures, ...landingMeta, card: firstCard, updated }, worlds, content));
+  map.push({ path: LANDING_PATH, updated, image: firstCard?.url });
 
   // ── app shells ─────────────────────────────────────────────────────────────
   const shell = async (path, { title, description, canonical, card }) => {
@@ -214,6 +223,7 @@ export async function generate({
     skipped,
     bytes,
     stats,
+    content,
     worlds: worlds.map((w) => ({ id: w.id, scenes: [...w.scenes.values()].filter((s) => s.hasPage).length })),
   };
 }
