@@ -131,6 +131,53 @@ describe("AppNav structure", () => {
   });
 });
 
+describe("AppNav pictures", () => {
+  const src = (el) => el.find("img").attributes("src");
+  function expectPicture(el, file) {
+    expect(el.findAll("img")).toHaveLength(1);
+    const img = el.find("img");
+    expect(src(el)).toContain(`/icons/${file}.webp`);
+    expect(img.attributes("alt")).toBe("");
+    expect(img.attributes("width")).toBeDefined();
+    expect(img.attributes("height")).toBeDefined();
+    expect(img.attributes("draggable")).toBe("false");
+  }
+
+  it("gives every item its picture, and Division Playland, Platform and Sign out none", async () => {
+    signIn({ superadmin: true });
+    await mountNav();
+    // The sheet shows every group at once.
+    await wrapper.find(".menu-toggle").trigger("click");
+
+    for (const [sel, file] of [
+      [".item-home", "home"],
+      [".item-planner", "planner"],
+      [".item-play", "play"],
+      [".games-toggle", "games"],
+      [".learning-toggle", "learning"],
+      [".item-guide", "guide"],
+      ['.panel a[href="/games"]', "games"],
+      ['.panel a[href="/explore"]', "explore"],
+      ['.panel a[href="/wikido"]', "wikido"],
+      ['.panel a[href="/phonics"]', "phonics"],
+      ['.panel a[href="/games/math/index.html?from=/games"]', "math"],
+      ['.panel a[href="/curriculum"]', "curriculum"],
+      ['.panel a[href="/syllabus"]', "syllabus"],
+      ['.panel a[href="/skills"]', "skills"],
+      ['.panel a[href="/children"]', "children"],
+      ['.panel a[href="/guardians"]', "guardians"],
+      ['.panel a[href="/profile"]', "family"],
+      ['.panel a[href="/subscription"]', "package"],
+    ]) expectPicture(wrapper.find(sel), file);
+
+    for (const sel of ['a[href="/games/math/division.html?from=/games"]', 'a[href="/platform"]', ".nav-signout"]) {
+      const el = wrapper.find(sel);
+      expect(el.find("img").exists()).toBe(false);
+      expect(el.classes()).toContain("no-pic");
+    }
+  });
+});
+
 describe("AppNav closing and sign-out", () => {
   it("closes on Escape (returning focus), on an outside click and on navigation", async () => {
     signIn();

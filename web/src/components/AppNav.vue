@@ -3,17 +3,47 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import owlMark from "@/assets/home/owl-mark.webp";
+import picHome from "@/assets/icons/home.webp";
+import picPlanner from "@/assets/icons/planner.webp";
+import picPlay from "@/assets/icons/play.webp";
+import picGames from "@/assets/icons/games.webp";
+import picLearning from "@/assets/icons/learning.webp";
+import picGuide from "@/assets/icons/guide.webp";
+import picExplore from "@/assets/icons/explore.webp";
+import picWikido from "@/assets/icons/wikido.webp";
+import picPhonics from "@/assets/icons/phonics.webp";
+import picMath from "@/assets/icons/math.webp";
+import picCurriculum from "@/assets/icons/curriculum.webp";
+import picSyllabus from "@/assets/icons/syllabus.webp";
+import picSkills from "@/assets/icons/skills.webp";
+import picChildren from "@/assets/icons/children.webp";
+import picGuardians from "@/assets/icons/guardians.webp";
+import picFamily from "@/assets/icons/family.webp";
+import picPackage from "@/assets/icons/package.webp";
 
 const auth = useAuthStore();
 
-// Line icons, so the header needs no icon font.
+// Menu pictures. The controls stay line icons, so the header needs no icon font.
+const PICS = {
+  home: picHome,
+  planner: picPlanner,
+  play: picPlay,
+  games: picGames,
+  learning: picLearning,
+  guide: picGuide,
+  explore: picExplore,
+  wikido: picWikido,
+  phonics: picPhonics,
+  math: picMath,
+  curriculum: picCurriculum,
+  syllabus: picSyllabus,
+  skills: picSkills,
+  children: picChildren,
+  guardians: picGuardians,
+  family: picFamily,
+  package: picPackage,
+};
 const ICONS = {
-  home: "M3 11 12 4l9 7M6 10v9h12v-9",
-  planner: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4",
-  play: "M9 6l9 6-9 6z",
-  games: "M7 8h10a4 4 0 014 5l-1 4-3 1-3-3h-4l-3 3-3-1-1-4a4 4 0 014-5zM8 11v4M6 13h4M16 12h.1",
-  learning: "M4 6c3-1 6 0 8 2 2-2 5-3 8-2v12c-3-1-6 0-8 2-2-2-5-3-8-2zM12 8v12",
-  guide: "M5 5h14v11h-8l-4 4v-4H5z",
   down: "M7 10l5 5 5-5",
   menu: "M5 7h14M5 12h14M5 17h14",
   close: "M6 6l12 12M18 6L6 18",
@@ -102,11 +132,11 @@ onBeforeUnmount(() => {
     </button>
 
     <nav id="main-nav-links" class="links" :class="{ 'menu-open': sheetOpen }" aria-label="Main">
-      <RouterLink :to="homeTo" class="nav-link item-home"><svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.home" /></svg>Home</RouterLink>
+      <RouterLink :to="homeTo" class="nav-link item-home"><img class="pic lead" :src="PICS.home" alt="" width="28" height="28" draggable="false" />Home</RouterLink>
 
       <template v-if="inFamily">
-        <RouterLink to="/planner" class="nav-link item-planner"><svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.planner" /></svg>Planner</RouterLink>
-        <RouterLink to="/session" class="nav-link item-play"><svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.play" /></svg>Play</RouterLink>
+        <RouterLink to="/planner" class="nav-link item-planner"><img class="pic lead" :src="PICS.planner" alt="" width="28" height="28" draggable="false" />Planner</RouterLink>
+        <RouterLink to="/session" class="nav-link item-play"><img class="pic lead" :src="PICS.play" alt="" width="28" height="28" draggable="false" />Play</RouterLink>
 
         <div class="menu item-games" data-menu="games">
           <button
@@ -117,18 +147,18 @@ onBeforeUnmount(() => {
             aria-controls="games-submenu"
             @click="toggle('games')"
           >
-            <svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.games" /></svg>Games<svg class="icon caret" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.down" /></svg>
+            <img class="pic lead" :src="PICS.games" alt="" width="28" height="28" draggable="false" />Games<svg class="icon caret" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.down" /></svg>
           </button>
           <div v-if="shown('games')" id="games-submenu" class="panel games-dropdown">
             <p class="group-title">Games</p>
-            <RouterLink to="/games" class="nav-link" @click="closeAll">All games</RouterLink>
-            <RouterLink to="/explore" class="nav-link" @click="closeAll">Explore</RouterLink>
-            <RouterLink to="/wikido" class="nav-link" @click="closeAll">Wikido</RouterLink>
-            <RouterLink to="/phonics" class="nav-link" @click="closeAll">Phonics</RouterLink>
+            <RouterLink to="/games" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.games" alt="" width="28" height="28" draggable="false" />All games</RouterLink>
+            <RouterLink to="/explore" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.explore" alt="" width="28" height="28" draggable="false" />Explore</RouterLink>
+            <RouterLink to="/wikido" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.wikido" alt="" width="28" height="28" draggable="false" />Wikido</RouterLink>
+            <RouterLink to="/phonics" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.phonics" alt="" width="28" height="28" draggable="false" />Phonics</RouterLink>
             <!-- Math Games are static pages under /games/math/, so ordinary
                  anchors with a full load. ?from is their way back here. -->
-            <a href="/games/math/index.html?from=/games" class="nav-link" @click="closeAll">Math Games</a>
-            <a href="/games/math/division.html?from=/games" class="nav-link child-link" @click="closeAll">Division Playland</a>
+            <a href="/games/math/index.html?from=/games" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.math" alt="" width="28" height="28" draggable="false" />Math Games</a>
+            <a href="/games/math/division.html?from=/games" class="nav-link child-link no-pic" @click="closeAll">Division Playland</a>
           </div>
         </div>
 
@@ -141,17 +171,17 @@ onBeforeUnmount(() => {
             aria-controls="learning-submenu"
             @click="toggle('learning')"
           >
-            <svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.learning" /></svg>Learning<svg class="icon caret" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.down" /></svg>
+            <img class="pic lead" :src="PICS.learning" alt="" width="28" height="28" draggable="false" />Learning<svg class="icon caret" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.down" /></svg>
           </button>
           <div v-if="shown('learning')" id="learning-submenu" class="panel">
             <p class="group-title">Learning</p>
-            <RouterLink to="/curriculum" class="nav-link" @click="closeAll">Curriculum</RouterLink>
-            <RouterLink to="/syllabus" class="nav-link" @click="closeAll">Syllabus</RouterLink>
-            <RouterLink to="/skills" class="nav-link" @click="closeAll">Skills</RouterLink>
+            <RouterLink to="/curriculum" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.curriculum" alt="" width="28" height="28" draggable="false" />Curriculum</RouterLink>
+            <RouterLink to="/syllabus" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.syllabus" alt="" width="28" height="28" draggable="false" />Syllabus</RouterLink>
+            <RouterLink to="/skills" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.skills" alt="" width="28" height="28" draggable="false" />Skills</RouterLink>
           </div>
         </div>
 
-        <RouterLink to="/guide" class="nav-link item-guide"><svg class="icon lead" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.guide" /></svg>Guide</RouterLink>
+        <RouterLink to="/guide" class="nav-link item-guide"><img class="pic lead" :src="PICS.guide" alt="" width="28" height="28" draggable="false" />Guide</RouterLink>
       </template>
 
       <div v-if="auth.user" class="menu item-account" data-menu="account">
@@ -171,13 +201,13 @@ onBeforeUnmount(() => {
         <div v-if="shown('account')" id="account-submenu" class="panel panel-right">
           <p class="group-title">{{ userName }}</p>
           <template v-if="inFamily">
-            <RouterLink to="/children" class="nav-link" @click="closeAll">Children</RouterLink>
-            <RouterLink to="/guardians" class="nav-link" @click="closeAll">Guardians</RouterLink>
-            <RouterLink to="/profile" class="nav-link" @click="closeAll">Family profile</RouterLink>
-            <RouterLink to="/subscription" class="nav-link" @click="closeAll">Learning package</RouterLink>
+            <RouterLink to="/children" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.children" alt="" width="28" height="28" draggable="false" />Children</RouterLink>
+            <RouterLink to="/guardians" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.guardians" alt="" width="28" height="28" draggable="false" />Guardians</RouterLink>
+            <RouterLink to="/profile" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.family" alt="" width="28" height="28" draggable="false" />Family profile</RouterLink>
+            <RouterLink to="/subscription" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.package" alt="" width="28" height="28" draggable="false" />Learning package</RouterLink>
           </template>
-          <RouterLink v-if="auth.isSuperAdmin" to="/platform" class="nav-link" @click="closeAll">Platform</RouterLink>
-          <button class="nav-link nav-signout" type="button" @click="signOut">Sign out</button>
+          <RouterLink v-if="auth.isSuperAdmin" to="/platform" class="nav-link" :class="{ 'no-pic': inFamily }" @click="closeAll">Platform</RouterLink>
+          <button class="nav-link nav-signout" :class="{ 'no-pic': inFamily }" type="button" @click="signOut">Sign out</button>
         </div>
       </div>
 
@@ -237,6 +267,10 @@ onBeforeUnmount(() => {
 }
 .menu-toggle .icon { width: 26px; height: 26px; }
 
+/* One picture size per place: the bar, a dropdown panel, the phone sheet. */
+.links { --pic: 28px; }
+.pic { flex: none; width: var(--pic); height: var(--pic); }
+
 .links { flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 0.25rem; }
 /* The account menu and Sign in sit at the far right; the rest follow the brand. */
 .item-account, .item-signin { margin-left: auto; }
@@ -246,7 +280,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.45rem;
   min-height: 46px;
-  padding: 0 1rem;
+  padding: 0 var(--pad, 1rem);
   border: none;
   border-radius: 999px;
   background: none;
@@ -269,6 +303,7 @@ onBeforeUnmount(() => {
 .menu-btn[aria-expanded="true"] .caret { transform: rotate(180deg); }
 
 .panel {
+  --pic: 32px;
   position: absolute;
   top: calc(100% + 0.6rem);
   left: 0;
@@ -284,7 +319,9 @@ onBeforeUnmount(() => {
 .panel .nav-link { border-radius: 13px; font-size: 1rem; }
 .panel-right { left: auto; right: 0; }
 .group-title { display: none; }
-.child-link { padding-left: 1.9rem; font-weight: 600; }
+.child-link { font-weight: 600; }
+/* Links without a picture line their text up with those that have one. */
+.nav-link.no-pic { padding-left: calc(var(--pad, 1rem) + var(--pic) + 0.45rem); }
 
 .account-toggle { padding-left: 0.4rem; background: var(--nav-cream); box-shadow: 0 3px 10px rgba(92, 60, 50, 0.16); }
 .initial {
@@ -298,17 +335,21 @@ onBeforeUnmount(() => {
   color: #fff;
   font-size: 0.95rem;
 }
-.who { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+.who { max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; }
 .item-signin { background: var(--nav-honey); }
 .nav-signout { width: 100%; }
 .nav-signout:hover { background: #FEE2E2; color: #991B1B; }
 
-/* Between the sheet and a wide screen the pills drop their icons so the app
-   name still fits. */
-@media (max-width: 1179.98px) {
-  .nav-link { padding: 0 0.6rem; font-size: 0.98rem; }
-  .brand-text { font-size: 1.2rem; }
+/* Between the sheet and a wide screen the bar drops its pictures so the app
+   name still fits. Dropdown panels keep theirs. */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
   .lead { display: none; }
+}
+
+/* Narrower still, the pills tighten up too. */
+@media (max-width: 1179.98px) {
+  .nav-link { --pad: 0.6rem; font-size: 0.98rem; }
+  .brand-text { font-size: 1.2rem; }
   .who { display: none; }
 }
 
@@ -316,7 +357,7 @@ onBeforeUnmount(() => {
   .nav { min-height: 60px; padding: 0.4rem 1rem; }
   .menu-toggle { display: inline-flex; }
   .brand-mark { height: 42px; }
-  .lead { display: block; }
+  .links, .panel { --pic: 36px; }
   .who { display: inline; }
 
   .links { display: none; }

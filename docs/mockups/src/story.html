@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wikido — story mode preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,700&family=Fraunces:opsz,wght@9..144,800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{min-height:100vh;background:radial-gradient(120% 90% at 20% 0%,#3b1d5e,#241533 55%,#140b20) fixed;color:#2b2118;font-family:Literata,Georgia,serif;padding:24px 14px}
+button{font:inherit;cursor:pointer;border:0}
+h1,h2{font-family:Fraunces,Georgia,serif;margin:0;line-height:1.15;text-wrap:balance}
+.lib{max-width:980px;margin:0 auto;background:#fbf5e6;border-radius:6px 16px 16px 6px;padding:32px clamp(16px,5vw,48px);box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.lib h1{text-align:center;font-size:clamp(1.8rem,6vw,2.6rem)}
+.lib>p{text-align:center;font-size:1.1rem;margin:8px 0 24px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
+.story{padding:0;background:#fff;border-radius:14px;overflow:hidden;text-align:left;box-shadow:0 6px 18px rgba(60,40,10,.25)}
+.story img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.story span{display:block;padding:12px 14px}
+.story b{display:block;font-family:Fraunces,Georgia,serif;font-size:1.25rem}
+.story i{display:inline-block;margin-top:8px;font-style:normal;font-weight:700;background:#a8471a;color:#fff;border-radius:999px;padding:8px 16px}
+.player{position:fixed;inset:0;background:#0b0613;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;color:#fff}
+.player.on{display:flex}
+.head{width:100%;max-width:1200px;display:flex;align-items:center;gap:10px}
+.head h2{font-size:clamp(1rem,3.5vw,1.5rem);margin-right:auto}
+.head small{opacity:.7}
+.stage{position:relative;aspect-ratio:16/9;width:min(100%,calc((100vh - 270px)*16/9),1200px);min-width:min(100%,320px);overflow:hidden;border-radius:14px;background:#000;flex:none}
+.layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:0 0;transition:transform 1.8s cubic-bezier(.4,0,.2,1),opacity 1s}
+.label{position:absolute;left:12px;top:12px;background:rgba(251,245,230,.95);color:#2b2118;border-radius:10px;padding:6px 14px;font-weight:700;opacity:0;transform:translateY(-8px);transition:.4s}
+.label.on{opacity:1;transform:none}
+.cap{width:100%;max-width:900px;height:110px;overflow:auto;background:#fbf5e6;color:#2b2118;border-radius:14px;padding:12px 18px;font-size:clamp(1.05rem,2.6vw,1.35rem);line-height:1.5;text-align:center}
+.track{width:100%;max-width:900px;height:8px;background:rgba(255,255,255,.2);border-radius:9px;overflow:hidden}
+.track div{height:100%;background:#ffc94d;width:0;transition:width .4s}
+.ctl{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
+.ctl button,.head button,.ctl a{min-height:48px;border-radius:999px;padding:10px 20px;background:#fff3dc;color:#2b2118;font-weight:700;text-decoration:none;display:inline-flex;align-items:center}
+.ctl .main{background:#ffc94d;min-width:130px;justify-content:center;font-size:1.1rem}
+.end{position:absolute;inset:0;background:rgba(11,6,19,.82);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+.end.on{display:flex}
+.end button{border-radius:999px;padding:12px 24px;font-weight:700;background:#ffc94d;color:#2b2118}
+</style>
+</head>
+<body>
+<main class="lib">
+  <h1>Story mode</h1>
+  <p>Press play, sit back, and the pictures tell the story. Preview only.</p>
+  <div class="shelf" id="shelf"></div>
+</main>
+<div class="player" id="player" role="dialog" aria-label="Story mode">
+  <div class="head"><h2 id="title"></h2><small id="count"></small><button id="close">Close</button></div>
+  <div class="stage" id="stage"><div class="label" id="label"></div><div class="end" id="end"><h2>The end</h2><button id="again">Play again</button></div></div>
+  <div class="cap" id="cap"></div>
+  <div class="track"><div id="bar"></div></div>
+  <div class="ctl"><button id="prev">Back</button><button class="main" id="play">Pause</button><button id="next">Skip</button><a id="book" target="_blank" rel="noopener">Read this page</a></div>
+</div>
+<script>
+const BOOK=/*DATA*/null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sentences=t=>(t.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g)||[t]).map(s=>s.trim()).filter(Boolean);
+const audio=new Audio();
+let beats=[],i=0,story=null,paused=false,timer=0,clock=0;
+
+// the book's reading order: a scene, then whatever its spots open, depth first
+function order(c){const seen=new Set(),out=[];(function walk(id){const s=c.scenes[id];if(!s||seen.has(id))return;seen.add(id);out.push(s);s.hotspots.forEach(h=>h.child&&walk(h.child))})(c.root);return out}
+function build(c){
+  return order(c).flatMap((s,n,all)=>[
+    {s,n,of:all.length,text:s.title+". "+s.narration,audio:s.audio,spot:null},
+    ...s.hotspots.map(h=>({s,n,of:all.length,spot:h,audio:h.audio,
+      text:[h.title,...h.body,h.fact?"Fun fact! "+h.fact:""].filter(Boolean).join(" ")}))
+  ]);
+}
+$("#shelf").innerHTML=BOOK.map((c,k)=>`<button class="story" data-k="${k}"><img src="${c.scenes[c.root].img}" alt="" loading="lazy"><span><b>${esc(c.title)}</b>${order(c).length} pictures<br><i>▶ Play story</i></span></button>`).join("");
+
+function frame(spot){
+  const img=$("#stage .layer:last-of-type"); if(!img)return;
+  if(!spot){img.style.transform="none";return}
+  const S=1.9,at=v=>Math.min(0,Math.max(1-S,.5-v/100*S))*100;
+  img.style.transform=`translate(${at(spot.x)}%,${at(spot.y)}%) scale(${S})`;
+}
+function picture(src){
+  const stage=$("#stage"),old=[...stage.querySelectorAll(".layer")];
+  if(old.at(-1)?.getAttribute("src")===src)return;
+  const img=document.createElement("img");img.className="layer";img.alt="";img.src=src;img.style.opacity=0;
+  stage.insertBefore(img,$("#label"));
+  img.getBoundingClientRect();img.style.opacity=1;
+  setTimeout(()=>old.forEach(o=>o.remove()),1100);
+}
+function caption(lines,frac){
+  const total=lines.join("").length;let run=0;
+  const k=lines.findIndex(l=>(run+=l.length)/total>frac);
+  const line=lines[k<0?lines.length-1:k];
+  if($("#cap").textContent!==line){$("#cap").textContent=line;$("#cap").scrollTop=0}
+}
+function stop(){clearTimeout(timer);clearInterval(clock);audio.onended=audio.onerror=audio.ontimeupdate=null;audio.pause()}
+function show(){
+  stop();
+  const b=beats[i],head=b.spot?b.spot.title:b.s.title;
+  // the title is spoken first and is its own line
+  const lines=[head,...sentences(b.text.slice(head.length).replace(/^[\s.]+/,""))];
+  $("#end").classList.remove("on");
+  $("#title").textContent=b.s.title;
+  $("#count").textContent=`Picture ${b.n+1} of ${b.of}`;
+  $("#bar").style.width=(i/beats.length*100)+"%";
+  $("#book").href=`https://homeschooling-b3e57.web.app/wikido/${story.id}/${b.s.id}`;
+  $("#book").style.display=story.live?"":"none";
+  picture(b.s.img);frame(b.spot);
+  $("#label").classList.toggle("on",!!b.spot);if(b.spot)$("#label").textContent=b.spot.label;
+  caption(lines,0);
+  const done=()=>{timer=setTimeout(()=>go(i+1),900)};
+  // no recording, or it will not play: hold the words long enough to be read
+  const silent=()=>{let t=0;const len=Math.max(3,b.text.length/13);clearInterval(clock);
+    clock=setInterval(()=>{if(paused)return;t+=.25;caption(lines,t/len);if(t>=len){clearInterval(clock);done()}},250)};
+  if(!b.audio){silent();return}
+  audio.src=b.audio;
+  audio.ontimeupdate=()=>audio.duration&&caption(lines,audio.currentTime/audio.duration);
+  audio.onended=done;audio.onerror=silent;
+  if(!paused)audio.play().catch(()=>pause(true));
+  const nx=beats[i+1];if(nx&&nx.s!==b.s)new Image().src=nx.s.img;
+}
+function go(n){
+  if(n>=beats.length){stop();$("#bar").style.width="100%";$("#end").classList.add("on");return}
+  i=Math.max(0,n);show();
+}
+function pause(p){
+  paused=p;$("#play").textContent=p?"Play":"Pause";
+  if(p){audio.pause();if(timer){clearTimeout(timer);timer=0}}
+  else if(audio.ended)go(i+1);else if(beats[i]?.audio)audio.play().catch(()=>{});
+}
+function open(k){story=BOOK[k];beats=build(story);$("#stage").querySelectorAll(".layer").forEach(e=>e.remove());$("#player").classList.add("on");paused=false;$("#play").textContent="Pause";go(0)}
+function close(){stop();$("#player").classList.remove("on")}
+$("#shelf").onclick=e=>{const b=e.target.closest("[data-k]");if(b)open(+b.dataset.k)};
+$("#play").onclick=()=>pause(!paused);
+$("#next").onclick=()=>go(i+1);
+$("#prev").onclick=()=>go(i-1);
+$("#again").onclick=()=>{paused=false;$("#play").textContent="Pause";go(0)};
+$("#close").onclick=close;
+$("#book").onclick=()=>pause(true);
+addEventListener("keydown",e=>{if(!$("#player").classList.contains("on"))return;
+  if(e.key==="Escape")close();else if(e.key==="ArrowRight")go(i+1);else if(e.key==="ArrowLeft")go(i-1);else if(e.key===" "&&e.target.tagName!=="BUTTON"){e.preventDefault();pause(!paused)}});
+</script>
+</body>
+</html>

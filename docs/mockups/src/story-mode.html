@@ -1,0 +1,189 @@
+<!-- story mode, layered over the book preview: reads its BOOK data and its #chapter/scene address -->
+<style>
+.sw{position:fixed;z-index:40;top:10px;left:50%;transform:translateX(-50%);display:flex;padding:5px;gap:4px;background:rgba(20,11,32,.88);border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.18);backdrop-filter:blur(8px)}
+.sw button{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 22px;border:0;border-radius:999px;background:none;color:#fff3dc;font:700 1.05rem Literata,Georgia,serif;cursor:pointer;white-space:nowrap}
+.sw button[aria-pressed=true]{background:#ffc94d;color:#2b2118}
+.sw.pulse button[aria-pressed=false]{animation:swp 1.6s ease-in-out 3}
+@keyframes swp{50%{background:rgba(255,201,77,.35);box-shadow:0 0 0 6px rgba(255,201,77,.18)}}
+.sw[hidden],.st[hidden]{display:none}
+body.has-sw{padding-top:78px}
+body.in-story{overflow:hidden}
+.st{position:fixed;inset:0;z-index:100;background:#08040f;color:#fff;font-family:Literata,Georgia,serif;overflow:hidden;user-select:none}
+.st svg,.sw svg{width:24px;height:24px;fill:currentColor;flex:none}
+.st-art{position:absolute;inset:0;overflow:hidden;cursor:pointer}
+.st-art img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;will-change:transform,opacity;transition:opacity .9s}
+.st-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#08040fcc,transparent 20%,transparent 55%,#08040fee 88%)}
+.st-top{position:absolute;left:0;right:0;top:0;padding:12px clamp(12px,3vw,32px)}
+.st-segs{display:flex;gap:5px}
+.st-segs i{flex:1;height:6px;border-radius:9px;background:rgba(255,255,255,.28);overflow:hidden}
+.st-segs b{display:block;height:100%;width:0;background:#ffc94d}
+.st-row{display:flex;align-items:center;gap:12px;margin-top:10px}
+.st-name{margin-right:auto;min-width:0;text-shadow:0 2px 8px #000}
+.st-name small{display:block;font-size:.85rem;opacity:.85}
+.st-name h2{font:800 clamp(1.2rem,3.6vw,2rem)/1.15 Fraunces,Georgia,serif;margin:0}
+.st .sw{position:static;transform:none}
+.st-chip{position:absolute;left:clamp(12px,3vw,32px);top:128px;background:#fbf5e6;color:#2b2118;border-radius:14px;padding:8px 16px;font:800 1.15rem Fraunces,Georgia,serif;box-shadow:0 8px 20px rgba(0,0,0,.4);transform:rotate(-2deg) scale(.6);opacity:0;transition:.45s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
+.st-chip.on{opacity:1;transform:rotate(-2deg)}
+.st-bot{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding:0 12px 14px;pointer-events:none}
+.st-bot>*{pointer-events:auto}
+.st-cap{max-width:34ch;margin:0;text-align:center;font-weight:700;font-size:clamp(1.3rem,3.4vw,2.2rem);line-height:1.45;text-shadow:0 2px 4px #000,0 0 18px #000;min-height:2.9em;display:flex;align-items:flex-end;justify-content:center}
+.st-cap span{opacity:.55;transition:opacity .2s,color .2s}
+.st-cap span.said{opacity:1}
+.st-cap span.now{color:#ffd66b;opacity:1}
+.st-ctl{display:flex;align-items:center;gap:22px}
+.st-ctl button{width:56px;height:56px;border:0;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);color:#fff;cursor:pointer;backdrop-filter:blur(6px)}
+.st-ctl .big{width:78px;height:78px;background:#ffc94d;color:#2b2118;box-shadow:0 6px 0 #b98a1b}
+.st-ctl .big svg{width:36px;height:36px}
+.st-film{display:flex;gap:10px;max-width:100%;overflow-x:auto;padding:4px;scrollbar-width:none}
+.st-film button{flex:none;width:96px;padding:0;border:3px solid transparent;border-radius:12px;overflow:hidden;background:#000;cursor:pointer;opacity:.55}
+.st-film button[aria-current=true]{opacity:1;border-color:#ffc94d}
+.st-film img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.st-card{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:rgba(8,4,15,.78);backdrop-filter:blur(10px);opacity:0;pointer-events:none;transition:opacity .5s}
+.st-card.on{opacity:1;pointer-events:auto}
+.st-card small{font-size:1.1rem;color:#ffd66b;font-weight:700}
+.st-card h2{font:800 clamp(2rem,7vw,3.6rem)/1.1 Fraunces,Georgia,serif;margin:0;text-wrap:balance}
+.st-card button{min-height:56px;padding:0 30px;border:0;border-radius:999px;background:#ffc94d;color:#2b2118;font:700 1.15rem Literata,serif;cursor:pointer}
+.st-card button+button{background:#fff3dc}
+@media(max-width:700px){.sw button{padding:0 18px}.st-row{flex-wrap:wrap}.st-name{order:3;width:100%}.st .sw{margin-right:auto}.st-chip{top:176px}.st-film button{width:72px}.st-ctl{gap:16px}}
+</style>
+<nav class="sw" id="sw" aria-label="How to enjoy this page" hidden></nav>
+<div class="st" id="st" role="dialog" aria-label="Story mode" hidden>
+  <div class="st-art" id="stArt"></div><div class="st-shade"></div>
+  <div class="st-top"><div class="st-segs" id="stSegs"></div>
+    <div class="st-row"><div class="st-name"><small id="stKick"></small><h2 id="stTitle"></h2></div><nav class="sw" id="sw2" aria-label="How to enjoy this page"></nav></div></div>
+  <div class="st-chip" id="stChip"></div>
+  <div class="st-bot"><p class="st-cap" id="stCap"></p>
+    <div class="st-ctl"><button id="stPrev" aria-label="Back"></button><button class="big" id="stPlay" aria-label="Pause"></button><button id="stNext" aria-label="Skip"></button></div>
+    <div class="st-film" id="stFilm"></div></div>
+  <div class="st-card" id="stCard"></div>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const icon=d=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const I={play:"M8 5v14l11-7z",pause:"M6 5h4v14H6zm8 0h4v14h-4z",prev:"M6 6h2v12H6zm3.5 6 8.5 6V6z",next:"M16 6h2v12h-2zM6 18l8.5-6L6 6z",
+ book:"M21 5c-3-1.3-6.5-.7-9 1-2.500-1.700-6-2.300-9-1v14c3-1.3 6.5-.7 9 1 2.500-1.700 6-2.300 9-1z"};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const sentences=t=>(t.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g)||[t]).map(s=>s.trim()).filter(Boolean);
+// a long sentence is shown a phrase at a time, so it never buries the picture
+const short=t=>t.length<=70?[t]:(t.match(/[^,:;]+[,:;]?/g)||[t]).reduce((out,p)=>{const l=out.at(-1);if(l!==undefined&&(l+p).length<=70)out[out.length-1]=l+p;else out.push(p);return out},[]).map(x=>x.trim());
+// anything the book is saying must hush when the story starts
+const heard=new Set(),realPlay=HTMLMediaElement.prototype.play;
+HTMLMediaElement.prototype.play=function(){heard.add(this);return realPlay.call(this)};
+const audio=new Audio();
+let chapter,pics=[],beats=[],i=0,paused=false,raf=0,timer=0,silentAt=0,silentLen=0,last=0,token=0;
+
+const here=()=>{const [c,s]=decodeURIComponent(location.hash.slice(1)).split("/");const ch=BOOK.chapters.find(x=>x.id===c);return ch?.scenes[s]?{ch,s}:null};
+function order(c){const seen=new Set(),out=[];(function walk(id){const s=c.scenes[id];if(!s||seen.has(id))return;seen.add(id);out.push({...s,id});s.hotspots.forEach(h=>h.childSceneId&&!h.childTopicId&&walk(h.childSceneId))})(c.root);return out}
+function switches(mode){
+  const html=`<button data-mode="read" aria-pressed="${mode==="read"}">${icon(I.book)}Read</button><button data-mode="story" aria-pressed="${mode==="story"}">${icon(I.play)}Story</button>`;
+  $("sw").innerHTML=html;$("sw2").innerHTML=html;
+}
+function sync(){const h=here();$("sw").hidden=!h;document.body.classList.toggle("has-sw",!!h);switches("read");$("sw").classList.add("pulse")}
+
+function open(){
+  const h=here();if(!h)return;
+  heard.forEach(a=>a!==audio&&a.pause());window.speechSynthesis?.cancel();
+  chapter=h.ch;pics=order(chapter);
+  beats=pics.flatMap((s,n)=>[{s,n,k:0,head:s.title,body:s.narration,audio:s.audio,spot:null},
+    ...s.hotspots.map((p,k)=>({s,n,k:k+1,spot:p,head:p.info.title||p.label,audio:p.audio,
+      body:[...p.info.body,p.info.fact?"Fun fact! "+p.info.fact:""].filter(Boolean).join(" ")}))]);
+  $("stFilm").innerHTML=pics.map((s,n)=>`<button data-pic="${n}" aria-label="${esc(s.title)}"><img src="${s.img}" alt="" loading="lazy"></button>`).join("");
+  $("st").hidden=false;document.body.classList.add("in-story");switches("story");$("stArt").innerHTML="";
+  paused=false;last=-1;go(Math.max(0,beats.findIndex(b=>b.s.id===h.s)),true);
+}
+function close(){
+  const s=beats[i]?.s.id;stop();$("st").hidden=true;document.body.classList.remove("in-story");switches("read");
+  if(s&&here()?.s!==s)location.hash=chapter.id+"/"+s;
+}
+function stop(){token++;cancelAnimationFrame(raf);clearTimeout(timer);audio.onended=audio.onerror=null;audio.pause()}
+
+// cover the screen, keep the focus point in view
+function view(img,x,y,zoom){
+  const W=innerWidth,H=innerHeight,w=img.naturalWidth||1600,h=img.naturalHeight||900,s=Math.max(W/w,H/h)*zoom;
+  const cl=(v,min)=>Math.min(0,Math.max(min,v));
+  return `translate(${cl(W/2-x/100*w*s,W-w*s)}px,${cl(H*.42-y/100*h*s,H-h*s)}px) scale(${s})`;
+}
+function move(img,b,secs){
+  const tall=innerHeight>innerWidth;
+  if(b.spot){img.style.transition="transform 1.6s cubic-bezier(.45,0,.2,1),opacity .9s";img.style.transform=view(img,b.spot.x,b.spot.y,tall?1.15:1.75);return}
+  // the whole picture drifts: across on a tall phone, slowly inwards on a wide screen
+  img.style.transition="none";img.style.transform=view(img,tall?12:50,50,1);img.getBoundingClientRect();
+  img.style.transition=`transform ${secs}s linear,opacity .9s`;img.style.transform=view(img,tall?88:50,50,tall?1:1.14);
+}
+function picture(b,secs){
+  const art=$("stArt");let img=art.lastElementChild;
+  if(img?.dataset.id!==b.s.id){
+    const old=[...art.children];img=new Image();img.dataset.id=b.s.id;img.alt=b.s.alt||"";img.style.opacity=0;art.append(img);
+    img.onload=()=>{img.style.transition="none";img.style.transform=view(img,50,50,1);img.getBoundingClientRect();move(img,b,secs);img.style.opacity=1;setTimeout(()=>old.forEach(o=>o.remove()),900)};
+    img.src=b.s.img;
+  }else if(img.complete)move(img,b,secs);
+}
+
+function go(n,first){
+  stop();
+  if(n>=beats.length)return ending();
+  i=Math.max(0,n);const b=beats[i],mine=token,fresh=b.n!==last;last=b.n;
+  $("stKick").textContent=`${chapter.title} · picture ${b.n+1} of ${pics.length}`;
+  $("stTitle").textContent=b.s.title;
+  const inPic=beats.filter(x=>x.n===b.n).length;
+  $("stSegs").innerHTML=Array.from({length:inPic},(_,k)=>`<i><b style="width:${k<b.k?100:0}%"></b></i>`).join("");
+  [...$("stFilm").children].forEach((c,k)=>c.setAttribute("aria-current",k===b.n));
+  const cur=$("stFilm").children[b.n];$("stFilm").scrollTo({left:cur.offsetLeft-$("stFilm").clientWidth/2,behavior:"smooth"});
+  $("stChip").classList.remove("on");$("stCap").innerHTML="";button();
+  if(fresh&&b.k===0&&!first){card(`<small>Next picture</small><h2>${esc(b.s.title)}</h2>`);picture(b,1);timer=setTimeout(()=>{if(mine===token){card("");speak(b)}},1700)}
+  else{card("");speak(b)}
+}
+function speak(b){
+  const mine=token;
+  const parts=[b.head,...sentences(b.body).flatMap(short)],total=parts.join(" ").length;
+  silentLen=Math.max(3,total/13);
+  if(b.spot){$("stChip").textContent=b.spot.label;$("stChip").classList.add("on")}
+  picture(b,silentLen+2);
+  let silent=!b.audio,shown=-1,prevT=performance.now();silentAt=0;
+  const done=()=>{if(mine===token)timer=setTimeout(()=>mine===token&&!paused&&go(i+1),700)};
+  if(!silent){audio.src=b.audio;audio.onended=()=>{paint(1);done()};audio.onerror=()=>{silent=true};if(!paused)audio.play().catch(()=>setPaused(true))}
+  function paint(f){
+    let run=0,k=parts.findIndex(p=>(run+=p.length+1)/total>f);if(k<0)k=parts.length-1;
+    const words=parts[k].split(/\s+/);
+    if(shown!==k){shown=k;$("stCap").innerHTML="<div>"+words.map(w=>`<span>${esc(w)}</span>`).join(" ")+"</div>"}
+    const before=run-(parts[k].length+1);const at=f>=1?words.length:Math.floor(Math.max(0,f*total-before)/(parts[k].length||1)*words.length);
+    $("stCap").querySelectorAll("span").forEach((s,n)=>s.className=n<at?"said":n===at?"now":"");
+    const bar=$("stSegs").children[b.k]?.firstChild;if(bar)bar.style.width=Math.min(100,f*100)+"%";
+  }
+  (function tick(t){
+    if(mine!==token)return;
+    const dt=Math.max(0,((t||prevT)-prevT)/1000);prevT=t||prevT;
+    if(silent){if(!paused)silentAt+=dt;paint(Math.min(1,silentAt/silentLen));if(silentAt>=silentLen)return done()}
+    else if(audio.duration)paint(audio.currentTime/audio.duration);else paint(0);
+    raf=requestAnimationFrame(tick);
+  })();
+}
+function card(html){$("stCard").innerHTML=html;$("stCard").classList.toggle("on",!!html)}
+function ending(){
+  i=beats.length-1;$("stCap").innerHTML="";$("stChip").classList.remove("on");
+  card(`<small>${esc(chapter.title)}</small><h2>The end</h2><button data-act="again">Watch again</button><button data-act="read">Read the book</button>`);
+}
+function button(){$("stPlay").innerHTML=icon(paused?I.play:I.pause);$("stPlay").setAttribute("aria-label",paused?"Play":"Pause")}
+function setPaused(p){
+  paused=p;button();
+  const img=$("stArt").lastElementChild;
+  if(p){audio.pause();if(img){const now=getComputedStyle(img).transform;img.style.transition="none";img.style.transform=now}}
+  else if(audio.ended||!beats[i])go(i+1);else if(beats[i].audio)audio.play().catch(()=>{});
+}
+$("stPrev").innerHTML=icon(I.prev);$("stNext").innerHTML=icon(I.next);
+$("stPrev").onclick=()=>go(i-1);$("stNext").onclick=()=>go(i+1);
+$("stPlay").onclick=$("stArt").onclick=()=>setPaused(!paused);
+document.addEventListener("click",e=>{
+  const m=e.target.closest("[data-mode]");if(m){$("sw").classList.remove("pulse");if(m.dataset.mode==="story"&&$("st").hidden)open();if(m.dataset.mode==="read"&&!$("st").hidden)close();return}
+  const p=e.target.closest("[data-pic]");if(p){last=+p.dataset.pic;go(beats.findIndex(b=>b.n===+p.dataset.pic));return}
+  const a=e.target.closest("[data-act]");if(a){if(a.dataset.act==="read")close();else{paused=false;last=-1;go(0,true)}}
+});
+addEventListener("keydown",e=>{if($("st").hidden)return;e.stopImmediatePropagation();
+  if(e.key==="Escape")close();else if(e.key==="ArrowRight")go(i+1);else if(e.key==="ArrowLeft")go(i-1);else if(e.key===" "&&e.target.tagName!=="BUTTON"){e.preventDefault();setPaused(!paused)}},true);
+addEventListener("resize",()=>{const img=$("stArt").lastElementChild;if(!$("st").hidden&&img?.complete&&beats[i])move(img,beats[i],2)});
+addEventListener("hashchange",()=>{if($("st").hidden)sync()});
+window.story={open,close,state:()=>({i,n:beats[i]?.n,paused,beats:beats.length,t:audio.currentTime,d:audio.duration}),go,end:()=>audio.onended&&audio.onended()};
+sync();
+})();
+</script>
