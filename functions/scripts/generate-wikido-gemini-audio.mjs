@@ -8,17 +8,15 @@
 //   --batch collect  waits for the batches, then saves and wires the audio
 // Needs application default credentials, GEMINI_API_KEY in .secret.local, ffmpeg.
 import { readFileSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { TTS_PROVIDERS, resolveTtsSelection, ttsPayloadForKind, pcmToWav, synthesizeSpeakable } from "../agents/tts.js";
-import { loadAgentConfig } from "../agents/agentConfig.js";
-import { wikidoClipText, wikidoTtsEvent, recordWikidoCost } from "../agents/wikido.js";
+import { TTS_PROVIDERS } from "../agents/tts.js";
+import { wikidoClipText } from "../agents/wikido.js";
 import { parseUsage } from "../agents/llm.js";
 import { COLLECTION, readTopic, mutateScene } from "../lib/wikidoStore.js";
-import { enforcePaidTtsCapacity } from "../platform/quota.js";
+import { loadGeminiVoice, toMp3 } from "./wikido-gemini-voice.mjs";
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : ""; };
 const limit = Number(arg("--limit")) || Infinity;
@@ -30,10 +28,8 @@ const PROJECT = "homeschooling-b3e57";
 initializeApp({ projectId: PROJECT, storageBucket: `${PROJECT}.firebasestorage.app` });
 const db = getFirestore();
 const bucket = getStorage().bucket();
-const apiKey = readFileSync(new URL("../.secret.local", import.meta.url), "utf8").match(/^GEMINI_API_KEY=(.+)$/m)[1].trim().replace(/^["']|["']$/g, "");
-
-const config = await loadAgentConfig(db, "tts");
-const { model, voiceName } = resolveTtsSelection({ config: { ...config, provider: "gemini" }, isAvailable: (p) => p === "gemini" });
+const voice = await loadGeminiVoice(db, "generate-wikido-gemini-audio");
+const { model, voiceName, apiKey, logCost } = voice;
 console.log("model", model, "voice", voiceName);
 
 // same wording the book shows under the flap
@@ -59,30 +55,18 @@ for (const d of (await db.collection(COLLECTION).get()).docs) {
 }
 console.log("clips to record:", jobs.length);
 
-const synthParams = (job) => ({ ...ttsPayloadForKind(job.text, "story", "gemini", model), voiceName, model, apiKey });
-
-// No signed-in user here, so the cost lands on the "platform" family. Writes run
-// alongside the recording and are awaited once at the end.
-const costWrites = [];
-const logCost = (out, extra = {}) => costWrites.push(
-  recordWikidoCost(db, null, wikidoTtsEvent(out, { model, source: "generate-wikido-gemini-audio", ...extra })),
-);
+const synthParams = (job) => voice.synthParams(job.text);
 
 async function record(job) {
-  await enforcePaidTtsCapacity(db, model);
-  const out = await synthesizeSpeakable(TTS_PROVIDERS.gemini.synth, synthParams(job));
-  logCost(out);
-  await save(job, out);
+  await save(job, await voice.speak(job.text));
 }
 
 async function save(job, out) {
-  const ff = spawnSync("ffmpeg", ["-loglevel", "error", "-i", "pipe:0", "-ac", "1", "-b:a", "64k", "-f", "mp3", "pipe:1"],
-    { input: pcmToWav(out.pcm, { sampleRate: out.sampleRate }), maxBuffer: 64 * 1024 * 1024 });
-  if (ff.status !== 0 || !ff.stdout.length) throw new Error("ffmpeg failed: " + ff.stderr);
+  const mp3 = toMp3(out);
   const name = [job.sceneId, job.hotspotId, { factAudio: "fact", bodyAudio: "body" }[job.field], "gemini", "mp3"].filter(Boolean).join(".");
   const path = `wikido/${job.topicId}/audio/${name}`;
   const token = randomUUID();
-  await bucket.file(path).save(ff.stdout, { resumable: false, contentType: "audio/mpeg",
+  await bucket.file(path).save(mp3, { resumable: false, contentType: "audio/mpeg",
     metadata: { cacheControl: "public, max-age=86400", metadata: { firebaseStorageDownloadTokens: token } } });
   const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
   const patch = job.field === "audio" ? { audio: url, audioEngine: "paid" } : { [job.field]: url };
@@ -168,7 +152,7 @@ if (batchMode === "collect") {
   }
   console.log("done", ok, "failed", failed.length);
   failed.slice(0, 20).forEach((f) => console.log(f));
-  await Promise.all(costWrites);
+  await voice.flush();
   process.exit(0);
 }
 
@@ -186,6 +170,6 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     }
   }
 }));
-await Promise.all(costWrites);
+await voice.flush();
 console.log("done", ok, "failed", failed.length);
 failed.slice(0, 20).forEach((f) => console.log(f));

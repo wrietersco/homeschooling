@@ -9,7 +9,9 @@
 //
 // --fixture <world.json>  dry run against a saved copy instead of Firestore
 // --manifest <file>       which apply to undo (default: the newest under --out)
-// --force                 undo even if the new scenes were edited since
+// --force                 undo even if the new scenes were edited or re-recorded
+//                         since (newer recordings are not in the manifest, so
+//                         they stay in Storage)
 // --project <id> (default homeschooling-b3e57), --out <dir> (default
 // ~/wikido-backups), --assets <dir>. Against the emulators set both
 // FIRESTORE_EMULATOR_HOST and FIREBASE_STORAGE_EMULATOR_HOST. Live access
@@ -101,7 +103,8 @@ async function upload(uploaded) {
     const ext = name.split(".").at(-1);
     const path = asset.field === "image"
       ? `wikido/${topicId}/${asset.sceneId}-${token.slice(0, 8)}.${ext}`
-      : `wikido/${topicId}/audio/${name.slice(0, -ext.length - 1)}.kokoro.${ext}`;
+      // Gemini recordings keep their name, as the live recorder's do
+      : `wikido/${topicId}/audio/${name.endsWith(".gemini.mp3") ? name : `${name.slice(0, -ext.length - 1)}.kokoro.${ext}`}`;
     const file = bucket.file(path);
     const [existed] = await file.exists();
     if (existed) throw new Error(`${path} is already in Storage (an earlier apply or undo left it): delete it first`);

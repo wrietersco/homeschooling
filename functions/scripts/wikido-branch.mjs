@@ -20,17 +20,19 @@ const factText = (fact) =>
   fact.replace(/^\s*(did you know(\s+that)?[\s,:?!]*|fun fact[\s,:!]*)/i, "").replace(/^./, (m) => m.toUpperCase());
 
 // Every file the branch needs, in a fixed order. `path` is relative to the
-// assets folder.
+// assets folder. Gemini recordings are named *.gemini.mp3 (data.voice), which is
+// also how the live recorder knows a card is done.
 export function branchAssets(data) {
   const out = [];
+  const ext = data.voice === "gemini" ? ".gemini.mp3" : ".mp3";
   for (const scene of Object.values(data.scenes)) {
     const base = { sceneId: scene.id, spotId: "" };
     out.push({ ...base, field: "image", path: `art/${scene.id}.jpg`, contentType: "image/jpeg" });
-    out.push({ ...base, field: "audio", path: `audio/${scene.id}.mp3`, contentType: "audio/mpeg", text: `${scene.title}. ${scene.narration}` });
+    out.push({ ...base, field: "audio", path: `audio/${scene.id}${ext}`, contentType: "audio/mpeg", text: `${scene.title}. ${scene.narration}` });
     for (const spot of scene.hotspots) {
       const add = (field, suffix, text) => out.push({
         sceneId: scene.id, spotId: spot.id, field, text,
-        path: `audio/${scene.id}.${spot.id}${suffix}.mp3`, contentType: "audio/mpeg",
+        path: `audio/${scene.id}.${spot.id}${suffix}${ext}`, contentType: "audio/mpeg",
       });
       add("audio", "", cardText(spot.info, true));
       if (spot.info.fact) {
@@ -48,6 +50,7 @@ export const assetKey = (a) => [a.sceneId, a.spotId, a.field].join("|");
 // file lives, or "" when it has not been made.
 export function buildScenes(data, urlOf) {
   const urls = new Map(branchAssets(data).map((a) => [assetKey(a), urlOf(a)]));
+  const engine = data.voice === "gemini" ? "paid" : "kokoro";
   const url = (sceneId, spotId, field) => urls.get([sceneId, spotId, field].join("|")) || undefined;
   return Object.fromEntries(Object.values(data.scenes).map((scene) => {
     const audio = url(scene.id, "", "audio");
@@ -58,11 +61,11 @@ export function buildScenes(data, urlOf) {
       image: { src: url(scene.id, "", "image"), alt: scene.alt },
       narration: scene.narration,
       audio,
-      audioEngine: audio ? "kokoro" : undefined,
+      audioEngine: audio ? engine : undefined,
       hotspots: scene.hotspots.map((spot) => ({
         ...spot,
         audio: url(scene.id, spot.id, "audio"),
-        audioEngine: url(scene.id, spot.id, "audio") ? "kokoro" : undefined,
+        audioEngine: url(scene.id, spot.id, "audio") ? engine : undefined,
         bodyAudio: url(scene.id, spot.id, "bodyAudio"),
         factAudio: url(scene.id, spot.id, "factAudio"),
       })),
@@ -71,6 +74,10 @@ export function buildScenes(data, urlOf) {
 }
 
 const problemsOf = (pack) => [...new Set([...validateTopicPack(pack), ...validateForWeb(pack)])];
+
+// a scene without its recordings, to tell a re-recording from an edit
+const unvoiced = (scene) => scene && JSON.parse(JSON.stringify(scene, (key, value) =>
+  (["audio", "audioEngine", "bodyAudio", "factAudio"].includes(key) ? undefined : value)));
 
 const spotAt = (pack, door) => pack.scenes?.[door.sceneId]?.hotspots?.find((h) => h.id === door.spotId);
 
@@ -139,7 +146,10 @@ export function planUndo(current, data, { applied = null, force = false } = {}) 
     if (!applied) problems.push("No manifest to compare with, so later edits cannot be detected (use --force)");
     else {
       for (const id of present) {
-        if (!sameValue(current.scenes[id], applied[id])) problems.push(`Scene "${id}" was edited since it was added (use --force to drop the edits)`);
+        if (sameValue(current.scenes[id], applied[id])) continue;
+        problems.push(sameValue(unvoiced(current.scenes[id]), unvoiced(applied[id]))
+          ? `Scene "${id}" was re-recorded since it was added (use --force to remove it anyway; the newer recordings stay in Storage)`
+          : `Scene "${id}" was edited since it was added (use --force to drop the edits)`);
       }
     }
   }

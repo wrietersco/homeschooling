@@ -5,6 +5,9 @@ import { readTopic } from "../lib/wikidoStore.js";
 import { splitTopic, dropFrozen } from "../lib/wikidoMigrate.js";
 import * as data from "../scripts/data/astronomy-impacts.mjs";
 import * as solar from "../scripts/data/astronomy-solar-system.mjs";
+import { wikidoClipText } from "../agents/wikido.js";
+import { branchSet } from "../scripts/wikido-branch-sets.mjs";
+import { plausibleLength, runVoicePool } from "../scripts/wikido-gemini-voice.mjs";
 import { branchAssets, buildScenes, commitBranch, compareWorlds, planMerge, planUndo, writePlan } from "../scripts/wikido-branch.mjs";
 
 const spot = (id, extra = {}) => ({ id, label: id, blurb: id, x: 50, y: 50, info: { title: id, body: ["b"] }, ...extra });
@@ -247,4 +250,57 @@ test("impacts cannot be undone from under the solar system doorways into it", as
   db.writes.length = 0;
   await assert.rejects(() => unapply(db, data), { message: /also opens/ });
   assert.equal(db.writes.length, 0);
+});
+
+test("each set names its voice, and Gemini recordings have their own file names", async () => {
+  const gem = await branchSet("solar-system");
+  const impacts = await branchSet("impacts");
+  assert.equal(gem.voice, "gemini");
+  assert.equal(impacts.voice, "kokoro");
+  const sounds = (set) => branchAssets(set.data).filter((a) => a.field !== "image");
+  assert.ok(sounds(gem).every((a) => a.path.endsWith(".gemini.mp3")));
+  assert.ok(sounds(impacts).every((a) => !a.path.includes(".gemini")));
+  const voiced = buildScenes(gem.data, (a) => `https://x/${a.path}`)["rocky-planets"];
+  assert.equal(voiced.audioEngine, "paid");
+  assert.equal(voiced.hotspots[0].audioEngine, "paid");
+  assert.ok(voiced.hotspots[0].bodyAudio.endsWith(".body.gemini.mp3"));
+  assert.ok(voiced.hotspots[0].factAudio.endsWith(".fact.gemini.mp3"));
+  assert.equal(buildScenes(impacts.data, (a) => `https://x/${a.path}`)["how-a-crater-forms"].audioEngine, "kokoro");
+});
+
+test("Gemini is given the same words the live recorder would record", async () => {
+  const { data: set } = await branchSet("solar-system");
+  for (const asset of branchAssets(set).filter((a) => a.field === "audio")) {
+    assert.equal(asset.text, wikidoClipText(set.scenes[asset.sceneId], asset.spotId), asset.path);
+  }
+});
+
+test("undo removes a Gemini-voiced set, and says so when a set was re-recorded", async () => {
+  const { data: set } = await branchSet("solar-system");
+  const db = fakeFirestore({ "wikidoTopics/astronomy": bothWorld() });
+  const written = built(set);
+  await apply(db, data);
+  await apply(db, set);
+  const clean = planUndo(await stored(db), set, { applied: written });
+  assert.equal(clean.changes.filter((c) => c.startsWith("remove scene")).length, 29);
+
+  const pack = structuredClone(await stored(db));
+  pack.scenes["rocky-planets"].hotspots[0].audio = "https://x/newer.gemini.mp3";
+  assert.throws(() => planUndo(pack, set, { applied: written }), /re-recorded.*--force/);
+  assert.ok(planUndo(pack, set, { applied: written, force: true }).changes.length);
+  pack.scenes["rocky-planets"].narration = "changed";
+  assert.throws(() => planUndo(pack, set, { applied: written }), /was edited/);
+});
+
+test("the voice pool retries, and stops at once when there is no money or capacity", async () => {
+  const wait = async () => {};
+  let tries = 0;
+  const retried = await runVoicePool([1], async () => { if (++tries < 3) throw new Error("429 busy"); }, { wait });
+  assert.deepEqual([retried.ok, tries, retried.failed.length], [1, 3, 0]);
+  let calls = 0;
+  const broke = await runVoicePool([1, 2, 3], async () => { calls++; throw new Error("Gemini TTS 402"); }, { limit: 1, wait });
+  assert.deepEqual([calls, broke.ok], [1, 0]);
+  assert.match(broke.stopped, /402/);
+  assert.equal(plausibleLength(1, "x".repeat(200)), false);
+  assert.equal(plausibleLength(14, "x".repeat(200)), true);
 });

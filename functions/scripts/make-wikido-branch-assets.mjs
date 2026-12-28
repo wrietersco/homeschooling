@@ -4,7 +4,10 @@
 // reads them.
 //
 //   node functions/scripts/make-wikido-branch-assets.mjs --art [--scene <id>]   Gemini, paid per picture
-//   node functions/scripts/make-wikido-branch-assets.mjs --audio [--scene <id>] local Kokoro, free
+//   node functions/scripts/make-wikido-branch-assets.mjs --audio [--scene <id>]
+//
+// The set names its voice: local Kokoro (free), or Gemini (paid, needs
+// application default credentials and ffmpeg; files are *.gemini.mp3).
 //
 // Existing files are kept; --force remakes them. --shard 0/3 does a third.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -59,6 +62,28 @@ if (flag("art")) {
     save(asset, Buffer.from(part.inlineData.data, "base64"));
     console.log(`✓ ${asset.sceneId} (${part.inlineData.mimeType})`);
   }
+}
+
+if (flag("audio") && set.voice === "gemini") {
+  const { initializeApp } = await import("firebase-admin/app");
+  const { getFirestore } = await import("firebase-admin/firestore");
+  const { loadGeminiVoice, toMp3, plausibleLength, runVoicePool } = await import("./wikido-gemini-voice.mjs");
+  initializeApp({ projectId: "homeschooling-b3e57" });
+  const voice = await loadGeminiVoice(getFirestore(), "make-wikido-branch-assets");
+  console.log("model", voice.model, "voice", voice.voiceName);
+  const result = await runVoicePool(todo, async (asset) => {
+    const text = (data.geminiSpokenAs || []).reduce((t, [from, to]) => t.replace(from, to), asset.text);
+    const out = await voice.speak(text);
+    const seconds = out.pcm.length / (out.sampleRate * 2);
+    if (!plausibleLength(seconds, text)) throw new Error(`${asset.path}: implausible length ${seconds.toFixed(1)}s for ${text.length} characters`);
+    save(asset, toMp3(out));
+  }, { onDone: (n) => { if (n % 20 === 0 || n === todo.length) console.log(`✓ ${n}/${todo.length}`); } });
+  await voice.flush();
+  console.log("usage", JSON.stringify(voice.spent));
+  console.log(`done ${result.ok}, failed ${result.failed.length}`);
+  for (const f of result.failed) console.log(`✗ ${f.job.path}: ${f.message}`);
+  if (result.stopped) console.log(`✗ STOPPED: ${result.stopped}`);
+  process.exit(result.failed.length || result.stopped ? 1 : 0);
 }
 
 if (flag("audio")) {
