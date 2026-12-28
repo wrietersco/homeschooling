@@ -84,9 +84,9 @@ afterEach(() => {
 });
 
 describe("Wikido exploration music", () => {
-  it("ships all 15 mood recordings as MP3 files", () => {
-    expect(wikidoMusicTracks).toHaveLength(15);
-    expect(new Set(wikidoMusicTracks.map((t) => t.id)).size).toBe(15);
+  it("ships all 35 mood recordings as MP3 files", () => {
+    expect(wikidoMusicTracks).toHaveLength(35);
+    expect(new Set(wikidoMusicTracks.map((t) => t.id)).size).toBe(35);
     for (const track of wikidoMusicTracks) {
       const path = resolve("public", track.src.slice(1));
       expect(statSync(path).size).toBeGreaterThan(1_000_000);

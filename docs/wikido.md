@@ -339,12 +339,15 @@ the scenes created so far as normal drafts).
 
 ## Student background music
 
-15 instrumental moods made with Google Lyria 4 live in
+35 instrumental moods made with Google Lyria 4 live in
 `web/public/wikido/music/` (remake one with
 `node functions/scripts/generate-wikido-music.mjs <mood> --force`, about $0.10).
 `web/src/lib/wikido/music.js` picks the mood for the open page: a perspective's
 lens, else words in the page title, then its story, parent page and world, else
-"wonder". No AI call happens while a child reads, so new Studio worlds are
+"wonder". Narrow moods (a subject such as the Sun or insects, then a place such
+as Britain or Türkiye, then great buildings) are read from titles only, never
+from story text; a place also colours its culture, people and food pictures.
+The Mood menu lists the tracks under five headings. No AI call happens while a child reads, so new Studio worlds are
 matched too. A world with its own Studio tracks plays those instead.
 
 One player serves the book and the full-screen picture. The mood loops, fades to

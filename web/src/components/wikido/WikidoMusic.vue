@@ -1,7 +1,7 @@
 <script setup>
 // The music button and its options. The player itself lives in WikidoView.
 import { computed } from "vue";
-import { wikidoMusicTracks } from "@/lib/wikido/music";
+import { wikidoMusicGroups } from "@/lib/wikido/music";
 
 const props = defineProps({ player: { type: Object, required: true } });
 const silent = computed(() => props.player.muted || props.player.blocked || props.player.unavailable);
@@ -33,7 +33,9 @@ const choice = computed({ get: () => props.player.choice, set: (id) => { props.p
         <label>Mood
           <select v-model="choice" aria-label="Music mood">
             <option value="auto">Match the page</option>
-            <option v-for="item in wikidoMusicTracks" :key="item.id" :value="item.id">{{ item.title }}</option>
+            <optgroup v-for="group in wikidoMusicGroups" :key="group.label" :label="group.label">
+              <option v-for="item in group.tracks" :key="item.id" :value="item.id">{{ item.title }}</option>
+            </optgroup>
           </select>
         </label>
         <p class="music-hint">Music becomes quieter while you listen to a story.</p>
@@ -56,5 +58,6 @@ const choice = computed({ get: () => props.player.choice, set: (id) => { props.p
 .music-hint { font-size: .75rem; line-height: 1.5; color: #fff7ead9; }
 .music-panel input, .music-panel select { display: block; width: 100%; margin-top: .4rem; accent-color: #fde68a; }
 .music-panel select { color: #fff7ea; background: #3b1d5e; border: 1px solid #ffffff55; padding: .4rem; border-radius: 8px; font: inherit; }
+.music-panel optgroup, .music-panel option { color: #fff7ea; background: #3b1d5e; }
 .music-toggle:focus-visible, summary:focus-visible, select:focus-visible { outline: 3px solid #fde68a; outline-offset: 3px; }
 </style>
