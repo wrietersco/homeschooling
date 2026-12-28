@@ -53,3 +53,9 @@ General reference statements written without a separate page check: Venus is usu
 - uranus-closeup: the globe and rings are drawn by code (round globe, rings centred on it); the moons and stars are from the generated picture.
 - ring-gaps-and-tiny-moons: the small moon with edge waves was moved by code into the thin outer lane, and the F ring moon set just beside its strand. Lane widths and moon sizes are not to scale.
 - inside-the-earth: an oversized volcano was covered with cloud copied from the same picture.
+
+## Voice and undo
+
+- The Solar System set is recorded with Gemini (`--set solar-system --audio`, files `*.gemini.mp3`, engine `paid`), the same settings as `generate-wikido-gemini-audio.mjs`. The impacts set stays on Kokoro by default.
+- Undo refuses a scene that was re-recorded since it was added and asks for `--force`; the newer recordings then stay in Storage.
+- The Solar System set links into impacts scenes, so apply impacts first and undo Solar System first.
