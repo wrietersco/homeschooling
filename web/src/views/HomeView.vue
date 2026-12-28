@@ -45,6 +45,7 @@ const places = computed(() => [
         <RouterLink class="start" :to="cta.to">{{ cta.label }}</RouterLink>
         <RouterLink class="secondary" to="/wikido">Try Wikido</RouterLink>
         <p class="free">Wikido, our picture encyclopedia, needs no account.</p>
+        <RouterLink class="privacy" to="/privacy">Privacy</RouterLink>
       </section>
     </template>
   </WorldScene>
@@ -57,4 +58,5 @@ const places = computed(() => [
   background: #FFD98A; box-shadow: 0 4px 10px rgba(150, 95, 20, .25); font: 700 20px "Baloo 2", system-ui, sans-serif;
 }
 .free { font-size: 14px; color: var(--soft); padding: 8px 4px 0; text-align: center; }
+.privacy { display: block; padding: 8px 4px 2px; text-align: center; font-size: 13px; color: var(--soft); }
 </style>

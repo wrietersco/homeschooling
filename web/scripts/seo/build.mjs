@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { insideDir, shorten } from "./safe.mjs";
-import { SITE_NAME } from "./config.mjs";
+import { ORG_NAME, SITE_NAME } from "./config.mjs";
 import { loadWorlds } from "./model.mjs";
 import { buildPictures } from "./media.mjs";
 import { GUIDES } from "./guides.mjs";
@@ -158,6 +158,13 @@ export async function generate({
     canonical: "/wikido",
     card: firstCard,
   });
+
+  await shell("/privacy", {
+    ...meta(`Privacy | ${ORG_NAME}`, "What statistics are collected about visits to this site, in plain English for parents.", "Privacy"),
+    canonical: "/privacy",
+    card: firstCard,
+  });
+  map.push({ path: "/privacy", updated: null });
 
   for (const world of worlds) {
     for (const scene of world.scenes.values()) {

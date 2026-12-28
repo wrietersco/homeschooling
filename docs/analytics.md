@@ -16,6 +16,10 @@ pages carry no script. Dev servers and emulator builds never send anything.
 
 ## Required GA settings
 
+**Current state (2026-12-28): Enhanced measurement is switched off entirely in
+Google.** Leave it off. If it is ever switched on, the first two points below
+apply.
+
 Do these **before** setting the ID. In Admin → Data streams → the web stream:
 
 - **Enhanced measurement → Page views → Show advanced settings: turn OFF "Page
@@ -64,6 +68,12 @@ user. "Users" means roughly "visits", and retention reports are meaningless.
 
 After a change to gtag or to this code, check in a real browser that no `_ga`
 cookie exists.
+
+## Privacy page
+
+`/privacy` (`web/src/views/PrivacyView.vue`) tells parents what is collected. It
+is linked from the homepage, the sign-in page and the `/learn` footer. Change it
+whenever what is collected changes.
 
 ## Code
 

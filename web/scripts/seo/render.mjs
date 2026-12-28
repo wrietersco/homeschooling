@@ -96,7 +96,7 @@ ${raw(body.toString())}
 <footer class="foot">
   <p><strong>${SITE_NAME}</strong> is a picture encyclopedia for children from ${ORG_NAME}, made for children, parents and teachers. It is free to read and listen to, with no sign-in.</p>
   <p>${AI_NOTICE} Please check facts that matter with a second source.</p>
-  <p><a href="/learn">All books</a> · <a href="/learn#guides">Guides</a> · <a href="/wikido">Open Wikido</a></p>
+  <p><a href="/learn">All books</a> · <a href="/learn#guides">Guides</a> · <a href="/wikido">Open Wikido</a> · <a href="/privacy">Privacy</a></p>
 </footer>
 </body>
 </html>`}

@@ -173,6 +173,8 @@ async function google() {
         <button class="linkish" type="button" @click="mode = 'signin'">Sign in</button>
       </template>
     </p>
+
+    <RouterLink class="privacy" to="/privacy">Privacy</RouterLink>
   </section>
 </template>
 
@@ -234,6 +236,7 @@ input {
 .error .material-symbols-rounded { font-size: 16px; }
 
 .switch { text-align: center; font-size: 0.82rem; color: #6B7280; margin: 0; }
+.privacy { align-self: center; padding: 0.5rem 0.75rem; font-size: 0.8rem; color: #6B7280; }
 .linkish { background: none; border: none; color: #9333EA; cursor: pointer; font: inherit; font-weight: 600; padding: 0; }
 
 /* Developer access channel (emulator only) */

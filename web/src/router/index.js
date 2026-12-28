@@ -132,6 +132,8 @@ const routes = [
     component: () => import("@/views/PlatformView.vue"),
     meta: { requiresAuth: true, role: "superadmin", wide: true },
   },
+  // What visit statistics are collected. Public, linked from home, sign-in and /learn.
+  { path: "/privacy", name: "privacy", component: () => import("@/views/PrivacyView.vue"), meta: { public: true } },
   // Family invite acceptance — public so uninvited users see a sign-in prompt.
   {
     path: "/invite/:token",

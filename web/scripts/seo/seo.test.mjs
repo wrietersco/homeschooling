@@ -316,7 +316,7 @@ describe("building the site", () => {
     data.topics.push(worldDoc("pakistan-a-trust", { start: scene("start", [spot("hidden")], { narration: "HELD BACK" }) }));
     const { distDir, run, read, fetched, logs } = await site(data);
     const result = await run();
-    expect(result.counts).toMatchObject({ hub: 1, world: 2, scene: 2, guide: 1, shell: 6, notFound: 1 });
+    expect(result.counts).toMatchObject({ hub: 1, world: 2, scene: 2, guide: 1, shell: 7, notFound: 1 });
     expect(checkSite(distDir, { excludedIds: ["pakistan-a-trust"], excludedTexts: ["HELD BACK"] }).errors).toEqual([]);
     expect(existsSync(join(distDir, "learn", "pakistan-a-trust"))).toBe(false);
     expect(existsSync(join(distDir, "wikido", "pakistan-a-trust"))).toBe(false);
@@ -324,6 +324,8 @@ describe("building the site", () => {
     const leaf = await read("learn/plants/leaf/index.html");
     expect(leaf).toContain('<link rel="canonical" href="https://homeschooling.snapkodex.com/learn/plants/leaf">');
     expect(leaf).toContain('href="/wikido/plants/leaf"');
+    expect(leaf).toContain('<a href="/privacy">Privacy</a>');
+    expect(await read("privacy/index.html")).toContain("<title>Privacy | Dar-al-Hikmah</title>");
     expect(leaf).not.toMatch(/SECRET PROMPT|uid-secret|artPrompt/);
     const ld = JSON.parse(leaf.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
     const article = ld["@graph"].find((n) => [].concat(n["@type"]).includes("LearningResource"));

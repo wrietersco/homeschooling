@@ -39,9 +39,9 @@ test("unknown files and /learn pages are not rewritten", () => {
 test("private app routes are noindex, public ones are not", () => {
   for (const path of appPaths) {
     const url = concrete(path);
-    assert.equal(headersFor(url)["X-Robots-Tag"], url.startsWith("/wikido") ? undefined : "noindex", url);
+    assert.equal(headersFor(url)["X-Robots-Tag"], url.startsWith("/wikido") || url === "/privacy" ? undefined : "noindex", url);
   }
-  for (const url of ["/", "/wikido", "/wikido/a/b", "/learn", "/learn/a", "/games/math/index.html"]) {
+  for (const url of ["/", "/wikido", "/wikido/a/b", "/privacy", "/learn", "/learn/a", "/games/math/index.html"]) {
     assert.equal(headersFor(url)["X-Robots-Tag"], undefined, url);
   }
 });

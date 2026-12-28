@@ -11,7 +11,7 @@ const EXCLUDED_NAMES = new Set(["child-player", "invite", "platform", "session"]
 // fixed titles: a document title could carry a family's or child's name
 const TITLES = {
   home: "Home", login: "Sign in", subscription: "Subscription", onboarding: "Onboarding",
-  dashboard: "Dashboard", wikido: "Wikido", "not-found": "Page not found",
+  dashboard: "Dashboard", wikido: "Wikido", privacy: "Privacy", "not-found": "Page not found",
 };
 
 const EVENTS = new Set(["sign_up", "login", "onboarding_complete", "subscription_request"]);
