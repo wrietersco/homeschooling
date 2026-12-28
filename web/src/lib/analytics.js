@@ -1,7 +1,7 @@
 // Privacy-safe GA4 for the app: no cookies, no personal data, no ads features.
 // Only route patterns (and public Wikido topic/scene ids) are ever sent.
 // See docs/analytics.md.
-import { GA_ID_PATTERN, bootGtag, loadGtagScript, safeReferrer } from "./analyticsCore.js";
+import { FRAME_URL, GA_ID_PATTERN, SITE_HOST, openFrame, safeReferrer } from "./analyticsCore.js";
 
 // Pages with a secret token in the URL, the owner's console and the child's
 // session: nothing is loaded or sent there.
@@ -32,75 +32,65 @@ export function pagePath(route) {
 }
 
 export function createAnalytics({ id, active, win, doc }) {
-  const enabled = !!active && !!win && !!doc && GA_ID_PATTERN.test(id || "");
-  let gtag = null;
-  let scriptWanted = false;
-  let scriptLoaded = false;
+  // only the real site is measured: not previews, not localhost
+  const enabled = !!active && !!win && !!doc && GA_ID_PATTERN.test(id || "") && win.location.hostname === SITE_HOST;
+  let frame = null;
+  let opening = false;
+  const pending = []; // sanitised events waiting for the frame
   let lastPath = null; // the real path, kept in memory only, to count once
-  let lastLocation = ""; // sanitised
+  let page = null; // sanitised
 
-  const setDisabled = (value) => { win[`ga-disable-${id}`] = value; };
   const quietly = (fn) => { try { fn(); } catch { /* analytics must never break the app */ } };
+  const isPrivate = () => EXCLUDED_PATH.test(win.location.pathname);
 
-  function scheduleScript() {
-    if (scriptLoaded || scriptWanted) return;
-    scriptWanted = true;
+  function flush() {
+    while (frame && pending.length) frame.send(...pending.shift());
+  }
+
+  function scheduleFrame() {
+    if (frame || opening) return;
+    opening = true;
     const run = () => quietly(() => {
-      scriptWanted = false;
+      opening = false;
       // moved to a private page meanwhile: the next public page tries again
-      if (scriptLoaded || EXCLUDED_PATH.test(win.location.pathname)) return;
-      scriptLoaded = true;
-      loadGtagScript(doc, id);
+      if (frame || isPrivate()) return;
+      frame = openFrame(win, doc, id, FRAME_URL);
+      flush();
     });
     if (win.requestIdleCallback) win.requestIdleCallback(run, { timeout: 3000 });
     else win.setTimeout(run, 1);
   }
 
+  function emit(name, method) {
+    pending.push([name, page, method]);
+    if (frame) flush();
+    else scheduleFrame();
+  }
+
   function onRoute(route) {
     if (isExcluded(route)) {
-      setDisabled(true);
+      frame?.pause();
       lastPath = null;
       return;
     }
     // same page, only the query or hash changed
-    if (route.path === lastPath) {
-      setDisabled(false);
-      scheduleScript();
-      return;
-    }
+    if (route.path === lastPath) return;
+    lastPath = route.path;
     const { origin } = win.location;
-    const page = {
+    page = {
       page_location: origin + pagePath(route),
-      page_referrer: lastLocation || safeReferrer(doc.referrer, origin),
+      page_referrer: page?.page_location || safeReferrer(doc.referrer, origin),
       page_title: TITLES[route.name] || "Dar-al-Hikmah OS",
     };
-    if (gtag) gtag("set", page);
-    else gtag = bootGtag(win, doc, id, page);
-    if (!gtag) return;
-    lastPath = route.path;
-    lastLocation = page.page_location;
-    setDisabled(false);
-    gtag("event", "page_view", page);
-    scheduleScript();
+    emit("page_view");
   }
 
   return {
     install(router) {
       if (!enabled) return;
       quietly(() => {
-        // Back/forward changes the URL before any guard runs. Registered before
-        // gtag loads, so this listener is called first.
-        win.addEventListener("popstate", () => {
-          if (EXCLUDED_PATH.test(win.location.pathname)) setDisabled(true);
-        });
-        // runs before the URL changes
-        router.beforeEach((to) => {
-          quietly(() => { if (isExcluded(to)) setDisabled(true); });
-          return true;
-        });
         router.afterEach((to, from, failure) => quietly(() => {
-          if (failure) setDisabled(isExcluded(router.currentRoute.value));
-          else onRoute(to);
+          if (!failure) onRoute(to);
         }));
       });
     },
@@ -108,8 +98,8 @@ export function createAnalytics({ id, active, win, doc }) {
     track(name, method) {
       if (!enabled) return;
       quietly(() => {
-        if (!gtag || !EVENTS.has(name) || EXCLUDED_PATH.test(win.location.pathname)) return;
-        gtag("event", name, METHODS.has(method) ? { method } : {});
+        if (!page || !EVENTS.has(name) || isPrivate()) return;
+        emit(name, METHODS.has(method) ? method : undefined);
       });
     },
   };

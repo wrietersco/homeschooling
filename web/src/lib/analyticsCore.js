@@ -1,48 +1,17 @@
-// The GA4 bootstrap shared by the app (lib/analytics.js) and the static /learn
-// pages (scripts/seo/analytics.mjs). See docs/analytics.md.
+// Shared by the app (lib/analytics.js) and the static /learn pages
+// (scripts/seo/analytics.mjs). See docs/analytics.md.
+//
+// Google's script never runs in our pages. It runs in public/ga-frame.html,
+// loaded from a different site, and hears from us only what is posted to it.
 //
 // The /learn script is built from the SOURCE of these functions, so each one may
 // use only its arguments, browser globals and the other functions in this file.
 
 export const GA_ID_PATTERN = /^G-[A-Z0-9]{4,20}$/;
-
-// gtag.js has no working "no cookies" switch (it ignores client_storage), so
-// Google's cookies are held in this tab's sessionStorage and never reach the
-// browser's cookie jar. Other cookies pass through. Returns false if that could
-// not be set up: the caller must then not load gtag at all.
-export function holdCookiesInTab(win, doc) {
-  const KEY = "dh-ga-jar";
-  const googles = /^\s*(_ga|_gid|_gat|_gcl|FPID|FPLC)/;
-  try {
-    let owner = doc;
-    let real;
-    while (owner && !(real = Object.getOwnPropertyDescriptor(owner, "cookie"))) owner = Object.getPrototypeOf(owner);
-    if (!real) return false;
-    let jar = {};
-    try { jar = JSON.parse(win.sessionStorage.getItem(KEY)) || {}; } catch { /* memory only */ }
-    Object.defineProperty(doc, "cookie", {
-      configurable: true,
-      get() {
-        const held = Object.keys(jar).map((name) => name + "=" + jar[name]);
-        return [real.get.call(doc), ...held].filter(Boolean).join("; ");
-      },
-      set(value) {
-        const text = String(value);
-        if (!googles.test(text)) { real.set.call(doc, text); return; }
-        const pair = text.split(";")[0];
-        const eq = pair.indexOf("=");
-        const name = pair.slice(0, eq).trim();
-        const expires = /;\s*expires=([^;]+)/i.exec(text);
-        if (/;\s*max-age=(0|-\d+)\s*(;|$)/i.test(text) || (expires && Date.parse(expires[1]) <= Date.now())) delete jar[name];
-        else jar[name] = pair.slice(eq + 1);
-        try { win.sessionStorage.setItem(KEY, JSON.stringify(jar)); } catch { /* memory only */ }
-      },
-    });
-    return true;
-  } catch {
-    return false;
-  }
-}
+// The one host that is measured, and the address the frame is loaded from: the
+// same hosting files on a different site, so the browser keeps the two apart.
+export const SITE_HOST = "homeschooling.snapkodex.com";
+export const FRAME_URL = "https://homeschooling-b3e57.web.app/ga-frame.html";
 
 // A random id that lasts as long as the tab (memory only if storage is blocked).
 export function tabClientId(win) {
@@ -73,30 +42,55 @@ export function safeReferrer(raw, origin) {
   }
 }
 
-// Queues the privacy settings and the first page's sanitised address. Returns
-// gtag(), or null when nothing may be sent.
-export function bootGtag(win, doc, id, page) {
-  if (!holdCookiesInTab(win, doc)) return null;
-  win.dataLayer = win.dataLayer || [];
-  const gtag = function () {
-    // gtag.js only understands the arguments object, not an array
-    win.dataLayer.push(arguments);
-  };
-  gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
-  gtag("js", new Date());
-  gtag("set", page);
-  gtag("config", id, {
-    send_page_view: false,
-    client_id: tabClientId(win),
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
-  });
-  return gtag;
-}
+// Adds the hidden frame. Returns send(name, page, method) and pause(); what is
+// sent before the frame is ready waits for it. `page` must already be sanitised.
+export function openFrame(win, doc, id, frameUrl) {
+  const JAR = "dh-ga-jar";
+  const frameOrigin = new URL(frameUrl).origin;
+  // same site as the page would hand the frame the page itself
+  if (frameOrigin === win.location.origin) return null;
+  const frame = doc.createElement("iframe");
+  let ready = false;
+  let queue = [];
+  let first = null;
 
-export function loadGtagScript(doc, id) {
-  const script = doc.createElement("script");
-  script.async = true;
-  script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
-  doc.head.appendChild(script);
+  const post = (message) => {
+    if (ready) frame.contentWindow.postMessage(message, frameOrigin);
+    else queue.push(message);
+  };
+
+  win.addEventListener("message", (event) => {
+    if (event.source !== frame.contentWindow || event.origin !== frameOrigin || !event.data) return;
+    if (event.data.dh === "jar") {
+      try { win.sessionStorage.setItem(JAR, JSON.stringify(event.data.jar)); } catch { /* memory only */ }
+    }
+    if (event.data.dh !== "ready" || ready || !first) return;
+    let jar = {};
+    try { jar = JSON.parse(win.sessionStorage.getItem(JAR)) || {}; } catch { /* a new one */ }
+    ready = true;
+    post({ dh: "init", id, cid: tabClientId(win), jar, page: first });
+    queue.forEach(post);
+    queue = [];
+  });
+
+  frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
+  frame.setAttribute("referrerpolicy", "no-referrer");
+  frame.setAttribute("aria-hidden", "true");
+  frame.setAttribute("tabindex", "-1");
+  frame.setAttribute("title", "Visit statistics");
+  // not style="": the /learn CSP forbids inline styles
+  frame.style.position = "absolute";
+  frame.style.width = "0";
+  frame.style.height = "0";
+  frame.style.border = "0";
+  frame.src = frameUrl;
+  doc.body.appendChild(frame);
+
+  return {
+    send(name, page, method) {
+      if (!first) first = page;
+      post({ dh: "event", name, page, method });
+    },
+    pause() { post({ dh: "pause" }); },
+  };
 }

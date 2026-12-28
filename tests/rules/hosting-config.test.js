@@ -60,3 +60,16 @@ test("the report-only policy covers the inline script on the Math Games hub", ()
     assert.ok(csp.includes(`'sha256-${createHash("sha256").update(body).digest("base64")}'`));
   }
 });
+
+// Google's script runs only in ga-frame.html, loaded from the web.app address
+test("the statistics frame may be framed by the site alone, and every page that uses it allows it", () => {
+  const frame = "https://homeschooling-b3e57.web.app";
+  assert.equal(headersFor("/ga-frame.html")["Content-Security-Policy"], "frame-ancestors https://homeschooling.snapkodex.com");
+  for (const url of ["/learn", "/learn/a/b", "/free-encyclopedia-for-kids"]) {
+    const csp = headersFor(url)["Content-Security-Policy"];
+    assert.ok(csp.includes(`frame-src ${frame};`), url);
+    assert.ok(!/google-analytics|googletagmanager/.test(csp), url);
+  }
+  const app = headersFor("/")["Content-Security-Policy-Report-Only"];
+  assert.ok(app.includes(frame) && !/google-analytics|googletagmanager/.test(app));
+});

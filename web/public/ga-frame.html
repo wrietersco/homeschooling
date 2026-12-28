@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://www.googletagmanager.com; connect-src https://*.google-analytics.com https://*.google.com">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Analytics</title>
+</head>
+<body>
+<script>
+// Google's gtag.js runs HERE and nowhere else. The page loads this file from a
+// different site (the hosting project's own web.app address), so the browser
+// keeps gtag away from the site's address, title, forms and cookies, whatever
+// Google switches on remotely. The page posts in sanitised values, and only the
+// events it asked for are let out. See docs/analytics.md.
+(function () {
+  "use strict";
+  var SITE = "https://homeschooling.snapkodex.com";
+  var EVENTS = ["page_view", "sign_up", "login", "onboarding_complete", "subscription_request"];
+  // every query field a hit may carry; anything else is removed
+  var FIELDS = /^(v|tid|gtm|_p|gcs|gcd|npa|dma|dma_cps|sid|sct|seg|en|_fv|_ss|_nsi|_ee|_et|_s|_z|_eu|frm|pscdl|sr|ul|uaa|uab|uafvl|uam|uamb|uap|uapv|uaw|tfd|tag_exp|rcb|ngs|are|_tu|gaf|ep\.method)$/;
+  var HOST = /(^|\.)google-analytics\.com$|^(www|analytics)\.google\.com$/;
+
+  var id = "";
+  var cid = "";
+  var jar = {};
+  var asked = {}; // seq -> {en, page}
+  var seq = 0;
+  var current = null; // the measured page being looked at, if any
+  var firsts = {}; // first-visit / session-start flags of a hit we refused
+
+  var realBeacon = navigator.sendBeacon && navigator.sendBeacon.bind(navigator);
+  var realFetch = window.fetch && window.fetch.bind(window);
+
+  function tell(message) { window.parent.postMessage(message, SITE); }
+
+  // a last check on what our own page hands in
+  function isClean(page) {
+    return !!page && String(page.page_location).indexOf(SITE + "/") === 0 && !/[?#]/.test(page.page_location + page.page_referrer);
+  }
+
+  // the hits of one request that may go out, rebuilt from allowed fields only
+  function approve(url, body) {
+    var target = new URL(url, "https://invalid.invalid/");
+    if (target.protocol !== "https:" || !HOST.test(target.hostname) || !/\/g\/collect$/.test(target.pathname)) return [];
+    if (body != null && typeof body !== "string") return [];
+    var out = [];
+    (body || "").split(/\r?\n/).forEach(function (line, i, lines) {
+      if (!line && lines.length > 1) return;
+      var hit = new URLSearchParams(target.search);
+      new URLSearchParams(line).forEach(function (value, key) { hit.set(key, value); });
+      var name = hit.get("en");
+      var wanted = asked[hit.get("epn.dh_seq")];
+      var page = null;
+      if (wanted && wanted.en === name) {
+        page = wanted.page;
+        delete asked[hit.get("epn.dh_seq")];
+      } else if (name === "user_engagement" && current && hit.get("dl") === current.page_location) {
+        page = current;
+      }
+      if (!page || hit.get("tid") !== id) {
+        ["_fv", "_ss", "_nsi"].forEach(function (k) { if (hit.has(k)) firsts[k] = hit.get(k); });
+        return;
+      }
+      var clean = new URLSearchParams();
+      hit.forEach(function (value, key) { if (FIELDS.test(key)) clean.set(key, value); });
+      Object.keys(firsts).forEach(function (k) { clean.set(k, firsts[k]); });
+      firsts = {};
+      clean.set("cid", cid);
+      clean.set("dl", page.page_location);
+      clean.set("dr", page.page_referrer);
+      clean.set("dt", page.page_title);
+      out.push(target.origin + target.pathname + "?" + clean.toString());
+    });
+    return out;
+  }
+
+  function send(url, body) {
+    try {
+      approve(String(url), body).forEach(function (hit) {
+        if (realBeacon) realBeacon(hit);
+        else if (realFetch) realFetch(hit, { method: "POST", mode: "no-cors", keepalive: true });
+      });
+    } catch (e) { /* refused */ }
+  }
+
+  // every way out of this frame goes through the filter, or nowhere (the CSP
+  // above blocks images and any other host)
+  navigator.sendBeacon = function (url, body) { send(url, body); return true; };
+  window.fetch = function (input, options) {
+    send(input && input.url ? input.url : input, options && options.body);
+    return Promise.resolve(new Response(null, { status: 204 }));
+  };
+  window.XMLHttpRequest.prototype.send = function () {};
+
+  // nothing is stored on this frame's own site either
+  ["localStorage", "sessionStorage"].forEach(function (name) {
+    var kept = {};
+    Object.defineProperty(window, name, { configurable: true, value: {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(kept, k) ? kept[k] : null; },
+      setItem: function (k, v) { kept[k] = String(v); },
+      removeItem: function (k) { delete kept[k]; },
+      clear: function () { kept = {}; },
+      key: function (i) { return Object.keys(kept)[i] || null; },
+      get length() { return Object.keys(kept).length; },
+    } });
+  });
+
+  // cookies live in memory; our page keeps a copy for the life of the tab
+  Object.defineProperty(document, "cookie", {
+    configurable: false,
+    get: function () { return Object.keys(jar).map(function (n) { return n + "=" + jar[n]; }).join("; "); },
+    set: function (value) {
+      var text = String(value);
+      var pair = text.split(";")[0];
+      var eq = pair.indexOf("=");
+      var name = pair.slice(0, eq).trim();
+      var expires = /;\s*expires=([^;]+)/i.exec(text);
+      if (/;\s*max-age=(0|-\d+)\s*(;|$)/i.test(text) || (expires && Date.parse(expires[1]) <= Date.now())) delete jar[name];
+      else if (name) jar[name] = pair.slice(eq + 1);
+      tell({ dh: "jar", jar: jar });
+    },
+  });
+
+  window.dataLayer = [];
+  function gtag() { window.dataLayer.push(arguments); }
+
+  function start(data) {
+    id = data.id;
+    cid = data.cid;
+    jar = data.jar || {};
+    // the cookie is where gtag looks for the client id, whatever config says
+    if (!jar._ga) jar._ga = "GA1.1." + cid;
+    gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+    gtag("set", { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, client_id: cid });
+    gtag("set", data.page);
+    gtag("js", new Date());
+    gtag("config", id, { send_page_view: false, client_id: cid });
+    var script = document.createElement("script");
+    script.async = true;
+    script.src = "https://www.googletagmanager.com/gtag/js?id=" + id;
+    document.head.appendChild(script);
+  }
+
+  window.addEventListener("message", function (e) {
+    var data = e.data;
+    if (e.source !== window.parent || window.parent === window || e.origin !== SITE || !data) return;
+    if (data.dh === "init" && !id && /^G-[A-Z0-9]{4,20}$/.test(data.id) && isClean(data.page)) start(data);
+    else if (data.dh === "pause") current = null; // nothing of gtag's own goes out
+    else if (data.dh === "event" && id && EVENTS.indexOf(data.name) >= 0 && isClean(data.page)) {
+      current = data.page;
+      asked[++seq] = { en: data.name, page: data.page };
+      var params = { dh_seq: seq };
+      Object.keys(data.page).forEach(function (k) { params[k] = data.page[k]; });
+      if (data.method === "password" || data.method === "google") params.method = data.method;
+      gtag("set", data.page);
+      gtag("event", data.name, params);
+    }
+  });
+  tell({ dh: "ready" });
+})();
+</script>
+</body>
+</html>

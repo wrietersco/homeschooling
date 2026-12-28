@@ -438,23 +438,40 @@ describe("analytics on /learn", () => {
     expect(checkSite(distDir).errors.join("\n")).toContain("script element");
   }, 60000);
 
-  it("is a script that runs on its own and sends only the page address", () => {
-    const appended = [];
-    const win = { sessionStorage: { getItem: () => null, setItem: () => {} } };
-    const doc = Object.assign(Object.create({ get cookie() { return ""; }, set cookie(v) {} }), {
+  it("is a script that runs on its own and hands the frame only the page address", () => {
+    const listeners = {};
+    const posted = [];
+    const frame = { style: {}, setAttribute: () => {}, contentWindow: { postMessage: (m, to) => posted.push([m, to]) } };
+    const added = [];
+    const win = {
+      location: { origin: "https://homeschooling.snapkodex.com" },
+      sessionStorage: { getItem: () => null, setItem: () => {} },
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+    };
+    const doc = {
       referrer: "https://search.example/q?text=SECRET",
       title: "Leaf",
-      createElement: () => ({}),
-      head: { appendChild: (el) => appended.push(el) },
-    });
-    const location = { origin: "https://x.test", pathname: "/learn/plants/leaf", search: "?SECRET", hash: "#SECRET" };
+      createElement: () => frame,
+      body: { appendChild: (el) => added.push(el) },
+    };
+    const location = {
+      hostname: "homeschooling.snapkodex.com", origin: "https://homeschooling.snapkodex.com",
+      pathname: "/learn/plants/leaf", search: "?SECRET", hash: "#SECRET",
+    };
     new Function("window", "document", "location", learnScript(ID))(win, doc, location);
-    const sent = win.dataLayer.map((a) => [...a]);
-    expect(sent.at(-1)).toEqual(["event", "page_view", {
-      page_location: "https://x.test/learn/plants/leaf", page_referrer: "https://search.example/", page_title: "Leaf",
-    }]);
-    expect(JSON.stringify(sent)).not.toContain("SECRET");
-    expect(appended[0].src).toBe(`https://www.googletagmanager.com/gtag/js?id=${ID}`);
+    expect(added).toEqual([frame]);
+    expect(frame.src).toBe("https://homeschooling-b3e57.web.app/ga-frame.html");
+    listeners.message({ source: frame.contentWindow, origin: "https://homeschooling-b3e57.web.app", data: { dh: "ready" } });
+    expect(posted.map(([m]) => m.dh)).toEqual(["init", "event"]);
+    expect(posted[1][0].page).toEqual({
+      page_location: "https://homeschooling.snapkodex.com/learn/plants/leaf", page_referrer: "https://search.example/", page_title: "Leaf",
+    });
+    expect(posted.every(([, to]) => to === "https://homeschooling-b3e57.web.app")).toBe(true);
+    expect(JSON.stringify(posted)).not.toContain("SECRET");
+
+    added.length = 0;
+    new Function("window", "document", "location", learnScript(ID))(win, doc, { ...location, hostname: "localhost" });
+    expect(added).toEqual([]);
     expect(() => learnScript('G-X");alert(1)//')).toThrow();
   });
 });

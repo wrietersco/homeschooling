@@ -1,6 +1,7 @@
 <script setup>
 // Visit statistics, in plain words for parents. Every sentence must stay true of
-// lib/analytics.js and lib/analyticsCore.js: change them together.
+// lib/analytics.js, lib/analyticsCore.js and public/ga-frame.html: change them
+// together.
 import { onMounted, onUnmounted } from "vue";
 
 let before = "";
@@ -18,7 +19,7 @@ onUnmounted(() => { document.title = before; });
       <li>Which pages are opened. For the Wikido picture encyclopedia and its reading pages, that includes which topic or scene. An activity page is counted without saying which activity it is.</li>
       <li>If you arrive from another website, that website's main address.</li>
       <li>When someone creates an account or signs in (and whether with a password or with Google), finishes setting up a family, or asks for a package.</li>
-      <li>When a visit starts, and how long pages are looked at.</li>
+      <li>When a visit starts.</li>
       <li>Your type of browser and device, operating system, screen size, language and approximate location.</li>
     </ul>
     <p>We do not put names, email addresses, account, family or child ids, or anything you type into forms or search boxes into these statistics.</p>

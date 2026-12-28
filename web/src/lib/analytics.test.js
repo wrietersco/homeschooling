@@ -1,24 +1,39 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { createAnalytics } from "./analytics";
-import { holdCookiesInTab, safeReferrer, tabClientId } from "./analyticsCore";
+import { FRAME_URL, safeReferrer, tabClientId } from "./analyticsCore";
 
 const ID = "G-FAKE000TEST";
-const ORIGIN = "https://app.test";
+const SITE = "https://homeschooling.snapkodex.com";
+const FRAME = new URL(FRAME_URL).origin;
 const View = { template: "<div/>" };
 
-function fakeWindow({ referrer = "", path = "/" } = {}) {
+// the page's side: a real document, with the frame element faked
+function fakePage({ referrer = "", path = "/", hostname = "homeschooling.snapkodex.com" } = {}) {
   const doc = document.implementation.createHTMLDocument("Aisha's page");
   Object.defineProperty(doc, "referrer", { value: referrer });
+  const posted = [];
+  const frames = [];
+  const create = doc.createElement.bind(doc);
+  doc.createElement = (tag) => {
+    const el = create(tag);
+    if (tag === "iframe") {
+      Object.defineProperty(el, "contentWindow", { value: { postMessage: (message, to) => posted.push({ ...message, to }) } });
+      frames.push(el);
+    }
+    return el;
+  };
   const store = new Map();
   const listeners = {};
   const win = {
-    location: { origin: ORIGIN, pathname: path },
+    location: { origin: SITE, hostname, pathname: path },
     sessionStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
     setTimeout: (fn) => fn(),
     addEventListener: (type, fn) => { listeners[type] = fn; },
-    listeners,
   };
-  return { win, doc };
+  const ready = () => listeners.message({ source: frames[0].contentWindow, origin: FRAME, data: { dh: "ready" } });
+  return { win, doc, posted, frames, listeners, ready, store };
 }
 
 const route = (name, path) => ({ name, path, component: View });
@@ -40,57 +55,52 @@ function appRouter() {
   });
 }
 
-function setup({ id = ID, active = true, referrer, path } = {}) {
-  const { win, doc } = fakeWindow({ referrer, path });
-  const analytics = createAnalytics({ id, active, win, doc });
+function setup({ id = ID, active = true, ...options } = {}) {
+  const page = fakePage(options);
+  const analytics = createAnalytics({ id, active, win: page.win, doc: page.doc });
   const router = appRouter();
   analytics.install(router);
   const go = async (to) => {
     await router.push(to);
-    win.location.pathname = router.currentRoute.value.path;
+    page.win.location.pathname = router.currentRoute.value.path;
+    if (page.frames.length && !page.posted.length) page.ready();
   };
-  const sent = () => (win.dataLayer || []).map((args) => [...args]);
-  const events = (name) => sent().filter((a) => a[0] === "event" && (!name || a[1] === name)).map((a) => a[2]);
-  const views = () => events("page_view").map((p) => p.page_location.slice(ORIGIN.length));
-  const scripts = () => [...doc.querySelectorAll("script")].map((s) => s.src);
-  const disabled = () => win[`ga-disable-${ID}`] === true;
-  return { win, doc, router, analytics, go, sent, events, views, scripts, disabled };
+  const events = (name) => page.posted.filter((m) => m.dh === "event" && (!name || m.name === name));
+  const views = () => events("page_view").map((m) => m.page.page_location.slice(SITE.length));
+  return { ...page, router, analytics, go, events, views };
 }
 
 describe("off unless configured", () => {
   it.each([
     ["no ID", { id: null }],
-    ["an empty ID", { id: "" }],
     ["a malformed ID", { id: "UA-123-4" }],
     ["an injected ID", { id: "G-ABC123&x=1" }],
     ["dev or an emulator build", { active: false }],
+    ["localhost or a preview", { hostname: "localhost" }],
+    ["the frame's own address", { hostname: "homeschooling-b3e57.web.app" }],
   ])("does nothing with %s", async (_, options) => {
     const t = setup(options);
     await t.go("/dashboard");
     t.analytics.track("login", "google");
-    expect(t.win.dataLayer).toBeUndefined();
-    expect(t.scripts()).toEqual([]);
-    expect(Object.keys(t.win.listeners)).toEqual([]);
-    expect(Object.getOwnPropertyDescriptor(t.doc, "cookie")).toBeUndefined();
+    expect(t.frames).toEqual([]);
+    expect(Object.keys(t.listeners)).toEqual([]);
   });
 });
 
-describe("what is sent", () => {
-  it("sets the privacy options before the first page view", async () => {
+describe("what the page hands the frame", () => {
+  it("loads the frame from another site, walled off, and no Google script or cookie", async () => {
     const t = setup();
     await t.go("/");
-    const [consent, js, set, config, view] = t.sent();
-    expect(consent).toEqual(["consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" }]);
-    expect(js[0]).toBe("js");
-    expect(set[0]).toBe("set");
-    expect(config[2]).toEqual({
-      send_page_view: false,
-      client_id: expect.stringMatching(/^\d+\.\d+$/),
-      allow_google_signals: false,
-      allow_ad_personalization_signals: false,
-    });
-    expect(view[1]).toBe("page_view");
-    expect(t.scripts()).toEqual([`https://www.googletagmanager.com/gtag/js?id=${ID}`]);
+    const [frame] = t.frames;
+    expect(frame.src).toBe(FRAME_URL);
+    expect(new URL(FRAME_URL).hostname).not.toContain("snapkodex");
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts allow-same-origin");
+    expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(t.doc.querySelector("script")).toBeNull();
+    expect(Object.getOwnPropertyDescriptor(t.doc, "cookie")).toBeUndefined();
+    expect(t.posted.map((m) => m.dh)).toEqual(["init", "event"]);
+    expect(t.posted[0]).toMatchObject({ id: ID, cid: expect.stringMatching(/^\d+\.\d+$/), jar: {}, to: FRAME });
+    expect(t.posted.every((m) => m.to === FRAME)).toBe(true);
   });
 
   it("never carries a token, query, hash, id, title or raw referrer", async () => {
@@ -104,27 +114,19 @@ describe("what is sent", () => {
     await t.go("/");
     t.analytics.track("login", "aisha@SECRET.com");
     t.analytics.track("family_SECRET", "google");
-    expect(JSON.stringify(t.sent())).not.toMatch(/SECRET|aisha|Aisha|\?|#/);
+    expect(JSON.stringify(t.posted)).not.toMatch(/SECRET|aisha|Aisha|\?|#/);
     expect(t.views()).toEqual(["/activity/:activityId", "/login", "/wikido/space/sun", "/wikido", "/not-found", "/"]);
-    expect(t.events("login")).toEqual([{}]);
-    expect(t.events("page_view")[0].page_referrer).toBe("https://mail.example/");
-    expect(t.events("page_view")[1].page_referrer).toBe(`${ORIGIN}/activity/:activityId`);
-    // every `set`, which gtag's own automatic events use, is sanitised too
-    for (const [, page] of t.sent().filter((a) => a[0] === "set")) {
-      expect(Object.keys(page)).toEqual(["page_location", "page_referrer", "page_title"]);
-    }
+    expect(t.events("login")).toHaveLength(1);
+    expect(t.events("login")[0].method).toBeUndefined();
+    expect(t.events()[0].page.page_referrer).toBe("https://mail.example/");
+    expect(t.events()[1].page.page_referrer).toBe(`${SITE}/activity/:activityId`);
   });
 
   it("counts a page once, not again for a query or hash change", async () => {
     const t = setup();
-    await t.go("/wikido/space");
-    await t.go("/wikido/space?card=a");
-    await t.go("/wikido/space?card=a#b");
-    await t.go("/wikido/space/sun");
-    await t.go("/activity/one");
-    await t.go("/activity/two");
+    for (const path of ["/wikido/space", "/wikido/space?card=a", "/wikido/space?card=a#b", "/wikido/space/sun", "/activity/one", "/activity/two"]) await t.go(path);
     expect(t.views()).toEqual(["/wikido/space", "/wikido/space/sun", "/activity/:activityId", "/activity/:activityId"]);
-    expect(t.scripts()).toHaveLength(1);
+    expect(t.frames).toHaveLength(1);
   });
 
   it("counts nothing for a navigation that did not happen", async () => {
@@ -133,7 +135,6 @@ describe("what is sent", () => {
     await t.go("/");
     await t.go("/dashboard");
     expect(t.views()).toEqual(["/"]);
-    expect(t.disabled()).toBe(false);
   });
 
   it("sends business events with at most the sign-in method", async () => {
@@ -142,9 +143,19 @@ describe("what is sent", () => {
     t.analytics.track("sign_up", "password");
     t.analytics.track("onboarding_complete");
     t.analytics.track("subscription_request");
-    expect(t.events("sign_up")).toEqual([{ method: "password" }]);
-    expect(t.events("onboarding_complete")).toEqual([{}]);
-    expect(t.events("subscription_request")).toEqual([{}]);
+    expect(t.events().slice(1).map((m) => [m.name, m.method])).toEqual([
+      ["sign_up", "password"], ["onboarding_complete", undefined], ["subscription_request", undefined],
+    ]);
+  });
+
+  it("keeps the session and client id for the tab, across page loads", async () => {
+    const t = setup();
+    await t.go("/");
+    t.listeners.message({ source: t.frames[0].contentWindow, origin: FRAME, data: { dh: "jar", jar: { _ga_X: "s1" } } });
+    expect(t.store.get("dh-ga-jar")).toBe('{"_ga_X":"s1"}');
+    t.listeners.message({ source: t.frames[0].contentWindow, origin: "https://evil.example", data: { dh: "jar", jar: {} } });
+    expect(t.store.get("dh-ga-jar")).toBe('{"_ga_X":"s1"}');
+    expect(tabClientId(t.win)).toBe(t.posted[0].cid);
   });
 });
 
@@ -153,92 +164,138 @@ describe("private pages", () => {
     const t = setup({ path });
     await t.go(path);
     t.analytics.track("login", "password");
-    expect(t.win.dataLayer).toBeUndefined();
-    expect(t.scripts()).toEqual([]);
+    expect(t.frames).toEqual([]);
   });
 
-  it("switches gtag off before the URL changes and on again after leaving", async () => {
+  it("pauses the frame and sends nothing after moving to one", async () => {
     const t = setup();
     await t.go("/dashboard");
-    let atGuard;
-    t.router.beforeResolve(() => { atGuard = t.disabled(); });
-    await t.go("/play/tok");
-    expect(atGuard).toBe(true);
-    expect(t.disabled()).toBe(true);
-    t.analytics.track("login", "password");
-    expect(t.events("login")).toEqual([]);
+    for (const path of ["/play/tok", "/invite/tok", "/session", "/platform"]) {
+      await t.go(path);
+      t.analytics.track("login", "password");
+      expect(t.posted.at(-1).dh).toBe("pause");
+    }
+    expect(t.events()).toHaveLength(1);
     await t.go("/dashboard");
-    expect(t.disabled()).toBe(false);
     expect(t.views()).toEqual(["/dashboard", "/dashboard"]);
   });
 
-  it("switches off at once on back/forward to a private page", async () => {
-    const t = setup();
-    await t.go("/dashboard");
-    t.win.location.pathname = "/invite/tok";
-    t.win.listeners.popstate();
-    expect(t.disabled()).toBe(true);
-  });
-
-  it("does not inject the script if the visitor has already moved to a private page", async () => {
-    const { win, doc } = fakeWindow();
+  it("does not add the frame if the visitor has already moved to a private page", async () => {
+    const t = fakePage();
     let idle;
-    win.requestIdleCallback = (fn) => { idle = fn; };
+    t.win.requestIdleCallback = (fn) => { idle = fn; };
     const router = appRouter();
-    createAnalytics({ id: ID, active: true, win, doc }).install(router);
+    createAnalytics({ id: ID, active: true, win: t.win, doc: t.doc }).install(router);
     await router.push("/");
-    expect(doc.querySelector("script")).toBeNull(); // not before the page is idle
-    win.location.pathname = "/session";
+    expect(t.frames).toEqual([]); // not before the page is idle
+    t.win.location.pathname = "/session";
     await router.push("/session");
     idle();
-    expect(doc.querySelector("script")).toBeNull();
-    win.location.pathname = "/";
-    await router.push("/");
+    expect(t.frames).toEqual([]);
+    t.win.location.pathname = "/dashboard";
+    await router.push("/dashboard");
     idle();
-    expect(doc.querySelector("script")).not.toBeNull();
+    expect(t.frames).toHaveLength(1);
   });
-});
 
-describe("failure is harmless", () => {
-  it("lets navigation go on when the script cannot be added", async () => {
+  it("lets navigation go on when the frame cannot be added", async () => {
     const t = setup();
-    t.doc.head.appendChild = () => { throw new Error("blocked"); };
+    t.doc.body.appendChild = () => { throw new Error("blocked"); };
     await t.go("/dashboard");
     await t.go("/");
     expect(t.router.currentRoute.value.path).toBe("/");
     expect(() => t.analytics.track("login", "google")).not.toThrow();
   });
-
-  it("loads nothing if cookies cannot be held back", async () => {
-    const t = setup();
-    Object.defineProperty(t.doc, "cookie", { configurable: false, value: "" });
-    await t.go("/dashboard");
-    expect(t.win.dataLayer).toBeUndefined();
-    expect(t.scripts()).toEqual([]);
-  });
 });
 
-describe("no cookies", () => {
-  afterEach(() => { delete document.cookie; document.cookie = "other=; max-age=0"; sessionStorage.clear(); });
+// public/ga-frame.html, run with a stand-in for its window. What Google's script
+// does is played by calling the frame's patched sendBeacon and fetch.
+describe("the frame's filter", () => {
+  const code = readFileSync(resolve(__dirname, "../../public/ga-frame.html"), "utf8").match(/<script>([\s\S]*)<\/script>/)[1];
+  const COLLECT = "https://www.google-analytics.com/g/collect";
+  const PAGE = { page_location: `${SITE}/privacy`, page_referrer: "https://search.example/", page_title: "Privacy" };
 
-  it("keeps Google's cookies in the tab and leaves others alone", () => {
-    expect(holdCookiesInTab(window, document)).toBe(true);
-    document.cookie = "_ga=GA1.1.5; path=/; expires=Fri, 01 Jan 2100 00:00:00 GMT";
-    document.cookie = "_ga_ABC=GS1; domain=localhost";
-    document.cookie = "other=1";
-    expect(document.cookie).toContain("_ga=GA1.1.5");
-    const real = Object.getOwnPropertyDescriptor(Document.prototype, "cookie").get.call(document);
-    expect(real).toBe("other=1");
-    expect(sessionStorage.getItem("dh-ga-jar")).toContain("GA1.1.5");
-    document.cookie = "_ga=; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-    expect(document.cookie).not.toContain("_ga=GA1.1.5");
+  function frame() {
+    const out = [];
+    const told = [];
+    let listener;
+    const parent = { postMessage: (message, to) => told.push({ ...message, to }) };
+    const win = {
+      parent,
+      addEventListener: (type, fn) => { listener = fn; },
+      fetch: async () => {},
+      XMLHttpRequest: class { send() { out.push("xhr"); } },
+    };
+    const nav = { sendBeacon: (url) => { out.push(new URL(url)); return true; } };
+    const scripts = [];
+    const doc = { createElement: () => ({}), head: { appendChild: (el) => scripts.push(el.src) } };
+    new Function("window", "document", "navigator", code)(win, doc, nav);
+    const say = (data, origin = SITE, source = parent) => listener({ data, origin, source });
+    const init = () => say({ dh: "init", id: ID, cid: "111.222", jar: {}, page: PAGE });
+    const view = (page = PAGE, name = "page_view") => say({ dh: "event", name, page });
+    const hit = (params, body) => nav.sendBeacon(`${COLLECT}?${new URLSearchParams({ v: "2", tid: ID, cid: "999.999", ...params })}`, body);
+    return { win, nav, doc, out, told, scripts, say, init, view, hit };
+  }
+  const raw = { dl: `${SITE}/privacy?check=SECRETQ`, dt: "SECRETTITLE" };
+
+  it("answers only our own page, and only with clean addresses", () => {
+    const f = frame();
+    expect(f.told).toEqual([{ dh: "ready", to: SITE }]);
+    f.say({ dh: "init", id: ID, cid: "1.1", jar: {}, page: PAGE }, "https://evil.example");
+    f.say({ dh: "init", id: ID, cid: "1.1", jar: {}, page: PAGE }, SITE, {});
+    f.say({ dh: "init", id: ID, cid: "1.1", jar: {}, page: { ...PAGE, page_location: raw.dl } });
+    expect(f.scripts).toEqual([]);
+    f.init();
+    expect(f.scripts).toEqual([`https://www.googletagmanager.com/gtag/js?id=${ID}`]);
+    expect(f.doc.cookie).toBe("_ga=GA1.1.111.222");
   });
 
-  it("keeps one client id per tab, or in memory without storage", () => {
-    const { win } = fakeWindow();
-    expect(tabClientId(win)).toBe(tabClientId(win));
-    const blocked = { get sessionStorage() { throw new Error("blocked"); } };
-    expect(tabClientId(blocked)).toMatch(/^\d+\.\d+$/);
+  it("lets out an asked event once, rewritten with our values", () => {
+    const f = frame();
+    f.init();
+    f.view();
+    f.hit({ ...raw, en: "page_view", "epn.dh_seq": "1", "up.email": "SECRET", em: "SECRET", _ss: "1" });
+    f.hit({ ...raw, en: "page_view", "epn.dh_seq": "1" });
+    expect(f.out).toHaveLength(1);
+    expect(Object.fromEntries(f.out[0].searchParams)).toEqual({
+      v: "2", tid: ID, cid: "111.222", en: "page_view", _ss: "1", dl: PAGE.page_location, dr: PAGE.page_referrer, dt: "Privacy",
+    });
+  });
+
+  it("refuses everything it did not ask for, by every way out", async () => {
+    const f = frame();
+    f.init();
+    f.view();
+    for (const en of ["page_view", "scroll", "click", "form_start", "form_submit", "view_search_results", "file_download", "video_start"]) {
+      f.hit({ ...raw, en });
+      await f.win.fetch(`${COLLECT}?tid=${ID}&en=${en}&dl=${encodeURIComponent(raw.dl)}`, { method: "POST" });
+    }
+    f.hit({ en: "login", "epn.dh_seq": "1" }); // the number of another event
+    f.hit({ en: "page_view", "epn.dh_seq": "1", tid: "G-OTHER00000" });
+    f.nav.sendBeacon("https://evil.example/g/collect?en=page_view&epn.dh_seq=1");
+    new f.win.XMLHttpRequest().send();
+    expect(f.out).toEqual([]);
+  });
+
+  it("splits a batched request and keeps the first-visit flags of a refused hit", () => {
+    const f = frame();
+    f.init();
+    f.view();
+    f.view({ ...PAGE, page_location: `${SITE}/login`, page_title: "Sign in" });
+    f.hit({ ...raw, en: "page_view", _fv: "1", _ss: "1" });
+    f.hit({}, "en=page_view&epn.dh_seq=1\r\nen=scroll\r\nen=page_view&epn.dh_seq=2");
+    expect(f.out.map((u) => [u.searchParams.get("dt"), u.searchParams.get("_fv")])).toEqual([["Privacy", "1"], ["Sign in", null]]);
+  });
+
+  it("after a pause lets out what was already asked, and nothing of gtag's own", () => {
+    const f = frame();
+    f.init();
+    f.view();
+    f.say({ dh: "pause" });
+    f.hit({ dl: PAGE.page_location, en: "user_engagement" });
+    expect(f.out).toEqual([]);
+    f.hit({ ...raw, en: "page_view", "epn.dh_seq": "1" });
+    expect(f.out.map((u) => u.searchParams.get("dl"))).toEqual([PAGE.page_location]);
   });
 });
 
@@ -248,10 +305,10 @@ describe("safeReferrer", () => {
     ["not a url", ""],
     ["https://www.google.com/search?q=x", "https://www.google.com/"],
     ["android-app://com.google.android.gm/x", "android-app://com.google.android.gm/"],
-    [`${ORIGIN}/learn/plants/leaf?x=1#y`, `${ORIGIN}/learn/plants/leaf`],
-    [`${ORIGIN}/play/tok`, `${ORIGIN}/`],
-    [`${ORIGIN}/activity/abc`, `${ORIGIN}/`],
+    [`${SITE}/learn/plants/leaf?x=1#y`, `${SITE}/learn/plants/leaf`],
+    [`${SITE}/play/tok`, `${SITE}/`],
+    [`${SITE}/activity/abc`, `${SITE}/`],
   ])("%s", (raw, safe) => {
-    expect(safeReferrer(raw, ORIGIN)).toBe(safe);
+    expect(safeReferrer(raw, SITE)).toBe(safe);
   });
 });
