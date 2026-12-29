@@ -1,0 +1,54 @@
+{
+  "source": "api.alquran.cloud",
+  "edition": "quran-uthmani",
+  "verses": {
+    "1:1": {
+      "arabic": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+      "transliteration": "Bismillaahir Rahmaanir Raheem"
+    },
+    "1:2": {
+      "arabic": "ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ",
+      "transliteration": "Alhamdu lillaahi Rabbil 'aalameen"
+    },
+    "1:3": {
+      "arabic": "ٱلرَّحْمَٰنِ ٱلرَّحِيمِ",
+      "transliteration": "Ar-Rahmaanir-Raheem"
+    },
+    "1:4": {
+      "arabic": "مَٰلِكِ يَوْمِ ٱلدِّينِ",
+      "transliteration": "Maaliki Yawmid-Deen"
+    },
+    "1:5": {
+      "arabic": "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ",
+      "transliteration": "Iyyaaka na'budu wa lyyaaka nasta'een"
+    },
+    "1:6": {
+      "arabic": "ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ",
+      "transliteration": "Ihdinas-Siraatal-Mustaqeem"
+    },
+    "1:7": {
+      "arabic": "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ",
+      "transliteration": "Siraatal-lazeena an'amta 'alaihim ghayril-maghdoobi 'alaihim wa lad-daaalleen"
+    },
+    "105:1": {
+      "arabic": "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَٰبِ ٱلْفِيلِ",
+      "transliteration": "Alam tara kaifa fa'ala rabbuka bi ashaabil feel"
+    },
+    "105:2": {
+      "arabic": "أَلَمْ يَجْعَلْ كَيْدَهُمْ فِى تَضْلِيلٍۢ",
+      "transliteration": "Alam yaj'al kai dahum fee tad leel"
+    },
+    "105:3": {
+      "arabic": "وَأَرْسَلَ عَلَيْهِمْ طَيْرًا أَبَابِيلَ",
+      "transliteration": "Wa arsala 'alaihim tairan abaabeel"
+    },
+    "105:4": {
+      "arabic": "تَرْمِيهِم بِحِجَارَةٍۢ مِّن سِجِّيلٍۢ",
+      "transliteration": "Tar meehim bi hi jaaratim min sij jeel"
+    },
+    "105:5": {
+      "arabic": "فَجَعَلَهُمْ كَعَصْفٍۢ مَّأْكُولٍۭ",
+      "transliteration": "Faja 'alahum ka'asfim m'akool"
+    }
+  }
+}

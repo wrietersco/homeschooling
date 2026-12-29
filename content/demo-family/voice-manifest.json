@@ -1,0 +1,2942 @@
+{
+  "totals": {
+    "clips": 182,
+    "stitched": 20,
+    "characters": 23665,
+    "audioSeconds": 1578,
+    "inputTokens": 13197,
+    "outputTokens": 39450,
+    "usd": {
+      "gemini-3.8-flash-tts": {
+        "until2026": 0.181,
+        "from2027": 0.362
+      },
+      "gemini-3.8-flash-lite-tts": {
+        "until2026": 0.122,
+        "from2027": 0.243
+      }
+    }
+  },
+  "clips": [
+    {
+      "id": "83558bc7b63dde3b",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: A quiet corner, a cushion each, and this screen. Wash hands and faces first if you like.\nSay: This is the first surah in the Qur'an. It is called Al-Fatihah, which means the Opening. Then say: The Prophet, peace and blessings be upon him, called it the greatest surah in the Qur'an. Let us listen to it slowly.\nAsk:\nWho do we thank in the second line? (A good answer: Allah, who looks after all the worlds.)\nTell me one thing Allah looks after. (A good answer: Anything true: birds, rain, me, the sea.)\nIf your child is bored or stuck: Do one line only and clap softly for it. Let him press the play button himself. Stop while it is still pleasant and try the rest tomorrow.",
+      "targets": [
+        {
+          "activityId": "demo-mon-quran",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "6ab94903efe7d97f",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Play line two. You say it, then Zayd says it. If he says a word wrongly, tap that one word, listen together and say it again without telling him off. End by asking him to name three things Allah looks after.",
+      "targets": [
+        {
+          "activityId": "demo-mon-quran",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "3d14b2b58a6a9139",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: The same quiet corner as yesterday, and a piece of string or a belt laid straight on the floor.\nSay: Yesterday we praised Allah. Today we ask Him for something. Then say: This string is a straight path. In these lines we ask Allah to show us the right way and keep us on it.\nAsk:\nWho do we ask for help? (A good answer: Allah.)\nWhat is one choice today that keeps you on the right way? (A good answer: Telling the truth, sharing, listening to Mum or Dad.)\nIf your child is bored or stuck: Let him walk along the string while you both say one line. Moving helps many children remember.",
+      "targets": [
+        {
+          "activityId": "demo-tue-quran",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "21a862e7651cf64b",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Zayd walks the string and says: Only You do we worship. At the end of the string he says one good choice he will make. Then play lines five to seven and repeat them one at a time.",
+      "targets": [
+        {
+          "activityId": "demo-tue-quran",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "f1c7ac646611d80b",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: Yesterday's story of the elephant in your mind. A toy animal and a few small stones or dried beans.\nSay: Remember the big elephant that would not go to the Ka'bah? Allah told us about it in the Qur'an. Then say: Listen for the word Al-Fil. It means the elephant.\nAsk:\nWho protected the Ka'bah? (A good answer: Allah.)\nIs a big army stronger than Allah? (A good answer: No. Nothing is stronger than Allah.)\nIf your child is bored or stuck: Act it out with the toy animal and the beans while the recitation plays, then repeat just the first line.",
+      "targets": [
+        {
+          "activityId": "demo-wed-quran",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "b404a6622c52d2c8",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Play line one twice. Zayd taps each word and says it. When he reaches the word for elephant, he lifts the toy. Do lines two and three today if he is happy, and leave the last two for tomorrow.",
+      "targets": [
+        {
+          "activityId": "demo-wed-quran",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "93752b3ab12dbe71",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: Five cups or five cushions in a row, one for each line of the surah.\nSay: There are five lines in Surah Al-Fil, and here are five cups. Then say: Each time you say a line, you may turn one cup over. Use my help whenever you want it.\nAsk:\nWhich line has the birds in it? (A good answer: The third one.)\nWhat did Al-Fil teach you about Allah? (A good answer: Allah protects, and He is stronger than any army.)\nIf your child is bored or stuck: Say the line with him instead of waiting for him to say it alone. Three cups is a good day.",
+      "targets": [
+        {
+          "activityId": "demo-thu-quran",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "b75e14dfe50631ee",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Play each line, then pause. Zayd says it and turns a cup. If he forgets line four, give him the first word and smile. Finish by listening to the whole surah together without stopping.",
+      "targets": [
+        {
+          "activityId": "demo-thu-quran",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "9fa5208a935846a1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: Ask everyone at home to sit together for five minutes. A grandparent on a video call is welcome too.\nSay: It is Friday. You have been practising all week, and we would love to hear you. Then say: Say as much as you like. We are listening.\nAsk:\nWhich line do you like best? (A good answer: Any line, with one reason why.)\nWhen do we say Al-Fatihah? (A good answer: In every prayer.)\nIf your child is bored or stuck: Say it all together as a family so no one is on the spot. That still counts.",
+      "targets": [
+        {
+          "activityId": "demo-fri-quran",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "de5c86fb4f7c3eed",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Zayd says Al-Fatihah. Nobody corrects him during the recitation. Afterwards each person says one kind true thing, such as: you said the last line clearly.",
+      "targets": [
+        {
+          "activityId": "demo-fri-quran",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "1236294e2daf87b1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: A glass of water on the table and the story on the screen. A small box can be the Ka'bah.\nSay: Before we meet the Prophet, peace and blessings be upon him, we need to see the city where he was born. It is called Makkah. Then say: Long before he was born, it was an empty valley with no water at all.\nAsk:\nWho did Hajar trust? (A good answer: Allah.)\nWhat did Allah give them in the valley? (A good answer: The water of Zamzam.)\nWho built the House together? (A good answer: Ibrahim and his son Isma'il.)\nIf your child is bored or stuck: Act out the search for water: walk quickly between two chairs, then pretend to find the spring and take a sip together.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "bafe67e62b264df3",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "You read one sentence, Zayd reads the next. Stop after the water appears and ask how Hajar must have felt. After the story he puts the box on the table and tells you who built it.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "d3a58ed448907d8a",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Long ago, Makkah was a dry valley.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Long ago, Makkah was a dry valley."
+        }
+      ]
+    },
+    {
+      "id": "260f39ec53c2a851",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "No one lived there and there was no water.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|No one lived there and there was no water."
+        }
+      ]
+    },
+    {
+      "id": "449f6f63c509a7f9",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Prophet Ibrahim (peace be upon him) left his wife Hajar and their baby son Isma'il there, with some dates and a skin of water.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Prophet Ibrahim (peace be upon him) left his wife Hajar and their baby son Isma'il there, with some dates and a skin of water."
+        }
+      ]
+    },
+    {
+      "id": "8e68116fa1b5dde8",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Hajar asked if Allah had told him to do this.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Hajar asked if Allah had told him to do this."
+        }
+      ]
+    },
+    {
+      "id": "7e0d2635f80377d3",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "He said yes.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|He said yes."
+        }
+      ]
+    },
+    {
+      "id": "cb284cf73d6e89a1",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "She said that Allah would not forget them.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|She said that Allah would not forget them."
+        }
+      ]
+    },
+    {
+      "id": "e64c17fae0a0c5f4",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "d3a58ed448907d8a",
+        "260f39ec53c2a851",
+        "449f6f63c509a7f9",
+        "8e68116fa1b5dde8",
+        "7e0d2635f80377d3",
+        "cb284cf73d6e89a1"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Long ago, Makkah was a dry valley. No one lived there and there was no water. Prophet Ibrahim (peace be upon him) left his wife Hajar and their baby son Isma'il there, with some dates and a skin of water. Hajar asked if Allah had told him to do this. He said yes. She said that Allah would not forget them."
+        }
+      ]
+    },
+    {
+      "id": "79bd6d6c68551e11",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Soon the water was gone and the baby was thirsty.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Soon the water was gone and the baby was thirsty."
+        }
+      ]
+    },
+    {
+      "id": "5274ae5df6e291e6",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Hajar ran between two hills, Safa and Marwa, seven times, looking for help.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Hajar ran between two hills, Safa and Marwa, seven times, looking for help."
+        }
+      ]
+    },
+    {
+      "id": "fc6de1e8d00b4f99",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Then Allah sent water flowing from the ground.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Then Allah sent water flowing from the ground."
+        }
+      ]
+    },
+    {
+      "id": "9bbb9dc14717e4b3",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "It is called Zamzam.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|It is called Zamzam."
+        }
+      ]
+    },
+    {
+      "id": "3c8d6b10ecfd8abb",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "79bd6d6c68551e11",
+        "5274ae5df6e291e6",
+        "fc6de1e8d00b4f99",
+        "9bbb9dc14717e4b3"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Soon the water was gone and the baby was thirsty. Hajar ran between two hills, Safa and Marwa, seven times, looking for help. Then Allah sent water flowing from the ground. It is called Zamzam."
+        }
+      ]
+    },
+    {
+      "id": "1f02db95a1d4ae29",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Years later, Ibrahim and Isma'il built a House for Allah there, the Ka'bah.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Years later, Ibrahim and Isma'il built a House for Allah there, the Ka'bah."
+        }
+      ]
+    },
+    {
+      "id": "c4d952d703c2e2ab",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "As they built, they asked Allah to accept their work.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|As they built, they asked Allah to accept their work."
+        }
+      ]
+    },
+    {
+      "id": "e025b585f15d1975",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "1f02db95a1d4ae29",
+        "c4d952d703c2e2ab"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Years later, Ibrahim and Isma'il built a House for Allah there, the Ka'bah. As they built, they asked Allah to accept their work."
+        }
+      ]
+    },
+    {
+      "id": "c6271582aabab5d9",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "d3a58ed448907d8a",
+        "260f39ec53c2a851",
+        "449f6f63c509a7f9",
+        "8e68116fa1b5dde8",
+        "7e0d2635f80377d3",
+        "cb284cf73d6e89a1",
+        "79bd6d6c68551e11",
+        "5274ae5df6e291e6",
+        "fc6de1e8d00b4f99",
+        "9bbb9dc14717e4b3",
+        "1f02db95a1d4ae29",
+        "c4d952d703c2e2ab"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Long ago, Makkah was a dry valley. No one lived there and there was no water. Prophet Ibrahim (peace be upon him) left his wife Hajar and their baby son Isma'il there, with some dates and a skin of water. Hajar asked if Allah had told him to do this. He said yes. She said that Allah would not forget them. Soon the water was gone and the baby was thirsty. Hajar ran between two hills, Safa and Marwa, seven times, looking for help. Then Allah sent water flowing from the ground. It is called Zamzam. Years later, Ibrahim and Isma'il built a House for Allah there, the Ka'bah. As they built, they asked Allah to accept their work."
+        }
+      ]
+    },
+    {
+      "id": "a69608bda4255e59",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "valley",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|valley"
+        }
+      ]
+    },
+    {
+      "id": "a457da32f10b3600",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "Zamzam",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Zamzam"
+        }
+      ]
+    },
+    {
+      "id": "d4014e16d63ab0e7",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "Ka'bah",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Ka'bah"
+        }
+      ]
+    },
+    {
+      "id": "ded7767b18babadc",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: Twenty small things to count, such as dates, raisins or buttons, and two cushions for the two hills.\nSay: Hajar went between Safa and Marwa seven times. Let us count seven walks. Then say: Then we will do some sums with dates. These numbers are for practice, we made them up.\nAsk:\nIf you have walked four times, how many are left to make seven? (A good answer: Three.)\nHow did you work that out? (A good answer: Counting on from four, or taking four from seven.)\nIf your child is bored or stuck: Let him move the dates with his fingers. Skip the last two sums and come back tomorrow.",
+      "targets": [
+        {
+          "activityId": "demo-mon-numbers",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "c7a99e122a87b488",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Zayd walks between the cushions and you count aloud together. At four walks, ask how many remain. Then lay out dates for the first sum and let him count before he says a number.",
+      "targets": [
+        {
+          "activityId": "demo-mon-numbers",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "ee49c6e7adf658d0",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "You have walked 4 times between the cushions. You want to walk 7 times. 7 minus 4 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-mon-numbers",
+          "field": "audioOverrides",
+          "key": "en|You have walked 4 times between the cushions. You want to walk 7 times. 7 - 4 = ?"
+        }
+      ]
+    },
+    {
+      "id": "66ca71bf8f895d34",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "A bag has 9 dates. You add 6 more. 9 plus 6 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-mon-numbers",
+          "field": "audioOverrides",
+          "key": "en|A bag has 9 dates. You add 6 more. 9 + 6 = ?"
+        }
+      ]
+    },
+    {
+      "id": "09ba2b28fe4a4737",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "There are 15 dates and you eat 3. 15 minus 3 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-mon-numbers",
+          "field": "audioOverrides",
+          "key": "en|There are 15 dates and you eat 3. 15 - 3 = ?"
+        }
+      ]
+    },
+    {
+      "id": "d945b988ac4ce8ee",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "12 plus 7 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-mon-numbers",
+          "field": "audioOverrides",
+          "key": "en|12\n+  7\n———"
+        }
+      ]
+    },
+    {
+      "id": "0d3cf8ecdbc12f23",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Share 12 dates fairly between 2 people. 12 divided by 2 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-mon-numbers",
+          "field": "audioOverrides",
+          "key": "en|Share 12 dates fairly between 2 people. 12 ÷ 2 = ?"
+        }
+      ]
+    },
+    {
+      "id": "59292d6a4e8f4086",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "You have 20 dates and give 8 to neighbours. 20 minus 8 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-mon-numbers",
+          "field": "audioOverrides",
+          "key": "en|You have 20 dates and give 8 to neighbours. 20 - 8 = ?"
+        }
+      ]
+    },
+    {
+      "id": "7aea70592f91a5ba",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: The box from yesterday for the Ka'bah and a toy animal, or a sock puppet, for the elephant.\nSay: Yesterday we saw the House being built. Today someone wants to knock it down. Then say: Watch what Allah does.\nAsk:\nWhat did the man want to do? (A good answer: Destroy the Ka'bah.)\nWho stopped the elephant? (A good answer: Allah.)\nWhen you feel small, who can you ask? (A good answer: Allah.)\nIf your child is bored or stuck: Let him be the elephant: he walks happily every way except toward the box.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "bc315b22f618b6cd",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Read the first paragraph and ask what Zayd thinks will happen. After the elephant sits down, pause and let him act it. Finish with the question about who to ask when we feel small.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "56e15d182381f7c5",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "The books of the Seerah tell us about a ruler in Yemen named Abrahah.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|The books of the Seerah tell us about a ruler in Yemen named Abrahah."
+        }
+      ]
+    },
+    {
+      "id": "7892e5e726c62b4b",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "He wanted to knock down the Ka'bah.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|He wanted to knock down the Ka'bah."
+        }
+      ]
+    },
+    {
+      "id": "3dc08c8072a29eba",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "He set off with a big army, and with them came a huge elephant.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|He set off with a big army, and with them came a huge elephant."
+        }
+      ]
+    },
+    {
+      "id": "ae25460dfe03de45",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "56e15d182381f7c5",
+        "7892e5e726c62b4b",
+        "3dc08c8072a29eba"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|The books of the Seerah tell us about a ruler in Yemen named Abrahah. He wanted to knock down the Ka'bah. He set off with a big army, and with them came a huge elephant."
+        }
+      ]
+    },
+    {
+      "id": "a9f411363820c63c",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "When they came near Makkah, the elephant knelt down.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|When they came near Makkah, the elephant knelt down."
+        }
+      ]
+    },
+    {
+      "id": "41ec295ea7caf8b1",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "When they turned it another way, it got up and walked.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|When they turned it another way, it got up and walked."
+        }
+      ]
+    },
+    {
+      "id": "9167ca64a9ae633f",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "When they turned it to the Ka'bah, it would not go.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|When they turned it to the Ka'bah, it would not go."
+        }
+      ]
+    },
+    {
+      "id": "e665ace8f6468cdc",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Allah had stopped it.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|Allah had stopped it."
+        }
+      ]
+    },
+    {
+      "id": "4406398da0869411",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "a9f411363820c63c",
+        "41ec295ea7caf8b1",
+        "9167ca64a9ae633f",
+        "e665ace8f6468cdc"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|When they came near Makkah, the elephant knelt down. When they turned it another way, it got up and walked. When they turned it to the Ka'bah, it would not go. Allah had stopped it."
+        }
+      ]
+    },
+    {
+      "id": "1939f1173b4987ee",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Then Allah sent birds, flock after flock, throwing small stones of baked clay.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|Then Allah sent birds, flock after flock, throwing small stones of baked clay."
+        }
+      ]
+    },
+    {
+      "id": "c837836dfe787ae0",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "The army was beaten, and the House stayed safe.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|The army was beaten, and the House stayed safe."
+        }
+      ]
+    },
+    {
+      "id": "b05645b10c17f019",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "People called that time the Year of the Elephant.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|People called that time the Year of the Elephant."
+        }
+      ]
+    },
+    {
+      "id": "853e3e73e1336a3c",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "In that year, Muhammad, peace and blessings be upon him, was born.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|In that year, Muhammad ﷺ was born."
+        }
+      ]
+    },
+    {
+      "id": "2ebf3092bb39ae44",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "1939f1173b4987ee",
+        "c837836dfe787ae0",
+        "b05645b10c17f019",
+        "853e3e73e1336a3c"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|Then Allah sent birds, flock after flock, throwing small stones of baked clay. The army was beaten, and the House stayed safe. People called that time the Year of the Elephant. In that year, Muhammad ﷺ was born."
+        }
+      ]
+    },
+    {
+      "id": "1969931636f8a707",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "56e15d182381f7c5",
+        "7892e5e726c62b4b",
+        "3dc08c8072a29eba",
+        "a9f411363820c63c",
+        "41ec295ea7caf8b1",
+        "9167ca64a9ae633f",
+        "e665ace8f6468cdc",
+        "1939f1173b4987ee",
+        "c837836dfe787ae0",
+        "b05645b10c17f019",
+        "853e3e73e1336a3c"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|The books of the Seerah tell us about a ruler in Yemen named Abrahah. He wanted to knock down the Ka'bah. He set off with a big army, and with them came a huge elephant. When they came near Makkah, the elephant knelt down. When they turned it another way, it got up and walked. When they turned it to the Ka'bah, it would not go. Allah had stopped it. Then Allah sent birds, flock after flock, throwing small stones of baked clay. The army was beaten, and the House stayed safe. People called that time the Year of the Elephant. In that year, Muhammad ﷺ was born."
+        }
+      ]
+    },
+    {
+      "id": "35e15f7e7e927158",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "army",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|army"
+        }
+      ]
+    },
+    {
+      "id": "f24dabfb7d162759",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "flock",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|flock"
+        }
+      ]
+    },
+    {
+      "id": "876c5fe475edb99d",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "protect",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|protect"
+        }
+      ]
+    },
+    {
+      "id": "307ee58cc7156e5f",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: The story on the screen, a pencil and paper. A calendar to find Monday.\nSay: Today we meet him: Muhammad, peace and blessings be upon him. Then say: When we hear his name we say a blessing for him: salla Allahu alayhi wa sallam.\nAsk:\nWhich day of the week was he born on? (A good answer: Monday.)\nWhat does the name Muhammad, peace and blessings be upon him, make you think of? (A good answer: Praise: a person who is praised.)\nWho looked after him as a baby? (A good answer: His mother Aminah, and then Halimah who nursed him.)\nIf your child is bored or stuck: Let him read only the three vocabulary words and you read the rest. Ask him to find Monday on the calendar.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "7d7b6a56c21a89e3",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Zayd reads the first sentence slowly. Help with Aminah and Abdullah. After the story he finds Monday on the calendar and says the blessing once with you.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "bc6bf2a0ca9624f0",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "In Makkah there lived a woman named Aminah.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|In Makkah there lived a woman named Aminah."
+        }
+      ]
+    },
+    {
+      "id": "d0925b9a03ef1a78",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Her husband, Abdullah, died before their baby was born.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|Her husband, Abdullah, died before their baby was born."
+        }
+      ]
+    },
+    {
+      "id": "01ce7d526bc15a18",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Then, on a Monday, Aminah had a baby boy.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|Then, on a Monday, Aminah had a baby boy."
+        }
+      ]
+    },
+    {
+      "id": "91dcd492e52cb8b2",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "bc6bf2a0ca9624f0",
+        "d0925b9a03ef1a78",
+        "01ce7d526bc15a18"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|In Makkah there lived a woman named Aminah. Her husband, Abdullah, died before their baby was born. Then, on a Monday, Aminah had a baby boy."
+        }
+      ]
+    },
+    {
+      "id": "1d710a265595af36",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "He was named Muhammad, peace and blessings be upon him.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|He was named Muhammad ﷺ."
+        }
+      ]
+    },
+    {
+      "id": "18bcd2b86d2ff983",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "The name means the one who is praised.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|The name means the one who is praised."
+        }
+      ]
+    },
+    {
+      "id": "c57e7e0f4bcd2daa",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "He later told us that he had other names too, and one of them is Ahmad.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|He later told us that he had other names too, and one of them is Ahmad."
+        }
+      ]
+    },
+    {
+      "id": "a32a529dd0457d00",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "1d710a265595af36",
+        "18bcd2b86d2ff983",
+        "c57e7e0f4bcd2daa"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|He was named Muhammad ﷺ. The name means the one who is praised. He later told us that he had other names too, and one of them is Ahmad."
+        }
+      ]
+    },
+    {
+      "id": "284791867c412250",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside."
+        }
+      ]
+    },
+    {
+      "id": "70a39f3ae150102b",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "She fed him and cared for him, and he grew strong in the fresh open air.",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|She fed him and cared for him, and he grew strong in the fresh open air."
+        }
+      ]
+    },
+    {
+      "id": "dd43b420e7a1d552",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "284791867c412250",
+        "70a39f3ae150102b"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside. She fed him and cared for him, and he grew strong in the fresh open air."
+        }
+      ]
+    },
+    {
+      "id": "1b2d5dc9428a98b4",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "bc6bf2a0ca9624f0",
+        "d0925b9a03ef1a78",
+        "01ce7d526bc15a18",
+        "1d710a265595af36",
+        "18bcd2b86d2ff983",
+        "c57e7e0f4bcd2daa",
+        "284791867c412250",
+        "70a39f3ae150102b"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|In Makkah there lived a woman named Aminah. Her husband, Abdullah, died before their baby was born. Then, on a Monday, Aminah had a baby boy. He was named Muhammad ﷺ. The name means the one who is praised. He later told us that he had other names too, and one of them is Ahmad. The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside. She fed him and cared for him, and he grew strong in the fresh open air."
+        }
+      ]
+    },
+    {
+      "id": "ddaa22ed7852dfc0",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "born",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|born"
+        }
+      ]
+    },
+    {
+      "id": "4aa37df29dd5ad0a",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "praised",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|praised"
+        }
+      ]
+    },
+    {
+      "id": "782cffe4b61d3c12",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "nursed",
+      "targets": [
+        {
+          "activityId": "demo-wed-seerah",
+          "field": "audioOverrides",
+          "key": "en|nursed"
+        }
+      ]
+    },
+    {
+      "id": "0cb7055370bee86b",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: Two sheets of paper folded in half, a pencil and colours. Staple or tie them later.\nSay: You are going to make your own book about the life of the Prophet, peace and blessings be upon him. This is page one. Then say: Out of respect we do not draw any prophet. We can draw places, things and animals.\nAsk:\nWhat happened first in our story this week? (A good answer: The valley, the water or the House.)\nWhat will you draw? (A good answer: The Ka'bah, the Zamzam water, the elephant or the hills.)\nIf your child is bored or stuck: You write the sentence in dotted letters and he traces it, or he writes only one word: Makkah.",
+      "targets": [
+        {
+          "activityId": "demo-wed-writing",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "62d51a6ebc89c139",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Zayd draws the Ka'bah and two hills. He says a sentence: He was born in Makkah. You write it lightly and he writes it underneath. Praise one letter he wrote well.",
+      "targets": [
+        {
+          "activityId": "demo-wed-writing",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "07aad0d38dabdfb6",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Write the title on the front: The Life of the Prophet, peace and blessings be upon him.",
+      "targets": [
+        {
+          "activityId": "demo-wed-writing",
+          "field": "audioOverrides",
+          "key": "en|Write the title on the front: The Life of the Prophet ﷺ."
+        }
+      ]
+    },
+    {
+      "id": "39e5aa03c030111f",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Draw a place from this week: the valley, the Ka'bah or the hills.",
+      "targets": [
+        {
+          "activityId": "demo-wed-writing",
+          "field": "audioOverrides",
+          "key": "en|Draw a place from this week: the valley, the Ka'bah or the hills."
+        }
+      ]
+    },
+    {
+      "id": "483b908979406004",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Say one sentence about your picture.",
+      "targets": [
+        {
+          "activityId": "demo-wed-writing",
+          "field": "audioOverrides",
+          "key": "en|Say one sentence about your picture."
+        }
+      ]
+    },
+    {
+      "id": "21d8de33acbae35e",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Write your sentence under the picture.",
+      "targets": [
+        {
+          "activityId": "demo-wed-writing",
+          "field": "audioOverrides",
+          "key": "en|Write your sentence under the picture."
+        }
+      ]
+    },
+    {
+      "id": "e52985e2547eae9b",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Write your name and today's day at the bottom.",
+      "targets": [
+        {
+          "activityId": "demo-wed-writing",
+          "field": "audioOverrides",
+          "key": "en|Write your name and today's day at the bottom."
+        }
+      ]
+    },
+    {
+      "id": "cd5ee783734de3af",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: A cosy seat. This story has sad moments, so sit close to him.\nSay: Today the story has a sad part and a warm part. Then say: Allah looked after Muhammad, peace and blessings be upon him, through the people around him.\nAsk:\nWho cared for him after his mother? (A good answer: His grandfather, and then his uncle Abu Talib.)\nHow can we be kind to someone who feels alone? (A good answer: Invite them to play, share food, sit with them.)\nIf your child is bored or stuck: If he becomes upset, reassure him and jump to the warm part: many people loved and looked after him. Return another day.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "5fae9cec00efc7e1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Read slowly. When his mother dies, pause and let Zayd say what he feels, without hurrying him. Then ask him to name the people who look after him.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "a7477e1b6c36645f",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "The books of the Seerah tell us that Muhammad, peace and blessings be upon him, was about six years old when his mother died.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|The books of the Seerah tell us that Muhammad ﷺ was about six years old when his mother died."
+        }
+      ]
+    },
+    {
+      "id": "d017f26487bac55e",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "He had lost his father and now his mother.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|He had lost his father and now his mother."
+        }
+      ]
+    },
+    {
+      "id": "5bdecb4431d29008",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "A child like this is called an orphan.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|A child like this is called an orphan."
+        }
+      ]
+    },
+    {
+      "id": "1b9aefb5f7f7f515",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "a7477e1b6c36645f",
+        "d017f26487bac55e",
+        "5bdecb4431d29008"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|The books of the Seerah tell us that Muhammad ﷺ was about six years old when his mother died. He had lost his father and now his mother. A child like this is called an orphan."
+        }
+      ]
+    },
+    {
+      "id": "b0cc03edddc08517",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "His grandfather, Abd al-Muttalib, took him in and loved him very much.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|His grandfather, Abd al-Muttalib, took him in and loved him very much."
+        }
+      ]
+    },
+    {
+      "id": "5dfa2e4ab8ef677c",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "When his grandfather died, his uncle Abu Talib looked after him.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|When his grandfather died, his uncle Abu Talib looked after him."
+        }
+      ]
+    },
+    {
+      "id": "314fac5eff3abc1e",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "b0cc03edddc08517",
+        "5dfa2e4ab8ef677c"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|His grandfather, Abd al-Muttalib, took him in and loved him very much. When his grandfather died, his uncle Abu Talib looked after him."
+        }
+      ]
+    },
+    {
+      "id": "b36a12645e553734",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Allah never left him.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|Allah never left him."
+        }
+      ]
+    },
+    {
+      "id": "8dd4c0c61f549900",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "In the Qur'an, Allah reminds him that He found him an orphan and gave him shelter.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|In the Qur'an, Allah reminds him that He found him an orphan and gave him shelter."
+        }
+      ]
+    },
+    {
+      "id": "9fb750d44af989ce",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "As he grew, he looked after sheep.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|As he grew, he looked after sheep."
+        }
+      ]
+    },
+    {
+      "id": "6ca51e8e4b03c820",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "A shepherd must be gentle and watchful.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|A shepherd must be gentle and watchful."
+        }
+      ]
+    },
+    {
+      "id": "aabe3246942cab07",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "b36a12645e553734",
+        "8dd4c0c61f549900",
+        "9fb750d44af989ce",
+        "6ca51e8e4b03c820"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|Allah never left him. In the Qur'an, Allah reminds him that He found him an orphan and gave him shelter. As he grew, he looked after sheep. A shepherd must be gentle and watchful."
+        }
+      ]
+    },
+    {
+      "id": "0104187cd64b8a65",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "a7477e1b6c36645f",
+        "d017f26487bac55e",
+        "5bdecb4431d29008",
+        "b0cc03edddc08517",
+        "5dfa2e4ab8ef677c",
+        "b36a12645e553734",
+        "8dd4c0c61f549900",
+        "9fb750d44af989ce",
+        "6ca51e8e4b03c820"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|The books of the Seerah tell us that Muhammad ﷺ was about six years old when his mother died. He had lost his father and now his mother. A child like this is called an orphan. His grandfather, Abd al-Muttalib, took him in and loved him very much. When his grandfather died, his uncle Abu Talib looked after him. Allah never left him. In the Qur'an, Allah reminds him that He found him an orphan and gave him shelter. As he grew, he looked after sheep. A shepherd must be gentle and watchful."
+        }
+      ]
+    },
+    {
+      "id": "4bf370b84653aa60",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "orphan",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|orphan"
+        }
+      ]
+    },
+    {
+      "id": "6732acdd3a9d010e",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "shelter",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|shelter"
+        }
+      ]
+    },
+    {
+      "id": "843218a1a5ebfe5e",
+      "lang": "en",
+      "kind": "vocab",
+      "voice": "Kore",
+      "speak": "shepherd",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|shepherd"
+        }
+      ]
+    },
+    {
+      "id": "5e18d58ff1a3b974",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: A few coins or buttons and three things from the kitchen to sell, such as an apple, a spoon and a box.\nSay: The people of Makkah travelled far to buy and sell. Then say: The Prophet, peace and blessings be upon him, taught that when the buyer and seller are truthful and show any faults, their trade is blessed.\nAsk:\nYour apple has a bruise. What should you say to the buyer? (A good answer: Show the bruise before they pay.)\nWhat happens if a seller hides something? (A good answer: The blessing goes from the trade.)\nIf your child is bored or stuck: Swap places. You be the seller, make a mistake on purpose, and let him catch it.",
+      "targets": [
+        {
+          "activityId": "demo-thu-numbers",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "61f5af840d4c2768",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Zayd sells you an apple for 6 buttons. You pay 10 and he counts out 4 change. Then he shows you a bruise on the apple before you pay for the next one.",
+      "targets": [
+        {
+          "activityId": "demo-thu-numbers",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "b51ada2ed3e60a72",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "An apple costs 6 buttons. A pear costs 5 buttons. 6 plus 5 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-thu-numbers",
+          "field": "audioOverrides",
+          "key": "en|An apple costs 6 buttons. A pear costs 5 buttons. 6 + 5 = ?"
+        }
+      ]
+    },
+    {
+      "id": "3fb07d7baef33904",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "You pay 10 buttons for something that costs 6. 10 minus 6 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-thu-numbers",
+          "field": "audioOverrides",
+          "key": "en|You pay 10 buttons for something that costs 6. 10 - 6 = ?"
+        }
+      ]
+    },
+    {
+      "id": "30ab42eeb7bf8c08",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "A caravan has 8 camels and 9 more join. 8 plus 9 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-thu-numbers",
+          "field": "audioOverrides",
+          "key": "en|A caravan has 8 camels and 9 more join. 8 + 9 = ?"
+        }
+      ]
+    },
+    {
+      "id": "8e113ff3545e05f1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "25 minus 12 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-thu-numbers",
+          "field": "audioOverrides",
+          "key": "en|25\n- 12\n———"
+        }
+      ]
+    },
+    {
+      "id": "9b24d4573e892b21",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "You have 18 dates to put equally into 3 bags. 18 divided by 3 equals what?",
+      "targets": [
+        {
+          "activityId": "demo-thu-numbers",
+          "field": "audioOverrides",
+          "key": "en|You have 18 dates to put equally into 3 bags. 18 ÷ 3 = ?"
+        }
+      ]
+    },
+    {
+      "id": "a413536aadcf1911",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: Sit together. Think of a time this week you stayed calm, or wished you had.\nSay: Allah says in the Qur'an that the Prophet, peace and blessings be upon him, had a great character. Then say: A boy named Anas lived close to him for years. Listen to what he noticed.\nAsk:\nWhat did Anas say he never heard? (A good answer: An angry word of impatience from him.)\nWhat can you do when someone makes a mistake? (A good answer: Speak softly, help to fix it.)\nIf your child is bored or stuck: Play a game: one of you drops a spoon on purpose and the other practises a gentle answer.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "b756d7bc8a702587",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Read the story. Share your own honest example: yesterday I spoke sharply and I am sorry. Then ask Zayd what gentle thing he will do before bedtime.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "da3c733d805f7a72",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Anas (may Allah be pleased with him) was a boy when he began to help the Prophet, peace and blessings be upon him, at home and on journeys. One day he was sent on an errand. On the way he stopped where some children were playing.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|Anas (may Allah be pleased with him) was a boy when he began to help the Prophet ﷺ at home and on journeys. One day he was sent on an errand. On the way he stopped where some children were playing."
+        }
+      ]
+    },
+    {
+      "id": "368cd1fcf9aac7a7",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Then he felt a hand at the back of his neck. He turned round, and there was the Prophet, peace and blessings be upon him, smiling. He asked kindly if Anas had gone where he was sent. Anas said he was going now.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|Then he felt a hand at the back of his neck. He turned round, and there was the Prophet ﷺ, smiling. He asked kindly if Anas had gone where he was sent. Anas said he was going now."
+        }
+      ]
+    },
+    {
+      "id": "3e190678193025a3",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Anas served him for ten years. He said that in all that time the Prophet, peace and blessings be upon him, never even said Uff to him, a small word people say when they are annoyed.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|Anas served him for ten years. He said that in all that time the Prophet ﷺ never even said Uff to him, a small word people say when they are annoyed."
+        }
+      ]
+    },
+    {
+      "id": "5c9e5fed6555f19e",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Strong people can be gentle. We can remind without being unkind.",
+      "targets": []
+    },
+    {
+      "id": "277b188e7b1d3f91",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "da3c733d805f7a72",
+        "368cd1fcf9aac7a7",
+        "3e190678193025a3",
+        "5c9e5fed6555f19e"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|Anas (may Allah be pleased with him) was a boy when he began to help the Prophet ﷺ at home and on journeys. One day he was sent on an errand. On the way he stopped where some children were playing. Then he felt a hand at the back of his neck. He turned round, and there was the Prophet ﷺ, smiling. He asked kindly if Anas had gone where he was sent. Anas said he was going now. Anas served him for ten years. He said that in all that time the Prophet ﷺ never even said Uff to him, a small word people say when they are annoyed. Strong people can be gentle. We can remind without being unkind."
+        }
+      ]
+    },
+    {
+      "id": "9bcbc8a1290f119a",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "How do you think Anas felt when he saw the smile?",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|How do you think Anas felt when he saw the smile?"
+        }
+      ]
+    },
+    {
+      "id": "9e42af666104be84",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Who in our home needs a gentle word today?",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|Who in our home needs a gentle word today?"
+        }
+      ]
+    },
+    {
+      "id": "57f26aceffc1f832",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "What can we say instead of Uff?",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|What can we say instead of Uff?"
+        }
+      ]
+    },
+    {
+      "id": "08e4515a850716c6",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Tell one true story about your own patience or impatience.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|Tell one true story about your own patience or impatience."
+        }
+      ]
+    },
+    {
+      "id": "d4b32744a2239064",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Keep it short and finish with something he can do today.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|Keep it short and finish with something he can do today."
+        }
+      ]
+    },
+    {
+      "id": "11248ac23dab4d24",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Notice and praise the gentle thing when you see it later.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|Notice and praise the gentle thing when you see it later."
+        }
+      ]
+    },
+    {
+      "id": "507514072dccefbb",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "He may bring up a time you were cross. Listen, and say sorry if it is fair.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|He may bring up a time you were cross. Listen, and say sorry if it is fair."
+        }
+      ]
+    },
+    {
+      "id": "75022dbfbaa30a4b",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "If he starts lecturing others about gentleness, remind him it begins with himself.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|If he starts lecturing others about gentleness, remind him it begins with himself."
+        }
+      ]
+    },
+    {
+      "id": "3bf6f5dcc0521cd1",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "You spoke so softly just then.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|You spoke so softly just then."
+        }
+      ]
+    },
+    {
+      "id": "87c05b1118e35724",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "That was a gentle way to fix it.",
+      "targets": [
+        {
+          "activityId": "demo-fri-seerah",
+          "field": "audioOverrides",
+          "key": "en|That was a gentle way to fix it."
+        }
+      ]
+    },
+    {
+      "id": "2fed7524b8391629",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: A lump of soil or play dough in a bowl, and five objects from the room.\nSay: Every story has a beginning. Ours begins with the first person, Prophet Adam (peace be upon him). Then say: Allah made him from clay and taught him the names of things.\nAsk:\nWho taught Adam the names? (A good answer: Allah.)\nWho gave you your mind to learn? (A good answer: Allah.)\nWhat would you like Allah to help you learn? (A good answer: Any honest answer.)\nIf your child is bored or stuck: Turn it into a naming race: you point, he names. Then let him point and you name.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "2edbc051f74396bf",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Let Zayd press the dough while you read. Then point to five objects and he names each one. Say: Allah taught the first person names, and He lets you learn them too.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "f0bc4acd60e10d39",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Before there were any people, there was the sky, the earth and the angels. Allah told the angels that He would place someone on the earth.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|Before there were any people, there was the sky, the earth and the angels. Allah told the angels that He would place someone on the earth."
+        }
+      ]
+    },
+    {
+      "id": "b0b984bb443dda92",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Allah made Adam (peace be upon him) from clay and gave him life. Then Allah taught him the names of things. The angels did not know these names, and Adam told them.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|Allah made Adam (peace be upon him) from clay and gave him life. Then Allah taught him the names of things. The angels did not know these names, and Adam told them."
+        }
+      ]
+    },
+    {
+      "id": "cebe77e10b12b759",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Allah gave people minds so that we can learn. He also honoured the children of Adam. You are one of them.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|Allah gave people minds so that we can learn. He also honoured the children of Adam. You are one of them."
+        }
+      ]
+    },
+    {
+      "id": "65835a17d55e3fa9",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Learning is a gift from Allah.",
+      "targets": []
+    },
+    {
+      "id": "0b536ced460396e0",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "f0bc4acd60e10d39",
+        "b0b984bb443dda92",
+        "cebe77e10b12b759",
+        "65835a17d55e3fa9"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|Before there were any people, there was the sky, the earth and the angels. Allah told the angels that He would place someone on the earth. Allah made Adam (peace be upon him) from clay and gave him life. Then Allah taught him the names of things. The angels did not know these names, and Adam told them. Allah gave people minds so that we can learn. He also honoured the children of Adam. You are one of them. Learning is a gift from Allah."
+        }
+      ]
+    },
+    {
+      "id": "499bc8721de6039b",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "What is something you know now that you did not know last year?",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|What is something you know now that you did not know last year?"
+        }
+      ]
+    },
+    {
+      "id": "cbc6457824cba1d2",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Why is it a good thing to ask when we do not know?",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|Why is it a good thing to ask when we do not know?"
+        }
+      ]
+    },
+    {
+      "id": "45840f6e0ecda0ca",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Say the story in your own words if that feels easier.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|Say the story in your own words if that feels easier."
+        }
+      ]
+    },
+    {
+      "id": "1ee2649fd95252b5",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "If he asks something you do not know, say: that is a good question, let us find out.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|If he asks something you do not know, say: that is a good question, let us find out."
+        }
+      ]
+    },
+    {
+      "id": "f00ddf4fd7b310b0",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Questions about what Allah looks like. Say simply: nothing is like Him, and that is in the Qur'an.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|Questions about what Allah looks like. Say simply: nothing is like Him, and that is in the Qur'an."
+        }
+      ]
+    },
+    {
+      "id": "2a15bce59127c7d8",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Drawing people or angels. Gently suggest trees, sky and earth.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|Drawing people or angels. Gently suggest trees, sky and earth."
+        }
+      ]
+    },
+    {
+      "id": "cf70423c256bbd10",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "What a thoughtful question.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|What a thoughtful question."
+        }
+      ]
+    },
+    {
+      "id": "4d4206b5b768acb6",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "You remembered who taught the names.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|You remembered who taught the names."
+        }
+      ]
+    },
+    {
+      "id": "277b187af962fd16",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: A large sheet of paper, colours, three small objects as markers. A globe or a phone map helps but is not needed.\nSay: Stories happen in real places. Makkah is in Arabia. Then say: Yemen is south of Makkah, at the bottom. Syria is north, at the top.\nAsk:\nWhich is at the top of our map, Yemen or Syria? (A good answer: Syria.)\nWhich way did the elephant army come from? (A good answer: From Yemen, in the south.)\nIf your child is bored or stuck: Make the map with cushions on the floor and let him jump from Makkah to Yemen to Syria.",
+      "targets": [
+        {
+          "activityId": "demo-tue-map",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "5cf8e5e98aa21fcc",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "You draw a simple shape for Arabia. Zayd puts a square for the Ka'bah in Makkah, colours Yemen green at the bottom and Syria brown at the top, then moves a marker from Yemen to Makkah.",
+      "targets": [
+        {
+          "activityId": "demo-tue-map",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "2d7e09e2a75eda1c",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Draw a big shape for Arabia in the middle of the paper.",
+      "targets": [
+        {
+          "activityId": "demo-tue-map",
+          "field": "audioOverrides",
+          "key": "en|Draw a big shape for Arabia in the middle of the paper."
+        }
+      ]
+    },
+    {
+      "id": "f1d935c57e4da71e",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Mark Makkah on the left side, near the sea, with a small black square.",
+      "targets": [
+        {
+          "activityId": "demo-tue-map",
+          "field": "audioOverrides",
+          "key": "en|Mark Makkah on the left side, near the sea, with a small black square."
+        }
+      ]
+    },
+    {
+      "id": "7ad8a51be55b0697",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Write Yemen at the bottom and Syria at the top.",
+      "targets": [
+        {
+          "activityId": "demo-tue-map",
+          "field": "audioOverrides",
+          "key": "en|Write Yemen at the bottom and Syria at the top."
+        }
+      ]
+    },
+    {
+      "id": "661b2a5d73562e02",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Move a marker from Yemen to Makkah and tell the elephant story.",
+      "targets": [
+        {
+          "activityId": "demo-tue-map",
+          "field": "audioOverrides",
+          "key": "en|Move a marker from Yemen to Makkah and tell the elephant story."
+        }
+      ]
+    },
+    {
+      "id": "b26b8cf352854fc1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Pin the map on the wall. We will add Madinah later.",
+      "targets": [
+        {
+          "activityId": "demo-tue-map",
+          "field": "audioOverrides",
+          "key": "en|Pin the map on the wall. We will add Madinah later."
+        }
+      ]
+    },
+    {
+      "id": "2906b51721ce7094",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: Nothing but a calm moment. Choose a time when nobody is in trouble.\nSay: Everyone makes mistakes. The first person did too. Then say: What matters is what we do next.\nAsk:\nWhat did Adam and his wife do after the mistake? (A good answer: They said sorry to Allah and asked for forgiveness.)\nDid Allah forgive Adam? (A good answer: Yes. Allah is very forgiving.)\nWhat can you do after a mistake? (A good answer: Say sorry, and try to put it right.)\nIf your child is bored or stuck: Drop something on purpose, say sorry and fix it. Then ask him to show you his way.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "9aaf52d9bee156ca",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Read the story. Teach the short prayer in English first: Our Lord, we have wronged ourselves, forgive us. Then share one small mistake of your own and say what you did next.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "cb565ff9dfc07cb1",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Adam and his wife lived in a beautiful Garden. They could eat what they liked, but Allah told them not to go near one tree.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|Adam and his wife lived in a beautiful Garden. They could eat what they liked, but Allah told them not to go near one tree."
+        }
+      ]
+    },
+    {
+      "id": "dbe8637b41e29e0a",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "Shaytan, the enemy of people, tricked them, and they ate from it. Then they knew they had done wrong.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|Shaytan, the enemy of people, tricked them, and they ate from it. Then they knew they had done wrong."
+        }
+      ]
+    },
+    {
+      "id": "c0f7ce3b008d79c1",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "They said: Our Lord, we have wronged ourselves. Please forgive us and have mercy on us. Allah accepted Adam's sorry, for He is very merciful.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|They said: Our Lord, we have wronged ourselves. Please forgive us and have mercy on us. Allah accepted Adam's sorry, for He is very merciful."
+        }
+      ]
+    },
+    {
+      "id": "c647bb50ffda4789",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "When we do wrong, we turn back to Allah. He loves to forgive.",
+      "targets": []
+    },
+    {
+      "id": "6943a38d4627885e",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "cb565ff9dfc07cb1",
+        "dbe8637b41e29e0a",
+        "c0f7ce3b008d79c1",
+        "c647bb50ffda4789"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|Adam and his wife lived in a beautiful Garden. They could eat what they liked, but Allah told them not to go near one tree. Shaytan, the enemy of people, tricked them, and they ate from it. Then they knew they had done wrong. They said: Our Lord, we have wronged ourselves. Please forgive us and have mercy on us. Allah accepted Adam's sorry, for He is very merciful. When we do wrong, we turn back to Allah. He loves to forgive."
+        }
+      ]
+    },
+    {
+      "id": "cfcce71dca3c112b",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Why is it brave to say sorry?",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|Why is it brave to say sorry?"
+        }
+      ]
+    },
+    {
+      "id": "dfcc2392803fd3f9",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "What helps you when you feel bad about a mistake?",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|What helps you when you feel bad about a mistake?"
+        }
+      ]
+    },
+    {
+      "id": "1c2813c64ce46f55",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Say sorry to your child when you owe it. It teaches more than the story.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|Say sorry to your child when you owe it. It teaches more than the story."
+        }
+      ]
+    },
+    {
+      "id": "9531a10826678361",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Keep the mood hopeful. The story ends with forgiveness.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|Keep the mood hopeful. The story ends with forgiveness."
+        }
+      ]
+    },
+    {
+      "id": "0fd82ee73084026e",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "A child who is very hard on himself. Remind him that Allah forgives and you do too.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|A child who is very hard on himself. Remind him that Allah forgives and you do too."
+        }
+      ]
+    },
+    {
+      "id": "7c93a0b47113acc1",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Using the story to scold. Save corrections for another time.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|Using the story to scold. Save corrections for another time."
+        }
+      ]
+    },
+    {
+      "id": "1b16645ff624a977",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Thank you for being honest.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|Thank you for being honest."
+        }
+      ]
+    },
+    {
+      "id": "bde35ddc1258e48b",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "You put it right. Well done.",
+      "targets": [
+        {
+          "activityId": "demo-wed-story",
+          "field": "audioOverrides",
+          "key": "en|You put it right. Well done."
+        }
+      ]
+    },
+    {
+      "id": "38d328d7386e5793",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: A bath or shower, clean clothes, a toothbrush. Perfume or scented oil if you have it.\nSay: Friday is a special day for Muslims, the day of Jumu'ah. Then say: The Prophet, peace and blessings be upon him, taught us to come to it clean, and to listen quietly to the talk.\nAsk:\nHow do we get ready? (A good answer: Wash, clean teeth, wear clean clothes.)\nWhat do we do when the imam is speaking? (A good answer: We stay quiet and listen.)\nIf your child is bored or stuck: Let him choose his own clothes and pack them himself. If you cannot go to the mosque, get ready all the same and sit together.",
+      "targets": [
+        {
+          "activityId": "demo-fri-jumuah",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "929ca8717c06e47e",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Zayd washes and dresses. On the way, or at the table, you each send a blessing on the Prophet, peace and blessings be upon him, ten times, counting on fingers. Agree on a quiet sign for when he needs you during the talk.",
+      "targets": [
+        {
+          "activityId": "demo-fri-jumuah",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "c8fa3f2c798c25ed",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Wash or bathe.",
+      "targets": [
+        {
+          "activityId": "demo-fri-jumuah",
+          "field": "audioOverrides",
+          "key": "en|Wash or bathe."
+        }
+      ]
+    },
+    {
+      "id": "5b4f8e924fa76e10",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Clean your teeth.",
+      "targets": [
+        {
+          "activityId": "demo-fri-jumuah",
+          "field": "audioOverrides",
+          "key": "en|Clean your teeth."
+        }
+      ]
+    },
+    {
+      "id": "e01c24dae9f2832c",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Put on clean clothes.",
+      "targets": [
+        {
+          "activityId": "demo-fri-jumuah",
+          "field": "audioOverrides",
+          "key": "en|Put on clean clothes."
+        }
+      ]
+    },
+    {
+      "id": "1b0b1aa283670eff",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Send blessings on the Prophet, peace and blessings be upon him, ten times.",
+      "targets": [
+        {
+          "activityId": "demo-fri-jumuah",
+          "field": "audioOverrides",
+          "key": "en|Send blessings on the Prophet ﷺ ten times."
+        }
+      ]
+    },
+    {
+      "id": "558c6b44965c3743",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "At the mosque or at home, sit quietly and listen for one good thing.",
+      "targets": [
+        {
+          "activityId": "demo-fri-jumuah",
+          "field": "audioOverrides",
+          "key": "en|At the mosque or at home, sit quietly and listen for one good thing."
+        }
+      ]
+    },
+    {
+      "id": "88eada7f6a8517a1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: A small blanket. Think of one good thing you can honestly say about your child.\nSay: Today we meet Khadijah (may Allah be pleased with her). She was the wife of the Prophet, peace and blessings be upon him. Then say: When he was frightened, she did not laugh and she did not run. She comforted him.\nAsk:\nWhat did he ask for when he came home? (A good answer: To be covered.)\nWhat good things did she remind him of? (A good answer: Keeping family ties, helping the poor, welcoming guests, helping people in trouble.)\nHow can you comfort someone? (A good answer: Sit close, bring a blanket, say something kind and true.)\nIf your child is bored or stuck: Play it: you pretend to be worried and he fetches the blanket and says one kind true thing.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "c1583008df95f3c8",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Read the story. Wrap the blanket round Zayd and tell him two good things you have seen him do. Then swap, and let him do the same for you.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "e02911ebba2a10c7",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "One day the Prophet, peace and blessings be upon him, came home from the cave of Hira with his heart beating fast. Something very great had happened. The first words of the Qur'an had been sent to him. He asked to be covered.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|One day the Prophet ﷺ came home from the cave of Hira with his heart beating fast. Something very great had happened. The first words of the Qur'an had been sent to him. He asked to be covered."
+        }
+      ]
+    },
+    {
+      "id": "6045b927e7a1ccbd",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "His wife Khadijah (may Allah be pleased with her) covered him until he felt calm. He told her everything.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|His wife Khadijah (may Allah be pleased with her) covered him until he felt calm. He told her everything."
+        }
+      ]
+    },
+    {
+      "id": "1cc836a6117ad334",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "She told him that Allah would never let him down. She reminded him that he took care of his family, helped poor people, welcomed guests and helped people in trouble.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|She told him that Allah would never let him down. She reminded him that he took care of his family, helped poor people, welcomed guests and helped people in trouble."
+        }
+      ]
+    },
+    {
+      "id": "9e8e374b771cac80",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "speak": "A good friend comforts, and reminds us of the good we do.",
+      "targets": []
+    },
+    {
+      "id": "5e504d97f3bfdbc1",
+      "lang": "en",
+      "kind": "story",
+      "voice": "Kore",
+      "composeFrom": [
+        "e02911ebba2a10c7",
+        "6045b927e7a1ccbd",
+        "1cc836a6117ad334",
+        "9e8e374b771cac80"
+      ],
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|One day the Prophet ﷺ came home from the cave of Hira with his heart beating fast. Something very great had happened. The first words of the Qur'an had been sent to him. He asked to be covered. His wife Khadijah (may Allah be pleased with her) covered him until he felt calm. He told her everything. She told him that Allah would never let him down. She reminded him that he took care of his family, helped poor people, welcomed guests and helped people in trouble. A good friend comforts, and reminds us of the good we do."
+        }
+      ]
+    },
+    {
+      "id": "fe83e450c5e3a3bd",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Who comforts you when you are scared?",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Who comforts you when you are scared?"
+        }
+      ]
+    },
+    {
+      "id": "4a512bf37d1de8b7",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Which of those four good things could we do this week?",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Which of those four good things could we do this week?"
+        }
+      ]
+    },
+    {
+      "id": "c1685cb51f2bdd58",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Keep the telling calm and warm.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Keep the telling calm and warm."
+        }
+      ]
+    },
+    {
+      "id": "870462ceca951a39",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "Choose one of the four good deeds and plan it together today.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Choose one of the four good deeds and plan it together today."
+        }
+      ]
+    },
+    {
+      "id": "72595107d735e314",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "He may ask about the cave. Say: we will hear that story fully in week three.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|He may ask about the cave. Say: we will hear that story fully in week three."
+        }
+      ]
+    },
+    {
+      "id": "768b189aff109f73",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "You knew just how to make me feel better.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|You knew just how to make me feel better."
+        }
+      ]
+    },
+    {
+      "id": "c0a7315c31b2a8aa",
+      "lang": "en",
+      "kind": "tips",
+      "voice": "Kore",
+      "speak": "You noticed I was tired. Thank you.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|You noticed I was tired. Thank you."
+        }
+      ]
+    },
+    {
+      "id": "6ff84de1116374d1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: Two chairs. You take one part, your child takes the other.\nSay: We will have a little talk about Khadijah (may Allah be pleased with her). Then you can change it.\nAsk:\nWhat did the angel Jibril bring to her? (A good answer: Greetings from Allah, and news of a home in Paradise.)\nHow did the Prophet, peace and blessings be upon him, show he remembered her? (A good answer: He spoke of her often and sent food to her friends.)\nIf your child is bored or stuck: Let him only listen to the first time and join in the second time.",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "3b324a38c392ed50",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "You read the parent lines and Zayd reads or repeats the child lines. Then ask him to think of a friend of a person he loves, and something he could give them.",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "1ab64c04e8faaad1",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Kore",
+      "speak": "Did you know that Allah sent greetings to Khadijah, may Allah be pleased with her?",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Did you know that Allah sent greetings to Khadijah, may Allah be pleased with her?"
+        }
+      ]
+    },
+    {
+      "id": "31cc7f9a349fa202",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Puck",
+      "speak": "Greetings from Allah? How?",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Greetings from Allah? How?"
+        }
+      ]
+    },
+    {
+      "id": "11cd456cae2fc2f9",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Kore",
+      "speak": "The angel Jibril told the Prophet, peace and blessings be upon him, to pass them on, with news of a home in Paradise.",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "audioOverrides",
+          "key": "en|The angel Jibril told the Prophet ﷺ to pass them on, with news of a home in Paradise."
+        }
+      ]
+    },
+    {
+      "id": "24fda1f91f77f9a5",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Puck",
+      "speak": "What is that home like?",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "audioOverrides",
+          "key": "en|What is that home like?"
+        }
+      ]
+    },
+    {
+      "id": "4669b78a4d058d46",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Kore",
+      "speak": "A peaceful one, with no noise and no tiredness.",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "audioOverrides",
+          "key": "en|A peaceful one, with no noise and no tiredness."
+        }
+      ]
+    },
+    {
+      "id": "7169bf3407a84fcf",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Puck",
+      "speak": "Did the Prophet, peace and blessings be upon him, remember her after she died?",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Did the Prophet ﷺ remember her after she died?"
+        }
+      ]
+    },
+    {
+      "id": "79f9744c177a1139",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Kore",
+      "speak": "Yes. He often spoke of her, and he sent food to her friends.",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Yes. He often spoke of her, and he sent food to her friends."
+        }
+      ]
+    },
+    {
+      "id": "b9427c10ed2cb1d0",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Puck",
+      "speak": "Then I will take a plate of food to our neighbour, Grandma's friend.",
+      "targets": [
+        {
+          "activityId": "demo-thu-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Then I will take a plate of food to our neighbour, Grandma's friend."
+        }
+      ]
+    },
+    {
+      "id": "86e96f212e3f7c61",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Get ready: The map from Tuesday, the Seerah book page and a warm drink. Invite whoever is at home.\nSay: This week we went from an empty valley to a woman who comforted the Prophet, peace and blessings be upon him. Then say: You be the teacher and we will be your pupils.\nAsk:\nWhich story did you like best? (A good answer: Any story, with one thing that happened in it.)\nWhat good thing did you do because of this week? (A good answer: One real action, however small.)\nIf your child is bored or stuck: Hold up one thing at a time, the box, the map, the blanket, and let it remind him.",
+      "targets": [
+        {
+          "activityId": "demo-fri-retell",
+          "field": "narration",
+          "key": "parentInstructions"
+        }
+      ]
+    },
+    {
+      "id": "0bbf8691d507dea8",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Kore",
+      "speak": "Zayd shows the map and says where the elephant came from. He tells one thing Khadijah did. You write his best sentence on a card and keep it in the Seerah book.",
+      "targets": [
+        {
+          "activityId": "demo-fri-retell",
+          "field": "narration",
+          "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "5025652c80424a5d",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Kore",
+      "speak": "Teacher, where does our story begin?",
+      "targets": [
+        {
+          "activityId": "demo-fri-retell",
+          "field": "audioOverrides",
+          "key": "en|Teacher, where does our story begin?"
+        }
+      ]
+    },
+    {
+      "id": "4d2e9247161b5e85",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Puck",
+      "speak": "In a dry valley called Makkah.",
+      "targets": [
+        {
+          "activityId": "demo-fri-retell",
+          "field": "audioOverrides",
+          "key": "en|In a dry valley called Makkah."
+        }
+      ]
+    },
+    {
+      "id": "2e6579f30f34241d",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Kore",
+      "speak": "Who did Allah stop before it reached the Ka'bah?",
+      "targets": [
+        {
+          "activityId": "demo-fri-retell",
+          "field": "audioOverrides",
+          "key": "en|Who did Allah stop before it reached the Ka'bah?"
+        }
+      ]
+    },
+    {
+      "id": "9c281b298ac56431",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Puck",
+      "speak": "The elephant and the army.",
+      "targets": [
+        {
+          "activityId": "demo-fri-retell",
+          "field": "audioOverrides",
+          "key": "en|The elephant and the army."
+        }
+      ]
+    },
+    {
+      "id": "7fc37fac2e3944b0",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Kore",
+      "speak": "And what did Khadijah, may Allah be pleased with her, teach you?",
+      "targets": [
+        {
+          "activityId": "demo-fri-retell",
+          "field": "audioOverrides",
+          "key": "en|And what did Khadijah, may Allah be pleased with her, teach you?"
+        }
+      ]
+    },
+    {
+      "id": "b22fcb67baffcaad",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Puck",
+      "speak": "To comfort someone and remind them of the good they do.",
+      "targets": [
+        {
+          "activityId": "demo-fri-retell",
+          "field": "audioOverrides",
+          "key": "en|To comfort someone and remind them of the good they do."
+        }
+      ]
+    },
+    {
+      "id": "3d52c9d5c478e8d2",
+      "lang": "en",
+      "kind": "dialogue",
+      "voice": "Kore",
+      "speak": "Thank you, teacher. I learned something too.",
+      "targets": [
+        {
+          "activityId": "demo-fri-retell",
+          "field": "audioOverrides",
+          "key": "en|Thank you, teacher. I learned something too."
+        }
+      ]
+    }
+  ]
+}

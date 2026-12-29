@@ -1,0 +1,392 @@
+// Turns content/demo-family into database documents, a voiceover manifest and
+// SOURCES.md, and checks them. Pure apart from reading the two JSON files.
+import { readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { contentKindForType, isContentEmpty, looksLikeComputationProblem } from "../agents/activityContent.js";
+import * as content from "../../content/demo-family/index.mjs";
+
+export { content };
+export const FAMILY_ID = "demo-family";
+export const CHILD_ID = "demo-child";
+export const CURRICULUM_ID = "demo-curriculum";
+export const CONTENT_DIR = new URL("../../content/demo-family/", import.meta.url);
+
+const readJson = (name, fallback) => {
+  const url = new URL(name, CONTENT_DIR);
+  return existsSync(url) ? JSON.parse(readFileSync(url, "utf8")) : fallback;
+};
+export const loadQuran = () => readJson("quran.json", { verses: {} });
+export const loadAudio = () => readJson("audio.json", {});
+
+// ── Qur'an ───────────────────────────────────────────────────────────────────
+const pad3 = (n) => String(n).padStart(3, "0");
+export const verseAudioUrl = (s, a) => `https://everyayah.com/data/Alafasy_128kbps/${pad3(s)}${pad3(a)}.mp3`;
+export const wordAudioUrl = (s, a, w) => `https://audio.qurancdn.com/wbw/${pad3(s)}_${pad3(a)}_${pad3(w)}.mp3`;
+
+// The source puts the Bismillah in front of verse 1 of every surah but
+// Al-Fatihah and At-Tawbah. The word recordings of that verse do not include it,
+// so those four words borrow the recordings of 1:1 and the count restarts.
+export function buildVerse(key, source) {
+  const [surah, ayah] = key.split(":").map(Number);
+  const tokens = source.arabic.split(/\s+/).filter(Boolean);
+  const translit = String(source.transliteration || "").split(/\s+/).filter(Boolean);
+  const lead = ayah === 1 && surah !== 1 && surah !== 9 ? 4 : 0;
+  const glosses = [...(lead ? content.BISMILLAH_WORDS : []), ...(content.WORDS[key] || [])];
+  return {
+    surah,
+    ayah,
+    arabic: source.arabic,
+    transliteration: source.transliteration || "",
+    translation: `${content.MEANING_LABEL}: ${content.MEANINGS[key]}`,
+    audioUrl: verseAudioUrl(surah, ayah),
+    words: tokens.map((arabic, i) => ({
+      arabic,
+      transliteration: !lead && translit.length === tokens.length ? translit[i] : "",
+      en: glosses[i] || "",
+      audioUrl: i < lead ? wordAudioUrl(1, 1, i + 1) : wordAudioUrl(surah, ayah, i - lead + 1),
+    })),
+  };
+}
+
+function contentWithQuran(c, quran) {
+  if (c.kind !== "quran_reading") return structuredClone(c);
+  return {
+    ...c,
+    quran: {
+      ...c.quran,
+      textSource: "alquran.cloud",
+      verses: c.quran.verses.map((key) => {
+        if (!quran.verses[key]) throw new Error(`Verse ${key} is missing from quran.json (run --fetch-quran)`);
+        return buildVerse(key, quran.verses[key]);
+      }),
+    },
+  };
+}
+
+// ── Voiceovers ───────────────────────────────────────────────────────────────
+export const MAX_KEY_BYTES = 1400; // Firestore field names stop at 1500 bytes
+export const NARRATOR = "Kore";
+const DIALOGUE_VOICES = ["Kore", "Puck"]; // same order the app gives speakers
+
+// Must match web/src/lib/ttsOverrides.js and ActivityContent.vue.
+export const overrideKey = (text, lang = "en") => `${lang}|${String(text || "").normalize("NFC").trim()}`;
+export const splitSentences = (t) => (t.match(/[^.!?؟۔]+[.!?؟۔]*/g) || [t]).map((s) => s.trim()).filter(Boolean);
+
+// What the voice should say for a text on screen.
+export function spokenText(text) {
+  return String(text)
+    .replace(/\s*ﷺ/g, ", peace and blessings be upon him,")
+    .replace(/,([.,!?:;’'”])/g, "$1")
+    .replace(/^\s*(\d+)\n\s*([+-])\s*(\d+)\n—+\s*$/, (_, a, op, b) => `${a} ${op} ${b} = ?`)
+    .replace(/(\d) \+ (\d)/g, "$1 plus $2")
+    .replace(/(\d) - (\d)/g, "$1 minus $2")
+    .replace(/(\d) ÷ (\d)/g, "$1 divided by $2")
+    .replace(/= \?/g, "equals what?")
+    .replace(/^• /gm, "")
+    .replace(/[“”]/g, "")
+    .replace(/\n+/g, "\n")
+    .trim();
+}
+
+export function buildManifest(activities) {
+  const clips = new Map();
+  const record = (text, kind, voice = NARRATOR) => {
+    const speak = spokenText(text);
+    const id = createHash("sha1").update(`${voice}|${speak}`).digest("hex").slice(0, 16);
+    if (!clips.has(id)) clips.set(id, { id, lang: "en", kind, voice, speak, targets: [] });
+    return clips.get(id);
+  };
+  const join = (parts) => {
+    if (parts.length === 1) return parts[0];
+    const id = createHash("sha1").update(parts.map((p) => p.id).join("+")).digest("hex").slice(0, 16);
+    if (!clips.has(id)) clips.set(id, { id, lang: "en", kind: parts[0].kind, voice: parts[0].voice, composeFrom: parts.flatMap((p) => p.composeFrom || [p.id]), targets: [] });
+    return clips.get(id);
+  };
+  const skipped = [];
+  for (const a of activities) {
+    const show = (clip, text) => {
+      const key = overrideKey(text);
+      if (Buffer.byteLength(key) > MAX_KEY_BYTES) { skipped.push(`${a.id}: ${key.slice(0, 60)}…`); return clip; }
+      if (!clip.targets.some((t) => t.activityId === a.id && t.key === key)) clip.targets.push({ activityId: a.id, field: "audioOverrides", key });
+      return clip;
+    };
+    const say = (text, kind, voice) => show(record(text, kind, voice), text);
+    for (const field of ["parentInstructions", "exampleWalkthrough"]) {
+      record(a[field], "instructional").targets.push({ activityId: a.id, field: "narration", key: field });
+    }
+    const c = a.content;
+    if (c.kind === "story") {
+      const paragraphs = c.story.paragraphs.map((p) => {
+        // Sentences are recorded once; paragraph and story are stitched from them.
+        const parts = splitSentences(p).map((s) => say(s, "story"));
+        return show(join(parts), p);
+      });
+      show(join(paragraphs), c.story.paragraphs.join(" "));
+      c.story.vocab.forEach((v) => say(v.word, "vocab"));
+    } else if (c.kind === "tips") {
+      const { story, discussionQuestions, tips, watchFor, encourage } = c.tips;
+      const parts = story.paragraphs.map((p) => say(p, "story"));
+      parts.push(record(story.moral, "story"));
+      show(join(parts), [...story.paragraphs, story.moral].join(" "));
+      [...discussionQuestions, ...tips, ...watchFor, ...encourage].forEach((t) => say(t, "tips"));
+    } else if (c.kind === "problems") {
+      c.problems.forEach((p) => say(p.question, "instructional"));
+    } else if (c.kind === "steps") {
+      c.worksheet.steps.forEach((s) => say(s.instruction, "instructional"));
+    } else if (c.kind === "dialogue") {
+      const speakers = [...new Set(c.dialogue.turns.map((t) => t.speaker))];
+      c.dialogue.turns.forEach((t) => say(t.text, "dialogue", DIALOGUE_VOICES[speakers.indexOf(t.speaker) % DIALOGUE_VOICES.length]));
+    }
+  }
+  return { clips: [...clips.values()], skipped };
+}
+
+// Gemini TTS through the Batch API, USD per million tokens.
+// https://ai.google.dev/gemini-api/docs/pricing (read 29 December 2026)
+export const PRICING_URL = "https://ai.google.dev/gemini-api/docs/pricing";
+export const BATCH_PRICES = {
+  "gemini-3.8-flash-tts": { until2026: { input: 0.25, output: 4.5 }, from2027: { input: 0.5, output: 9 } },
+  "gemini-3.8-flash-lite-tts": { until2026: { input: 0.25, output: 3 }, from2027: { input: 0.5, output: 6 } },
+};
+
+// About 15 characters a second of speech, 25 audio tokens a second.
+export function estimateCost(clips) {
+  const recorded = clips.filter((c) => c.speak);
+  const characters = recorded.reduce((n, c) => n + c.speak.length, 0);
+  const inputTokens = Math.ceil(characters / 4) + recorded.length * 40; // style note per clip
+  const audioSeconds = Math.round(characters / 15);
+  const outputTokens = audioSeconds * 25;
+  const usd = {};
+  for (const [model, periods] of Object.entries(BATCH_PRICES)) {
+    usd[model] = Object.fromEntries(Object.entries(periods).map(([k, r]) => [k, +((inputTokens * r.input + outputTokens * r.output) / 1e6).toFixed(3)]));
+  }
+  return { clips: recorded.length, stitched: clips.length - recorded.length, characters, audioSeconds, inputTokens, outputTokens, usd };
+}
+
+// ── Documents ────────────────────────────────────────────────────────────────
+const at = (date, minutes = 0) => new Date(Date.parse(`${date}T09:00:00Z`) + minutes * 60000);
+const START = "2026-01-01";
+
+export function buildDocuments({ quran = loadQuran(), audio = loadAudio() } = {}) {
+  const root = `families/${FAMILY_ID}`;
+  const docs = [];
+  const put = (path, data) => docs.push({ path: path ? `${root}/${path}` : root, data });
+  const activities = content.ACTIVITIES.map((a, i) => {
+    const day = content.BLOCKS.find((b) => b.activityId === a.id)?.date;
+    return { ...a, complexityRank: content.WEEK.indexOf(day) + 1, content: contentWithQuran(a.content, quran), order: i };
+  });
+  const manifest = buildManifest(activities);
+
+  put("", { ...content.FAMILY, createdAt: at(START), updatedAt: at(START) });
+  put("profile/family", { ...content.PROFILE, updatedAt: at(START), updatedBy: "demo" });
+  put("meta/app", { seeded: true, demo: true, timezone: "Europe/London", createdAt: at(START) });
+  content.GUARDIANS.forEach(({ id, ...g }, i) => put(`guardians/${id}`, { ...g, createdAt: at(START, i) }));
+  content.CHILDREN.forEach(({ id, ...c }, i) => put(`children/${id}`, { ...c, createdAt: at(START, i) }));
+
+  put(`curriculum/${CURRICULUM_ID}`, {
+    ...content.CURRICULUM_DOC,
+    guidingLightSnapshot: content.PROFILE.guidingLight,
+    subjectCount: content.SUBJECT_DOCS.length,
+    createdAt: at(START),
+    createdBy: "demo",
+  });
+  content.SUBJECT_DOCS.forEach(({ id, ...s }, i) => {
+    put(`curriculum/${CURRICULUM_ID}/subjects/${id}`, { ...s, createdAt: at(START, i) });
+    put(`subjectPlans/${id}`, {
+      subjectId: id,
+      subjectName: s.name,
+      planVersion: 1,
+      coverage: s.contentOutline,
+      activities: content.BLOCKS.map((b) => activities.find((a) => a.id === b.activityId))
+        .filter((a) => a?.subjectId === id)
+        .map((a) => ({ activityId: a.id, title: a.title, rank: a.complexityRank, objective: a.content.instructions, buildsOn: "", keyContent: "" })),
+      generatedAt: at(START),
+    });
+  });
+
+  for (const { id, sources, order, ...a } of activities) {
+    const overrides = {};
+    const narration = {};
+    for (const clip of manifest.clips) {
+      const saved = audio[clip.id];
+      if (!saved) continue;
+      for (const t of clip.targets) {
+        if (t.activityId !== id) continue;
+        (t.field === "narration" ? narration : overrides)[t.key] = saved;
+      }
+    }
+    put(`activities/${id}`, {
+      ...a,
+      audioOverrides: overrides,
+      ...(Object.keys(narration).length ? { narration } : {}),
+      contentGeneratedAt: at(START),
+      createdAt: at(START, order),
+      createdBy: "demo",
+    });
+  }
+
+  for (const date of content.WEEK.slice(0, 5)) put(`calendarDays/${date}`, { date, createdAt: at(date) });
+  content.BLOCKS.forEach(({ date, id, activityId, scheduledTime, status }, i) => {
+    const a = activities.find((x) => x.id === activityId) || {};
+    put(`calendarDays/${date}/blocks/${id}`, {
+      activityId,
+      activityTitle: a.title || "",
+      subject: a.subject || "",
+      subjectId: a.subjectId || "",
+      type: a.type || "",
+      complexityRank: a.complexityRank || 1,
+      coopMode: false,
+      targetChildren: [CHILD_ID],
+      durationMinutes: a.durationMinutes || 0,
+      scheduledTime,
+      notes: "",
+      status,
+      createdBy: "demo",
+      createdAt: at(date, i),
+    });
+  });
+
+  content.SCORES.forEach(({ id, date, ...s }) => put(`scores/${id}`, {
+    ...s, childId: CHILD_ID, coopMode: false, drivingChildId: null, sharedSuccess: false, scoredBy: "demo", scoredAt: at(date, 180),
+  }));
+  content.OBSERVATIONS.forEach(({ id, date, ...o }) => put(`observations/${id}`, { ...o, childId: CHILD_ID, authorUid: "demo", createdAt: at(date, 240) }));
+
+  return { docs, activities, manifest };
+}
+
+// ── Checks ───────────────────────────────────────────────────────────────────
+const ALLOWED_PREFIX = /^families\/demo-family($|\/(profile|meta|guardians|children|curriculum|subjectPlans|activities|calendarDays|scores|observations)\/)/;
+const REF = /^(quran:\d+:\d+(-\d+)?|(bukhari|muslim):\d+|sirah:ibn-hisham|alquran:quran-uthmani|audio:(everyayah|qurancdn)|own)$/;
+
+function walk(value, visit, key = "") {
+  visit(value, key);
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    for (const [k, v] of Object.entries(value)) walk(v, visit, k);
+  }
+}
+
+export function validate({ docs, activities, manifest }) {
+  const errors = [];
+  const fail = (msg) => errors.push(msg);
+  const ids = new Set();
+  for (const { path, data } of docs) {
+    if (!ALLOWED_PREFIX.test(path)) fail(`path outside the demo family: ${path}`);
+    if (ids.has(path)) fail(`duplicate document: ${path}`);
+    ids.add(path);
+    walk(data, (v, k) => {
+      if (v === undefined) fail(`${path}: undefined value at ${k}`);
+      if (/^(email|phone|uid|ownerUid|members|image|imageUrl|imageSubject|imagePrompt|billing|subscription)$/i.test(k)) fail(`${path}: field "${k}" is not allowed`);
+      if (typeof v === "string") {
+        // Verses, meanings and audio addresses are checked separately.
+        if (/[\w.+-]+@[\w-]+\.\w+/.test(v) || (!v.startsWith("http") && /\+?\d[\d ]{8,}\d/.test(v))) fail(`${path}: looks like contact details: ${v.slice(0, 60)}`);
+        if (/\b(Muhammad|[Tt]he Prophet|our Prophet)\b(?! ﷺ)/.test(v)) fail(`${path}: "${k}" names the Prophet without ﷺ: ${v.slice(0, 80)}`);
+      }
+    });
+  }
+
+  const byId = new Map(activities.map((a) => [a.id, a]));
+  for (const a of activities) {
+    for (const f of ["id", "title", "type", "subjectId", "subject", "durationMinutes", "parentInstructions", "exampleWalkthrough", "content"]) {
+      if (!a[f]) fail(`${a.id}: missing ${f}`);
+    }
+    for (const part of ["Get ready:", "Say:", "Ask:", "bored or stuck:"]) if (!a.parentInstructions.includes(part)) fail(`${a.id}: parent instructions lack "${part}"`);
+    if (a.content.kind !== contentKindForType(a.type)) fail(`${a.id}: content kind ${a.content.kind} does not fit type ${a.type}`);
+    if (isContentEmpty(a.content)) fail(`${a.id}: empty content`);
+    walk(a.content, (v, k) => { if (v === "" && k !== "detail" && k !== "transliteration") fail(`${a.id}: empty "${k}"`); });
+    if (!content.SUBJECT_DOCS.some((s) => s.id === a.subjectId)) fail(`${a.id}: unknown subject`);
+    if (!a.sources?.length) fail(`${a.id}: no sources`);
+    for (const s of a.sources || []) for (const r of s.refs) if (!REF.test(r)) fail(`${a.id}: bad reference ${r}`);
+    for (const p of a.content.problems || []) if (!looksLikeComputationProblem(p.question)) fail(`${a.id}: not a calculation: ${p.question}`);
+    for (const p of a.content.story?.paragraphs || []) {
+      if (splitSentences(p).some((s) => !/^[A-Z]/.test(s))) fail(`${a.id}: a sentence splits badly in: ${p.slice(0, 60)}`);
+    }
+    for (const v of a.content.quran?.verses || []) {
+      const expected = (content.WORDS[`${v.surah}:${v.ayah}`]?.length || 0) + (v.ayah === 1 && v.surah !== 1 ? 4 : 0);
+      if (v.words.length !== expected) fail(`${a.id}: ${v.surah}:${v.ayah} has ${v.words.length} words but ${expected} meanings`);
+      if (!content.MEANINGS[`${v.surah}:${v.ayah}`]) fail(`${a.id}: no meaning for ${v.surah}:${v.ayah}`);
+    }
+  }
+
+  const used = new Set();
+  for (const b of content.BLOCKS) {
+    if (!byId.has(b.activityId)) fail(`block ${b.id}: unknown activity ${b.activityId}`);
+    if (!content.WEEK.includes(b.date)) fail(`block ${b.id}: date outside the template week`);
+    used.add(b.activityId);
+  }
+  for (const id of byId.keys()) if (!used.has(id)) fail(`${id}: not on the calendar`);
+  for (const date of content.WEEK.slice(0, 5)) {
+    const day = content.BLOCKS.filter((b) => b.date === date);
+    if (day.length !== 4) fail(`${date}: expected 4 blocks, found ${day.length}`);
+    let end = "";
+    for (const b of day) {
+      const [h, m] = b.scheduledTime.split(":").map(Number);
+      const start = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+      if (start < end) fail(`${date}: ${b.id} overlaps the block before it`);
+      const total = h * 60 + m + (byId.get(b.activityId)?.durationMinutes || 0);
+      end = `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+    }
+  }
+  for (const r of [...content.SCORES, ...content.OBSERVATIONS]) if (!byId.has(r.activityId)) fail(`${r.id}: unknown activity`);
+  for (const s of content.SUBJECT_DOCS) if (s.weekPlan.length !== 12 || s.weekPlan.some((w, i) => w.week !== i + 1)) fail(`${s.id}: the plan is not twelve weeks`);
+  for (const c of manifest.clips) {
+    if (/[؀-ۿ]/.test(c.speak || "")) fail(`clip ${c.id}: Arabic text in a narration clip`);
+    for (const part of c.composeFrom || []) if (!manifest.clips.some((x) => x.id === part && x.speak)) fail(`clip ${c.id}: cannot be stitched`);
+  }
+  return errors;
+}
+
+// ── SOURCES.md ───────────────────────────────────────────────────────────────
+function refLink(ref) {
+  const [kind, a, b] = ref.split(":");
+  if (kind === "quran") return `[Qur'an ${a}:${b}](https://quran.com/${a}/${b})`;
+  if (kind === "bukhari") return `[Sahih al-Bukhari ${a}](https://sunnah.com/bukhari:${a})`;
+  if (kind === "muslim") return `[Sahih Muslim ${a}](https://sunnah.com/muslim:${a})`;
+  if (kind === "sirah") return "[Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)";
+  if (kind === "alquran") return "[AlQuran.Cloud, quran-uthmani](https://api.alquran.cloud/v1/quran/quran-uthmani)";
+  if (kind === "audio") return a === "everyayah" ? "[EveryAyah, Alafasy](https://everyayah.com)" : "[Quran.com word audio](https://quran.com)";
+  return "written by us";
+}
+
+export function sourcesMarkdown() {
+  const out = [
+    "# Sources for the public example family",
+    "",
+    "Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sources` beside each activity, not this file.",
+    "",
+    "## For a human scholar to check",
+    "",
+    ...SCHOLAR_POINTS.map((p, i) => `${i + 1}. ${p}`),
+    "",
+    "## How references were checked",
+    "",
+    "- Qur'an Arabic is copied by program from AlQuran.Cloud (`quran-uthmani`) and compared again with `--check-online`.",
+    "- Hadith numbers follow sunnah.com. The wording was read from the open dataset [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api), because sunnah.com refuses automated requests; please open the links to confirm.",
+    "- Sirah reports are labelled as such. They were not checked against a page of a printed edition, and many of the childhood reports have weak chains.",
+    "- English under the verses is our own plain meaning, so no translation licence is used.",
+    "",
+    "## By activity",
+  ];
+  for (const a of content.ACTIVITIES) {
+    out.push("", `### ${a.title} (\`${a.id}\`)`, "");
+    for (const s of a.sources) out.push(`- ${s.claim} — ${s.refs.map(refLink).join("; ")}`);
+  }
+  out.push("", "## The twelve-week plan");
+  for (const s of content.SUBJECT_DOCS) {
+    out.push("", `### ${s.name}`, "");
+    for (const w of s.weekPlan) {
+      const refs = w.reference.split(",").map((r) => r.trim()).filter(Boolean).map((r) => (r === "sirah" ? "sirah:ibn-hisham" : r));
+      out.push(`- Week ${w.week}, ${w.title} — ${refs.length ? refs.map(refLink).join("; ") : "revision week"}`);
+    }
+  }
+  return out.join("\n") + "\n";
+}
+
+export const SCHOLAR_POINTS = [
+  "Sirah reports used as history: Abrahah and the elephant's behaviour, the Year of the Elephant birth, Abdullah's death before the birth, Aminah, Halimah, Abd al-Muttalib and Abu Talib. Several have weak chains.",
+  "Our plain meanings of Al-Fatihah and Al-Fil, and the one-line word meanings, especially 1:3, 1:4 and 1:7.",
+  "The Friday activity says to bathe and dress clean. Sahih al-Bukhari 880 calls the bath compulsory for adults and scholars differ on the ruling; we give no ruling.",
+  "The twelve Companions chosen, and telling their lives by one quality each. Muslim traditions differ in how they speak of some Companions.",
+  "We say the parents and child may draw places and animals but no prophet. We draw no people in the stories at all.",
+  "Adam and the Garden is told briefly from 7:19-23; check the wording about Shaytan and repentance.",
+  "Weeks 2 to 12 are an outline only. Every story there still needs writing and checking.",
+];
