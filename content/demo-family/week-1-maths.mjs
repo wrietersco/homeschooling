@@ -128,7 +128,7 @@ export const MATHS_ACTIVITIES = [
       ["Washing takes 10 minutes and dressing takes 5 minutes. 10 + 5 = ?", "15 minutes", "10+5", "Start at 10 and count on 5.", "10 and 5 is 15."],
       ["Half an hour is 30 minutes. Two half hours: 30 + 30 = ?", "60 minutes", "30+30", "Count in tens.", "60 minutes is one hour."],
       ["A week has 7 days. Two weeks: 7 + 7 = ?", "14 days", "7+7", "Use two hands and count.", "7 and 7 is 14."],
-      ["Lunch is at 1 o'clock and it is now 11 o'clock in the morning. 13 - 11 = ? hours to wait", "2 hours", "13-11", "Turn the hand from 11 to 1.", "11 to 12 is one hour, 12 to 1 is another."],
+      ["It is 11 o'clock. Lunch is at 1 o'clock. Count on from 11 to 1. How many hours is that?", "2 hours", "clock:11>1", "Turn the short hand and count each jump.", "11 to 12 is one hour, 12 to 1 is another."],
     ]),
   }),
 ];

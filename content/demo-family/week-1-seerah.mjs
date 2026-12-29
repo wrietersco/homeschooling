@@ -77,7 +77,7 @@ export const SEERAH_ACTIVITIES = [
       [
         "The books of the Seerah tell us about a ruler in Yemen named Abrahah. He wanted to knock down the Ka'bah. He set off with a big army, and with them came a huge elephant.",
         "When they came near Makkah, the elephant knelt down. When they turned it another way, it got up and walked. When they turned it to the Ka'bah, it would not go. Allah had stopped it.",
-        "Then Allah sent birds, flock after flock, throwing small stones of baked clay. The army was beaten, and the House stayed safe. People called that time the Year of the Elephant. In that year, Muhammad ﷺ was born.",
+        "Then Allah sent birds, flock after flock, throwing small stones of baked clay. The army was beaten, for Allah chose to protect His House. People called that time the Year of the Elephant. In that year, Muhammad ﷺ was born.",
       ],
       [
         ["army", "many people who have come to fight"],

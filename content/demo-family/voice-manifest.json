@@ -7,35 +7,35 @@
   "totals": {
     "clips": 210,
     "stitched": 25,
-    "characters": 25624,
-    "audioSeconds": 1745,
-    "inputTokens": 14806,
-    "outputTokens": 43625,
+    "characters": 25682,
+    "audioSeconds": 1749,
+    "inputTokens": 14821,
+    "outputTokens": 43725,
     "usd": {
       "gemini-3.8-flash-tts": {
-        "until2026": 0.2,
-        "from2027": 0.4
+        "until2026": 0.2005,
+        "from2027": 0.4009
       },
       "gemini-3.8-flash-lite-tts": {
-        "until2026": 0.1346,
-        "from2027": 0.2692
+        "until2026": 0.1349,
+        "from2027": 0.2698
       }
     },
     "english": {
       "clips": 188,
       "stitched": 25,
-      "characters": 25532,
-      "audioSeconds": 1712,
-      "inputTokens": 13903,
-      "outputTokens": 42800,
+      "characters": 25590,
+      "audioSeconds": 1716,
+      "inputTokens": 13918,
+      "outputTokens": 42900,
       "usd": {
         "gemini-3.8-flash-tts": {
-          "until2026": 0.1961,
-          "from2027": 0.3922
+          "until2026": 0.1965,
+          "from2027": 0.3931
         },
         "gemini-3.8-flash-lite-tts": {
-          "until2026": 0.1319,
-          "from2027": 0.2638
+          "until2026": 0.1322,
+          "from2027": 0.2644
         }
       }
     },
@@ -62,7 +62,7 @@
       "from2027": 0.0265
     },
     "total": {
-      "until2026": 0.213,
+      "until2026": 0.214,
       "from2027": 0.427
     }
   },
@@ -1065,16 +1065,16 @@
       ]
     },
     {
-      "id": "0b389851a2b166ec",
+      "id": "e60d22487597b490",
       "lang": "en",
       "kind": "story",
       "voice": "Sulafat",
-      "speak": "The army was beaten, and the House stayed safe.",
+      "speak": "The army was beaten, for Allah chose to protect His House.",
       "targets": [
         {
           "activityId": "demo-tue-seerah",
           "field": "audioOverrides",
-          "key": "en|The army was beaten, and the House stayed safe."
+          "key": "en|The army was beaten, for Allah chose to protect His House."
         }
       ]
     },
@@ -1107,13 +1107,13 @@
       ]
     },
     {
-      "id": "3de4aea2f3bfc9e8",
+      "id": "39a9904c176161f7",
       "lang": "en",
       "kind": "story",
       "voice": "Sulafat",
       "composeFrom": [
         "b86edbe082aded1f",
-        "0b389851a2b166ec",
+        "e60d22487597b490",
         "03caa2d5ed7c4375",
         "e687774ff8cf55af"
       ],
@@ -1121,12 +1121,12 @@
         {
           "activityId": "demo-tue-seerah",
           "field": "audioOverrides",
-          "key": "en|Then Allah sent birds, flock after flock, throwing small stones of baked clay. The army was beaten, and the House stayed safe. People called that time the Year of the Elephant. In that year, Muhammad ﷺ was born."
+          "key": "en|Then Allah sent birds, flock after flock, throwing small stones of baked clay. The army was beaten, for Allah chose to protect His House. People called that time the Year of the Elephant. In that year, Muhammad ﷺ was born."
         }
       ]
     },
     {
-      "id": "b6d53b3cf07a4327",
+      "id": "b948811f82d1f7ad",
       "lang": "en",
       "kind": "story",
       "voice": "Sulafat",
@@ -1139,7 +1139,7 @@
         "7a0b9c6ce2811bc3",
         "d250b02071019811",
         "b86edbe082aded1f",
-        "0b389851a2b166ec",
+        "e60d22487597b490",
         "03caa2d5ed7c4375",
         "e687774ff8cf55af"
       ],
@@ -1147,7 +1147,7 @@
         {
           "activityId": "demo-tue-seerah",
           "field": "audioOverrides",
-          "key": "en|The books of the Seerah tell us about a ruler in Yemen named Abrahah. He wanted to knock down the Ka'bah. He set off with a big army, and with them came a huge elephant. When they came near Makkah, the elephant knelt down. When they turned it another way, it got up and walked. When they turned it to the Ka'bah, it would not go. Allah had stopped it. Then Allah sent birds, flock after flock, throwing small stones of baked clay. The army was beaten, and the House stayed safe. People called that time the Year of the Elephant. In that year, Muhammad ﷺ was born."
+          "key": "en|The books of the Seerah tell us about a ruler in Yemen named Abrahah. He wanted to knock down the Ka'bah. He set off with a big army, and with them came a huge elephant. When they came near Makkah, the elephant knelt down. When they turned it another way, it got up and walked. When they turned it to the Ka'bah, it would not go. Allah had stopped it. Then Allah sent birds, flock after flock, throwing small stones of baked clay. The army was beaten, for Allah chose to protect His House. People called that time the Year of the Elephant. In that year, Muhammad ﷺ was born."
         }
       ]
     },
@@ -2460,38 +2460,38 @@
       ]
     },
     {
-      "id": "a8423106719e069a",
+      "id": "b0430cead6eb4ea4",
       "lang": "en",
       "kind": "story",
       "voice": "Sulafat",
-      "speak": "She fed him and cared for him, and he grew strong in the fresh open air.",
+      "speak": "She nursed him and cared for him, and he grew strong in the fresh open air.",
       "targets": [
         {
           "activityId": "demo-wed-reading",
           "field": "audioOverrides",
-          "key": "en|She fed him and cared for him, and he grew strong in the fresh open air."
+          "key": "en|She nursed him and cared for him, and he grew strong in the fresh open air."
         }
       ]
     },
     {
-      "id": "21b889b1c48bcc09",
+      "id": "7ab3755a5b51b3ed",
       "lang": "en",
       "kind": "story",
       "voice": "Sulafat",
       "composeFrom": [
         "05e811cf521804b1",
-        "a8423106719e069a"
+        "b0430cead6eb4ea4"
       ],
       "targets": [
         {
           "activityId": "demo-wed-reading",
           "field": "audioOverrides",
-          "key": "en|The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside. She fed him and cared for him, and he grew strong in the fresh open air."
+          "key": "en|The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside. She nursed him and cared for him, and he grew strong in the fresh open air."
         }
       ]
     },
     {
-      "id": "faa0319ccb2c650e",
+      "id": "33eb6b0464caf37d",
       "lang": "en",
       "kind": "story",
       "voice": "Sulafat",
@@ -2503,13 +2503,13 @@
         "000b4a891034ba0a",
         "4d363f5a549173ad",
         "05e811cf521804b1",
-        "a8423106719e069a"
+        "b0430cead6eb4ea4"
       ],
       "targets": [
         {
           "activityId": "demo-wed-reading",
           "field": "audioOverrides",
-          "key": "en|In Makkah there lived a woman named Aminah. Her husband, Abdullah, died before their baby was born. Then, on a Monday, Aminah had a baby boy. He was named Muhammad ﷺ. The name means the one who is praised. He later told us that he had other names too, and one of them is Ahmad. The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside. She fed him and cared for him, and he grew strong in the fresh open air."
+          "key": "en|In Makkah there lived a woman named Aminah. Her husband, Abdullah, died before their baby was born. Then, on a Monday, Aminah had a baby boy. He was named Muhammad ﷺ. The name means the one who is praised. He later told us that he had other names too, and one of them is Ahmad. The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside. She nursed him and cared for him, and he grew strong in the fresh open air."
         }
       ]
     },
@@ -2770,16 +2770,16 @@
       ]
     },
     {
-      "id": "700fe58dba418379",
+      "id": "b3cbe61eae7e135d",
       "lang": "en",
       "kind": "story",
       "voice": "Sulafat",
-      "speak": "He asked kindly if Anas had gone where he was sent.",
+      "speak": "He asked if Anas had gone where he was sent.",
       "targets": [
         {
           "activityId": "demo-fri-reading",
           "field": "audioOverrides",
-          "key": "en|He asked kindly if Anas had gone where he was sent."
+          "key": "en|He asked if Anas had gone where he was sent."
         }
       ]
     },
@@ -2798,21 +2798,21 @@
       ]
     },
     {
-      "id": "24e89523ff67ead1",
+      "id": "1d31fcc15f495498",
       "lang": "en",
       "kind": "story",
       "voice": "Sulafat",
       "composeFrom": [
         "d926b348a66712a3",
         "62087218c5c29c29",
-        "700fe58dba418379",
+        "b3cbe61eae7e135d",
         "77f5e72942354122"
       ],
       "targets": [
         {
           "activityId": "demo-fri-reading",
           "field": "audioOverrides",
-          "key": "en|Then he felt a hand at the back of his neck. He turned round, and there was the Prophet ﷺ, smiling. He asked kindly if Anas had gone where he was sent. Anas said he was going now."
+          "key": "en|Then he felt a hand at the back of his neck. He turned round, and there was the Prophet ﷺ, smiling. He asked if Anas had gone where he was sent. Anas said he was going now."
         }
       ]
     },
@@ -2862,7 +2862,7 @@
       ]
     },
     {
-      "id": "56bf8478f4a86d3b",
+      "id": "d6a773bf4d478bc9",
       "lang": "en",
       "kind": "story",
       "voice": "Sulafat",
@@ -2872,7 +2872,7 @@
         "6449917a1c019a11",
         "d926b348a66712a3",
         "62087218c5c29c29",
-        "700fe58dba418379",
+        "b3cbe61eae7e135d",
         "77f5e72942354122",
         "df0e39430b75cd36",
         "09383cdc7d6bb3ec"
@@ -2881,7 +2881,7 @@
         {
           "activityId": "demo-fri-reading",
           "field": "audioOverrides",
-          "key": "en|Anas (may Allah be pleased with him) was a boy when he began to help the Prophet ﷺ. One day he was sent on an errand. On the way he stopped where some children were playing. Then he felt a hand at the back of his neck. He turned round, and there was the Prophet ﷺ, smiling. He asked kindly if Anas had gone where he was sent. Anas said he was going now. Anas served him for ten years. He said that in all that time the Prophet ﷺ never even said Uff to him, a small word people say when they are annoyed."
+          "key": "en|Anas (may Allah be pleased with him) was a boy when he began to help the Prophet ﷺ. One day he was sent on an errand. On the way he stopped where some children were playing. Then he felt a hand at the back of his neck. He turned round, and there was the Prophet ﷺ, smiling. He asked if Anas had gone where he was sent. Anas said he was going now. Anas served him for ten years. He said that in all that time the Prophet ﷺ never even said Uff to him, a small word people say when they are annoyed."
         }
       ]
     },
@@ -2914,16 +2914,16 @@
       ]
     },
     {
-      "id": "3b201f80abb6c5fa",
+      "id": "186dedffe3826a2b",
       "lang": "en",
       "kind": "vocab",
       "voice": "Sulafat",
-      "speak": "gentle",
+      "speak": "smiling",
       "targets": [
         {
           "activityId": "demo-fri-reading",
           "field": "audioOverrides",
-          "key": "en|gentle"
+          "key": "en|smiling"
         }
       ]
     },
@@ -2956,11 +2956,11 @@
       ]
     },
     {
-      "id": "79f53df7c85a6236",
+      "id": "e2d5494c079f6bfd",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "You have walked 4 times between the cushions. You want to walk 7 times. 7 minus 4 equals what?",
+      "speak": "You have walked four times between the cushions. You want to walk seven times. Seven take away four.",
       "targets": [
         {
           "activityId": "demo-mon-maths",
@@ -2970,11 +2970,11 @@
       ]
     },
     {
-      "id": "fecf54ace62123e7",
+      "id": "463c8901ac784b1d",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "A bag has 9 dates. You add 6 more. 9 plus 6 equals what?",
+      "speak": "A bag has nine dates. You add six more. Nine add six.",
       "targets": [
         {
           "activityId": "demo-mon-maths",
@@ -2984,11 +2984,11 @@
       ]
     },
     {
-      "id": "db54c5f718c1c568",
+      "id": "d6c92fb9ce7d6e2e",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "There are 15 dates and you eat 3. 15 minus 3 equals what?",
+      "speak": "There are fifteen dates and you eat three. Fifteen take away three.",
       "targets": [
         {
           "activityId": "demo-mon-maths",
@@ -2998,11 +2998,11 @@
       ]
     },
     {
-      "id": "e5d1d0035bbb3edb",
+      "id": "96f8000a89c8da1b",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "12 plus 7 equals what?",
+      "speak": "Twelve add seven.",
       "targets": [
         {
           "activityId": "demo-mon-maths",
@@ -3012,11 +3012,11 @@
       ]
     },
     {
-      "id": "732fe2bde2a988d9",
+      "id": "5e00faebc75296e4",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "Share 12 dates fairly between 2 people. 12 divided by 2 equals what?",
+      "speak": "Share twelve dates fairly between two people. Twelve shared by two.",
       "targets": [
         {
           "activityId": "demo-mon-maths",
@@ -3026,11 +3026,11 @@
       ]
     },
     {
-      "id": "4f3ac8617300c364",
+      "id": "b0802253c758c194",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "You have 20 dates and give 8 to neighbours. 20 minus 8 equals what?",
+      "speak": "You have twenty dates and give eight to neighbours. Twenty take away eight.",
       "targets": [
         {
           "activityId": "demo-mon-maths",
@@ -3068,11 +3068,11 @@
       ]
     },
     {
-      "id": "1b11b25706fb183e",
+      "id": "18c9181013e61dc5",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "You have 3 tens and 4 ones. 30 plus 4 equals what?",
+      "speak": "You have three tens and four ones. Thirty add four.",
       "targets": [
         {
           "activityId": "demo-tue-maths",
@@ -3082,11 +3082,11 @@
       ]
     },
     {
-      "id": "f0fcc20fa3442741",
+      "id": "eca4e1df79c060ab",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "You have 2 tens and 7 ones. 20 plus 7 equals what?",
+      "speak": "You have two tens and seven ones. Twenty add seven.",
       "targets": [
         {
           "activityId": "demo-tue-maths",
@@ -3096,11 +3096,11 @@
       ]
     },
     {
-      "id": "4dbc9c20f23a367c",
+      "id": "3def9baf173af6df",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "What is 10 more than 23? 23 plus 10 equals what?",
+      "speak": "What is ten more than twenty-three? Twenty-three add ten.",
       "targets": [
         {
           "activityId": "demo-tue-maths",
@@ -3110,11 +3110,11 @@
       ]
     },
     {
-      "id": "3f299ad01ca07a34",
+      "id": "5ad99a71fcd2777a",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "What is 10 less than 45? 45 minus 10 equals what?",
+      "speak": "What is ten less than forty-five? Forty-five take away ten.",
       "targets": [
         {
           "activityId": "demo-tue-maths",
@@ -3124,11 +3124,11 @@
       ]
     },
     {
-      "id": "1d202d9113b1695e",
+      "id": "049aed948352f1f4",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "24 plus 13 equals what?",
+      "speak": "Twenty-four add thirteen.",
       "targets": [
         {
           "activityId": "demo-tue-maths",
@@ -3138,11 +3138,11 @@
       ]
     },
     {
-      "id": "64fbf1401676f637",
+      "id": "6354cadf77f9be70",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "58 is 50 and how many ones? 58 minus 50 equals what?",
+      "speak": "Fifty-eight is fifty and how many ones? Fifty-eight take away fifty.",
       "targets": [
         {
           "activityId": "demo-tue-maths",
@@ -3180,11 +3180,11 @@
       ]
     },
     {
-      "id": "d0d0f7182bc73ba8",
+      "id": "5abedd5eb39296ae",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "An apple costs 6 buttons. A pear costs 5 buttons. 6 plus 5 equals what?",
+      "speak": "An apple costs six buttons. A pear costs five buttons. Six add five.",
       "targets": [
         {
           "activityId": "demo-thu-maths",
@@ -3194,11 +3194,11 @@
       ]
     },
     {
-      "id": "9c258ec9787003f6",
+      "id": "ccdc7754291e67e4",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "You pay 10 buttons for something that costs 6. 10 minus 6 equals what?",
+      "speak": "You pay ten buttons for something that costs six. Ten take away six.",
       "targets": [
         {
           "activityId": "demo-thu-maths",
@@ -3208,11 +3208,11 @@
       ]
     },
     {
-      "id": "49ac28becd7de25b",
+      "id": "d121bae7795fcc86",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "A caravan has 8 camels and 9 more join. 8 plus 9 equals what?",
+      "speak": "A caravan has eight camels and nine more join. Eight add nine.",
       "targets": [
         {
           "activityId": "demo-thu-maths",
@@ -3222,11 +3222,11 @@
       ]
     },
     {
-      "id": "293c9be6917c24ae",
+      "id": "f009c8557402dd15",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "25 minus 12 equals what?",
+      "speak": "Twenty-five take away twelve.",
       "targets": [
         {
           "activityId": "demo-thu-maths",
@@ -3236,11 +3236,11 @@
       ]
     },
     {
-      "id": "b718b0c3d36a3f36",
+      "id": "6082e32d1340a70e",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "You have 18 dates to put equally into 3 bags. 18 divided by 3 equals what?",
+      "speak": "You have eighteen dates to put equally into three bags. Eighteen shared by three.",
       "targets": [
         {
           "activityId": "demo-thu-maths",
@@ -3278,11 +3278,11 @@
       ]
     },
     {
-      "id": "aab805778e5510bc",
+      "id": "7f08e324fdf428d1",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "It is 9 o'clock. What hour is it 2 hours later? 9 plus 2 equals what?",
+      "speak": "It is nine o'clock. What hour is it two hours later? Nine add two.",
       "targets": [
         {
           "activityId": "demo-fri-maths",
@@ -3292,11 +3292,11 @@
       ]
     },
     {
-      "id": "10694bc7a991d9c7",
+      "id": "b5f1081cbae7e126",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "Washing takes 10 minutes and dressing takes 5 minutes. 10 plus 5 equals what?",
+      "speak": "Washing takes ten minutes and dressing takes five minutes. Ten add five.",
       "targets": [
         {
           "activityId": "demo-fri-maths",
@@ -3306,11 +3306,11 @@
       ]
     },
     {
-      "id": "06df06565798d81b",
+      "id": "f55ad82b473051fa",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "Half an hour is 30 minutes. Two half hours: 30 plus 30 equals what?",
+      "speak": "Half an hour is thirty minutes. Two half hours: thirty add thirty.",
       "targets": [
         {
           "activityId": "demo-fri-maths",
@@ -3320,11 +3320,11 @@
       ]
     },
     {
-      "id": "674ef31b6d2855eb",
+      "id": "0bc8165ef7281942",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "A week has 7 days. Two weeks: 7 plus 7 equals what?",
+      "speak": "A week has seven days. Two weeks: seven add seven.",
       "targets": [
         {
           "activityId": "demo-fri-maths",
@@ -3334,16 +3334,16 @@
       ]
     },
     {
-      "id": "9ec413ee01edccbb",
+      "id": "e3b9a6455cb0f332",
       "lang": "en",
       "kind": "instructional",
       "voice": "Sulafat",
-      "speak": "Lunch is at 1 o'clock and it is now 11 o'clock in the morning. 13 minus 11 equals what? hours to wait",
+      "speak": "It is eleven o'clock. Lunch is at one o'clock. Count on from eleven to one. How many hours is that?",
       "targets": [
         {
           "activityId": "demo-fri-maths",
           "field": "audioOverrides",
-          "key": "en|Lunch is at 1 o'clock and it is now 11 o'clock in the morning. 13 - 11 = ? hours to wait"
+          "key": "en|It is 11 o'clock. Lunch is at 1 o'clock. Count on from 11 to 1. How many hours is that?"
         }
       ]
     },

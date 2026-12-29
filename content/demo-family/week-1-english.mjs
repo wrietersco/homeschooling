@@ -72,7 +72,7 @@ export const ENGLISH_ACTIVITIES = [
       [
         "In Makkah there lived a woman named Aminah. Her husband, Abdullah, died before their baby was born. Then, on a Monday, Aminah had a baby boy.",
         "He was named Muhammad ﷺ. The name means the one who is praised. He later told us that he had other names too, and one of them is Ahmad.",
-        "The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside. She fed him and cared for him, and he grew strong in the fresh open air.",
+        "The books of the Seerah say that a kind woman named Halimah took him to her home in the countryside. She nursed him and cared for him, and he grew strong in the fresh open air.",
       ],
       [
         ["born", "came into the world"],
@@ -144,20 +144,20 @@ export const ENGLISH_ACTIVITIES = [
       "You read one sentence, Zayd reads the next. Share your own honest example of being cross or gentle. Then he chooses one gentle thing to do before bedtime.",
     sources: [
       { claim: "Anas served him for ten years and was never told Uff or blamed.", refs: ["bukhari:6038", "muslim:2309"] },
-      { claim: "Anas was sent on an errand, stopped where children were playing, and the Prophet ﷺ came up behind him smiling.", refs: ["muslim:2309"] },
+      { claim: "Anas was sent on an errand, stopped where children were playing, and the Prophet ﷺ came up behind him smiling.", refs: ["muslim:2310"] },
       { claim: "You are of a great character.", refs: ["quran:68:4"] },
     ],
     ...story(
       "Anas and the Errand",
       [
         "Anas (may Allah be pleased with him) was a boy when he began to help the Prophet ﷺ. One day he was sent on an errand. On the way he stopped where some children were playing.",
-        "Then he felt a hand at the back of his neck. He turned round, and there was the Prophet ﷺ, smiling. He asked kindly if Anas had gone where he was sent. Anas said he was going now.",
+        "Then he felt a hand at the back of his neck. He turned round, and there was the Prophet ﷺ, smiling. He asked if Anas had gone where he was sent. Anas said he was going now.",
         "Anas served him for ten years. He said that in all that time the Prophet ﷺ never even said Uff to him, a small word people say when they are annoyed.",
       ],
       [
         ["errand", "a small job that takes you somewhere"],
         ["annoyed", "a little bit angry"],
-        ["gentle", "soft and kind"],
+        ["smiling", "showing a happy face"],
       ],
       ["What did the Prophet ﷺ do when he found Anas?", "What gentle thing can you do today?"],
     ),

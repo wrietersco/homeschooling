@@ -6,7 +6,7 @@
 //        listens back to the Arabic clips; run it again to read the answers
 // Then publish again. audio-batches.json remembers every batch, so a stopped
 // run carries on and nothing is paid for twice. A clip that fails its check is
-// not saved; delete audio-batches.json and submit again to record just those.
+// not saved; after collect, submit again to record just the missing ones.
 // Needs GEMINI_API_KEY in .secret.local, application default credentials, ffmpeg.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { randomUUID } from "node:crypto";

@@ -126,7 +126,7 @@ Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sour
 ### Reading: Anas and the errand (`demo-fri-reading`)
 
 - Anas served him for ten years and was never told Uff or blamed. — [Sahih al-Bukhari 6038](https://sunnah.com/bukhari:6038); [Sahih Muslim 2309](https://sunnah.com/muslim:2309)
-- Anas was sent on an errand, stopped where children were playing, and the Prophet ﷺ came up behind him smiling. — [Sahih Muslim 2309](https://sunnah.com/muslim:2309)
+- Anas was sent on an errand, stopped where children were playing, and the Prophet ﷺ came up behind him smiling. — [Sahih Muslim 2310](https://sunnah.com/muslim:2310)
 - You are of a great character. — [Qur'an 68:4](https://quran.com/68/4)
 
 ### Seven walks and a bag of dates (`demo-mon-maths`)
@@ -225,59 +225,59 @@ Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sour
 ### Arabic
 
 - Week 1, Alif, Ba, Ta, Tha — [Qur'an 1:1-2](https://quran.com/1/1-2)
-- Week 2, Jim, Ha, Kha — revision week
-- Week 3, Dal, Dhal, Ra, Zay — revision week
-- Week 4, Sin, Shin, Sad, Dad — revision week
-- Week 5, Taa, Zaa, Ayn, Ghayn — revision week
-- Week 6, Fa, Qaf, Kaf, Lam — revision week
-- Week 7, Mim, Nun, Ha, Waw, Ya — revision week
-- Week 8, Short vowels everywhere — revision week
-- Week 9, Sukun and long sounds — revision week
+- Week 2, Jim, Ha, Kha — no outside reference needed
+- Week 3, Dal, Dhal, Ra, Zay — no outside reference needed
+- Week 4, Sin, Shin, Sad, Dad — no outside reference needed
+- Week 5, Taa, Zaa, Ayn, Ghayn — no outside reference needed
+- Week 6, Fa, Qaf, Kaf, Lam — no outside reference needed
+- Week 7, Mim, Nun, Ha, Waw, Ya — no outside reference needed
+- Week 8, Short vowels everywhere — no outside reference needed
+- Week 9, Sukun and long sounds — no outside reference needed
 - Week 10, Shaddah — [Qur'an 1:2](https://quran.com/1/2)
-- Week 11, Words from home and from prayer — revision week
-- Week 12, Short phrases — revision week
+- Week 11, Words from home and from prayer — no outside reference needed
+- Week 12, Short phrases — no outside reference needed
 
 ### English
 
-- Week 1, sh, ch and th — revision week
-- Week 2, ck, ng and wh — revision week
-- Week 3, ai and ay — revision week
-- Week 4, ee and ea — revision week
-- Week 5, oa and ow — revision week
-- Week 6, First, next, last — revision week
-- Week 7, Who, what, where, why — revision week
-- Week 8, Capital letters — revision week
-- Week 9, Describing words — revision week
-- Week 10, And, but, because — revision week
-- Week 11, A short letter — revision week
+- Week 1, sh, ch and th — no outside reference needed
+- Week 2, ck, ng and wh — no outside reference needed
+- Week 3, ai and ay — no outside reference needed
+- Week 4, ee and ea — no outside reference needed
+- Week 5, oa and ow — no outside reference needed
+- Week 6, First, next, last — no outside reference needed
+- Week 7, Who, what, where, why — no outside reference needed
+- Week 8, Capital letters — no outside reference needed
+- Week 9, Describing words — no outside reference needed
+- Week 10, And, but, because — no outside reference needed
+- Week 11, A short letter — no outside reference needed
 - Week 12, My own book — revision week
 
 ### Maths
 
-- Week 1, Adding, taking away and time — revision week
-- Week 2, Adding to 100 — revision week
-- Week 3, Taking away to 100 — revision week
-- Week 4, Place value — revision week
-- Week 5, Measuring length — revision week
-- Week 6, Money — revision week
-- Week 7, Shapes — revision week
-- Week 8, Groups of 2, 5 and 10 — revision week
-- Week 9, Sharing and fractions — revision week
-- Week 10, Time and calendar — revision week
-- Week 11, Heavy and full — revision week
+- Week 1, Adding, taking away and time — no outside reference needed
+- Week 2, Adding to 100 — no outside reference needed
+- Week 3, Taking away to 100 — no outside reference needed
+- Week 4, Place value — no outside reference needed
+- Week 5, Measuring length — no outside reference needed
+- Week 6, Money — no outside reference needed
+- Week 7, Shapes — no outside reference needed
+- Week 8, Groups of 2, 5 and 10 — no outside reference needed
+- Week 9, Sharing and fractions — no outside reference needed
+- Week 10, Time and calendar — no outside reference needed
+- Week 11, Heavy and full — no outside reference needed
 - Week 12, Picture charts — revision week
 
 ### Science
 
 - Week 1, Living or not, and clean hands — [Qur'an 6:99](https://quran.com/6/99)
-- Week 2, Plants — revision week
-- Week 3, Animals and their homes — revision week
-- Week 4, My body and senses — revision week
-- Week 5, Food and health — revision week
-- Week 6, Materials — revision week
-- Week 7, Water — revision week
-- Week 8, Weather and seasons — revision week
-- Week 9, Light and shadows — revision week
-- Week 10, Sound — revision week
-- Week 11, The sky — revision week
+- Week 2, Plants — no outside reference needed
+- Week 3, Animals and their homes — no outside reference needed
+- Week 4, My body and senses — no outside reference needed
+- Week 5, Food and health — no outside reference needed
+- Week 6, Materials — no outside reference needed
+- Week 7, Water — no outside reference needed
+- Week 8, Weather and seasons — no outside reference needed
+- Week 9, Light and shadows — no outside reference needed
+- Week 10, Sound — no outside reference needed
+- Week 11, The sky — no outside reference needed
 - Week 12, My nature journal — revision week

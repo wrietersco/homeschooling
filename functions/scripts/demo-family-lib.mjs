@@ -105,10 +105,27 @@ export function spokenText(text) {
     .trim();
 }
 
+const ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const inWords = (n) => (n < 20 ? ONES[n] : n === 100 ? "one hundred" : TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : ""));
+
+// A maths question the way a parent would read it out: words, no signs.
+export function spokenSum(question) {
+  const column = /^\s*(\d+)\n\s*([+-])\s*(\d+)\n—+\s*$/.exec(question);
+  const text = column ? `${column[1]} ${column[2]} ${column[3]} = ?` : question;
+  return spokenText(text
+    .replace(/\s*= \?/g, ".")
+    .replace(/ \+ /g, " add ")
+    .replace(/ - /g, " take away ")
+    .replace(/ ÷ /g, " shared by ")
+    .replace(/\d+/g, (n) => inWords(Number(n))))
+    .replace(/(^|[.?!] )([a-z])/g, (_, before, letter) => before + letter.toUpperCase());
+}
+
 export function buildManifest(activities) {
   const clips = new Map();
-  const record = (text, kind, voice = NARRATOR, lang = "en") => {
-    const speak = spokenText(text);
+  const record = (text, kind, voice = NARRATOR, lang = "en", speak = spokenText(text)) => {
     const id = createHash("sha1").update(`${voice}|${speak}`).digest("hex").slice(0, 16);
     if (!clips.has(id)) clips.set(id, { id, lang, kind, voice, speak, targets: [] });
     return clips.get(id);
@@ -147,7 +164,7 @@ export function buildManifest(activities) {
       show(join(parts), [...story.paragraphs, story.moral].join(" "));
       [...discussionQuestions, ...tips, ...watchFor, ...encourage].forEach((t) => say(t, "tips"));
     } else if (c.kind === "problems") {
-      c.problems.forEach((p) => say(p.question, "instructional"));
+      c.problems.forEach((p) => show(record(p.question, "instructional", NARRATOR, "en", spokenSum(p.question)), p.question));
     } else if (c.kind === "steps") {
       c.worksheet.steps.forEach((s) => say(s.instruction, "instructional"));
     } else if (c.kind === "dialogue") {
@@ -362,6 +379,14 @@ export const WEEK_MIX = {
 
 // The sum behind a maths question must be written in it and give its answer.
 export function checkAnswer({ question, answer, check }) {
+  // Counting on round a clock face, "clock:11>1".
+  const clock = /^clock:(\d+)>(\d+)$/.exec(check || "");
+  if (clock) {
+    const [, from, to] = clock;
+    const hours = (+to - +from + 12) % 12;
+    if (Number(String(answer).match(/\d+/)?.[0]) !== hours) return `answer should be ${hours}`;
+    return new RegExp(`\\b${from}\\b.*\\b${to}\\b`).test(question) ? "" : "the question does not show its hours";
+  }
   const sum = /^(\d+)([+\-/])(\d+)$/.exec(check || "");
   if (!sum) return "no sum to check";
   const [, a, op, b] = sum;
@@ -413,6 +438,10 @@ export function validate({ docs, activities, manifest }) {
     }
     for (const p of a.content.story?.paragraphs || []) {
       if (splitSentences(p).some((s) => !/^[A-Z]/.test(s))) fail(`${a.id}: a sentence splits badly in: ${p.slice(0, 60)}`);
+    }
+    const passage = (a.content.story?.paragraphs || []).join(" ").toLowerCase();
+    for (const v of a.content.story?.vocab || []) {
+      if (!passage.includes(v.word.toLowerCase())) fail(`${a.id}: the word "${v.word}" is not in its story`);
     }
     for (const v of a.content.quran?.verses || []) {
       const expected = (content.WORDS[`${v.surah}:${v.ayah}`]?.length || 0) + (v.ayah === 1 && v.surah !== 1 ? 4 : 0);
@@ -501,7 +530,9 @@ export function sourcesMarkdown() {
     out.push("", `### ${s.name}`, "");
     for (const w of s.weekPlan) {
       const refs = w.reference.split(",").map((r) => r.trim()).filter(Boolean).map((r) => (r === "sirah" ? "sirah:ibn-hisham" : r));
-      out.push(`- Week ${w.week}, ${w.title} — ${refs.length ? refs.map(refLink).join("; ") : "revision week"}`);
+      const revision = w.week === 12 && /review|looking back|all together|all the surahs|finishing/i.test(`${w.title} ${w.detail}`);
+      const none = revision ? "revision week" : "no outside reference needed";
+      out.push(`- Week ${w.week}, ${w.title} — ${refs.length ? refs.map(refLink).join("; ") : none}`);
     }
   }
   return out.join("\n") + "\n";

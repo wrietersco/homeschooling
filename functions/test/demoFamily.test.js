@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDocuments, validate, buildManifest, buildVerse, estimateCost, loadQuran, overrideKey, sourcesMarkdown, MAX_KEY_BYTES, checkAnswer, recitations, checkClip, compareArabic } from "../scripts/demo-family-lib.mjs";
+import { buildDocuments, validate, buildManifest, buildVerse, estimateCost, loadQuran, overrideKey, sourcesMarkdown, MAX_KEY_BYTES, checkAnswer, recitations, checkClip, compareArabic, spokenSum } from "../scripts/demo-family-lib.mjs";
 import { parseMode } from "../scripts/publish-demo-family.mjs";
 import { overrideKey as appKey } from "../../web/src/lib/ttsOverrides.js";
 import { splitBismillahWords } from "../../web/src/lib/bismillah.js";
@@ -57,6 +57,24 @@ test("Arabic goes to the voice vowelled and is listed apart", () => {
   for (const c of arabic) assert.match(c.speak, /[\u064B-\u0651]/);
   assert.equal(estimateCost(manifest.clips).arabic.clips, arabic.length);
   assert.doesNotMatch(JSON.stringify(docs.map((d) => d.data)), /"(say|check|recitation|quranWord)":/);
+});
+
+test("maths is read out in words", () => {
+  assert.equal(spokenSum("9 + 6 = ?"), "Nine add six.");
+  assert.equal(spokenSum("  24\n+ 13\n———"), "Twenty-four add thirteen.");
+  assert.equal(spokenSum("What is 10 less than 45? 45 - 10 = ?"), "What is ten less than forty-five? Forty-five take away ten.");
+  assert.equal(checkAnswer({ question: "Count on from 11 to 1.", answer: "2 hours", check: "clock:11>1" }), "");
+  const { clips } = buildManifest(fresh().activities);
+  const questions = fresh().activities.flatMap((a) => a.content.problems || []).map((p) => overrideKey(p.question));
+  for (const key of questions) {
+    const clip = clips.find((c) => c.targets.some((t) => t.key === key));
+    assert.ok(clip, key);
+    assert.doesNotMatch(clip.speak, /[0-9+=÷—]| - /);
+  }
+});
+
+test("a vocabulary word missing from its story is caught", () => {
+  assert.match(problemsAfter((b) => { b.activities.find((a) => a.content.story).content.story.vocab[0].word = "giraffe"; }), /not in its story/);
 });
 
 test("a bad recording is caught", () => {
