@@ -117,6 +117,7 @@ onUnmounted(() => {
               <div class="pv-section-head">
                 <h3>What to do</h3>
                 <SpeakButton v-if="nativeText" :text="nativeText" size="sm" label="Listen" :saved-clips="activity.audioOverrides" />
+                <SpeakButton v-else-if="activity.narration?.parentInstructions?.url" :text="activity.parentInstructions" :audio-url="activity.narration.parentInstructions.url" size="sm" label="Listen" />
               </div>
               <p v-if="nativeText" class="pv-instructions" :class="{ 'font-urdu': nativeIsScript, rtl: nativeIsScript }">{{ nativeText }}</p>
               <details v-if="nativeText && activity.parentInstructions" class="pv-english">
@@ -128,6 +129,7 @@ onUnmounted(() => {
 
             <section v-if="activity.exampleWalkthrough" class="pv-section">
               <h3>Example</h3>
+              <SpeakButton v-if="activity.narration?.exampleWalkthrough?.url" :text="activity.exampleWalkthrough" :audio-url="activity.narration.exampleWalkthrough.url" size="sm" label="Listen" />
               <p class="pv-instructions">{{ activity.exampleWalkthrough }}</p>
             </section>
 

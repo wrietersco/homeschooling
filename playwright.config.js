@@ -18,8 +18,10 @@ export default defineConfig({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
+  // PW_CHANNEL=chrome runs the specs in the installed Chrome instead of
+  // Playwright's own browser download.
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"], channel: process.env.PW_CHANNEL || undefined } },
     // Dual-view player testing (parent vs child-in-incognito) uses isolated
     // browser contexts within specs; an extra device project isn't required.
   ],

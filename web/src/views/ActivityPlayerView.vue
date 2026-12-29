@@ -555,7 +555,7 @@ watch(dateKey, () => {
                 </svg>
                 <h3>What to do</h3>
                 <span class="head-end">
-                  <SpeakButton :text="nativeInstructions || currentActivity.parentInstructions" size="md" label="Listen" :saved-clips="currentActivity.audioOverrides" />
+                  <SpeakButton :text="nativeInstructions || currentActivity.parentInstructions" size="md" label="Listen" :saved-clips="currentActivity.audioOverrides" :audio-url="(!hasNativeInstructions && currentActivity.narration?.parentInstructions?.url) || ''" />
                 </span>
               </div>
               <template v-if="hasNativeInstructions">

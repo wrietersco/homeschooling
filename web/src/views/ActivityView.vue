@@ -409,6 +409,11 @@ async function handleSubmitObservation() {
       <!-- Instructions — shown in the guardian's native language first -->
       <section class="card">
         <h2 class="card-h">Parent Instructions</h2>
+        <!-- a recorded reading of the English text (the example family has these) -->
+        <SpeakButton
+          v-if="!hasNativeInstructions && activity.narration?.parentInstructions?.url"
+          :text="activity.parentInstructions" :audio-url="activity.narration.parentInstructions.url" size="sm" label="Listen"
+        />
 
         <template v-if="hasNativeInstructions">
           <div class="pi-head">
@@ -435,6 +440,10 @@ async function handleSubmitObservation() {
       <!-- Walkthrough -->
       <section v-if="activity.exampleWalkthrough" class="card">
         <h2 class="card-h">Example Walkthrough</h2>
+        <SpeakButton
+          v-if="activity.narration?.exampleWalkthrough?.url"
+          :text="activity.exampleWalkthrough" :audio-url="activity.narration.exampleWalkthrough.url" size="sm" label="Listen"
+        />
         <p class="walkthrough">{{ activity.exampleWalkthrough }}</p>
       </section>
 
