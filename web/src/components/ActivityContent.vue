@@ -91,6 +91,10 @@ const contentLang = computed(() => {
 
 // Pick the right joined-script font class for a BCP-47 language so Arabic and
 // Urdu render with proper naskh / nastaliq faces instead of a boxy system font.
+// The instructions are often in English even when the activity is Arabic or
+// Urdu: only text that has right-to-left letters is laid out as such.
+const instructionsLang = computed(() =>
+  (/[\u0590-\u08FF]/.test(props.content?.instructions || "") ? contentLang.value : "en"));
 function fontClassFor(lang) {
   const l = (lang || "").toLowerCase();
   if (l.startsWith("ur")) return "font-urdu";
@@ -305,7 +309,7 @@ function playSection(items) {
       <p
         v-if="content.instructions"
         class="ac-instructions"
-        :class="[fontClassFor(contentLang), { rtl: isRtlLang(contentLang) }]"
+        :class="[fontClassFor(instructionsLang), { rtl: isRtlLang(instructionsLang) }]"
       >{{ content.instructions }}</p>
       <SpeakButton v-if="hasClip(content.instructions)" :text="content.instructions" size="sm" />
       <div class="ac-controls">
@@ -707,8 +711,8 @@ function playSection(items) {
 <style scoped>
 .activity-content { width: 100%; }
 .voice-warn { background: #fef9c3; color: #854d0e; padding: 0.5rem 0.75rem; border-radius: 8px; font-size: 0.85rem; margin: 0 0 0.75rem; }
-.ac-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
-.ac-instructions { font-size: 1rem; color: #334155; background: rgba(255,255,255,0.6); padding: 0.6rem 0.8rem; border-radius: 8px; margin: 0; line-height: 1.6; flex: 1; }
+.ac-topbar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+.ac-instructions { font-size: 1rem; color: #334155; background: rgba(255,255,255,0.6); padding: 0.6rem 0.8rem; border-radius: 8px; margin: 0; line-height: 1.6; flex: 1 1 16rem; min-width: 0; }
 .ac-hint { font-size: 0.8rem; color: #64748b; margin: 0 0 0.75rem; }
 .ac-empty { font-size: 0.9rem; color: #94a3b8; }
 .activity-content .silent { cursor: default; }
@@ -751,7 +755,7 @@ function playSection(items) {
 .sub-h { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin: 0 0 0.5rem; }
 .rtl { direction: rtl; }
 
-.ac-controls { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.ac-controls { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; margin-left: auto; }
 .font-ctrl { display: flex; gap: 0.3rem; flex-shrink: 0; }
 .font-ctrl button { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 8px; padding: 0.25rem 0.6rem; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
 .font-ctrl button:hover { background: #f1f5f9; }

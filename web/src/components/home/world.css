@@ -130,6 +130,8 @@
 .world-phone .tiles > li:last-child .tile { aspect-ratio: 2.1; }
 .world-phone .tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .world-phone .tile .label { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; font-size: 17px; }
+/* a note goes under the name: side by side is wider than a phone tile */
+.world-phone .tiles > li:not(:last-child) .label:has(small) { flex-direction: column; gap: 2px; padding: 4px 12px; border-radius: 16px; }
 .world-phone .choice { margin-top: 8px; }
 
 @media (prefers-reduced-motion: reduce) {

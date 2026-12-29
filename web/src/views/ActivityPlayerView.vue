@@ -442,7 +442,7 @@ watch(dateKey, () => {
         <path d="M44 66 Q60 54 76 66" stroke="#C7CDD8" stroke-width="5" fill="none" stroke-linecap="round" />
         <circle cx="46" cy="52" r="4" fill="#C7CDD8" /><circle cx="74" cy="52" r="4" fill="#C7CDD8" />
       </svg>
-      <p>Nothing planned for {{ dayWords }}.</p>
+      <p>{{ isDemo ? `No lessons ${dayWords}. The planner shows the rest of their week.` : `Nothing planned for ${dayWords}.` }}</p>
       <router-link to="/planner" class="pill-btn gold">Open the Planner</router-link>
     </div>
 
@@ -494,7 +494,7 @@ watch(dateKey, () => {
               <span class="meta-chip">{{ currentBlock.subject }}</span>
               <span class="meta-chip">{{ hourLabel(hourOf(currentBlock.scheduledTime)) }} · {{ currentBlock.durationMinutes }} min</span>
               <ProviderBadge :provider="activeProvider.provider" :model="activeProvider.model" />
-              <button class="uid-chip" :title="uidCopied ? 'Copied!' : 'Activity ID — click to copy'" @click="copyUid">
+              <button v-if="!isDemo" class="uid-chip" :title="uidCopied ? 'Copied!' : 'Activity ID — click to copy'" @click="copyUid">
                 <span class="uid-label">ID</span>
                 <span class="uid-value">{{ currentBlock.activityId }}</span>
                 <span class="uid-copy">{{ uidCopied ? "✓" : "⧉" }}</span>

@@ -394,6 +394,7 @@ async function handleSubmitObservation() {
             <span class="meta-chip">{{ activity.durationMinutes }} min</span>
             <span v-if="activity.coopMode" class="meta-chip co-op">Co-op</span>
             <button
+              v-if="!isDemo"
               class="uid-chip"
               :title="uidCopied ? 'Copied!' : 'Activity ID — click to copy'"
               @click="copyUid"

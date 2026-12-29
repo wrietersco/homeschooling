@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div v-else-if="state === 'nothing-today'" class="empty">
-            <p>Nothing is planned for today.</p>
+            <p>{{ isDemo ? "No lessons today. The planner shows the rest of their week." : "Nothing is planned for today." }}</p>
             <RouterLink to="/planner" class="start">Open the planner</RouterLink>
           </div>
 
