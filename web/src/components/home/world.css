@@ -53,6 +53,9 @@
   position: absolute; left: 50%; bottom: -6px; translate: -50% 0; min-height: 36px;
   transition: transform .35s cubic-bezier(.3, 1.6, .4, 1), background .2s;
 }
+/* The example's longer note would push the lighthouse label, near the picture's
+   right edge, off screen: line it up with the landmark's right side instead. */
+.is-demo .world [data-place="lighthouse"] .label { left: auto; right: 0; translate: none; }
 .world .place:hover .label, .world .place:focus-visible .label, .world .place[aria-expanded="true"] .label {
   transform: translateY(-9px) scale(1.14); background: var(--honey);
 }
