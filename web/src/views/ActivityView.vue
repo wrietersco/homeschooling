@@ -10,6 +10,7 @@ import { getActivityJourney } from "@/services/brief";
 import ActivityContent from "@/components/ActivityContent.vue";
 import SpeakButton from "@/components/SpeakButton.vue";
 import ProviderBadge from "@/components/ProviderBadge.vue";
+import { isDemo } from "@/lib/demo";
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -221,7 +222,7 @@ onMounted(async () => {
 
   // Auto-generate content on open if this activity predates auto-content, so the
   // parent never has to click Generate per activity.
-  if (activity.value && !activity.value.content && !generatingContent.value) {
+  if (!isDemo && activity.value && !activity.value.content && !generatingContent.value) {
     handleGenerateContent();
   }
 });
@@ -393,6 +394,7 @@ async function handleSubmitObservation() {
             <span class="meta-chip">{{ activity.durationMinutes }} min</span>
             <span v-if="activity.coopMode" class="meta-chip co-op">Co-op</span>
             <button
+              v-if="!isDemo"
               class="uid-chip"
               :title="uidCopied ? 'Copied!' : 'Activity ID — click to copy'"
               @click="copyUid"
@@ -408,6 +410,11 @@ async function handleSubmitObservation() {
       <!-- Instructions — shown in the guardian's native language first -->
       <section class="card">
         <h2 class="card-h">Parent Instructions</h2>
+        <!-- a recorded reading of the English text (the example family has these) -->
+        <SpeakButton
+          v-if="!hasNativeInstructions && activity.narration?.parentInstructions?.url"
+          :text="activity.parentInstructions" :audio-url="activity.narration.parentInstructions.url" size="sm" label="Listen"
+        />
 
         <template v-if="hasNativeInstructions">
           <div class="pi-head">
@@ -415,6 +422,7 @@ async function handleSubmitObservation() {
               :text="activity.parentInstructionsNative || activity.parentInstructionsTranslit"
               size="sm"
               label="Listen"
+              :saved-clips="activity.audioOverrides"
             />
           </div>
           <p
@@ -433,6 +441,10 @@ async function handleSubmitObservation() {
       <!-- Walkthrough -->
       <section v-if="activity.exampleWalkthrough" class="card">
         <h2 class="card-h">Example Walkthrough</h2>
+        <SpeakButton
+          v-if="activity.narration?.exampleWalkthrough?.url"
+          :text="activity.exampleWalkthrough" :audio-url="activity.narration.exampleWalkthrough.url" size="sm" label="Listen"
+        />
         <p class="walkthrough">{{ activity.exampleWalkthrough }}</p>
       </section>
 
@@ -445,7 +457,7 @@ async function handleSubmitObservation() {
           </h2>
           <!-- Content is generated automatically when the activity is created and
                on first open; manual controls let a parent regenerate or delete it. -->
-          <div class="content-actions">
+          <div v-if="!isDemo" class="content-actions">
             <button
               v-if="activity.content"
               class="btn ghost danger del-btn"
@@ -466,7 +478,7 @@ async function handleSubmitObservation() {
         <!-- Optional direction for the generator: what's wrong with the current
              content, or the angle/perspective to take this (re)generation. Fed
              into the generator's prompt. -->
-        <div class="regen-guidance">
+        <div v-if="!isDemo" class="regen-guidance">
           <label for="regen-guidance" class="rg-label">
             Direction for the generator <span class="rg-optional">(optional)</span>
           </label>
@@ -506,7 +518,7 @@ async function handleSubmitObservation() {
             :key="previewChildId || 'all'"
             :content="previewContent"
             :audio-overrides="activity.audioOverrides || {}"
-            :can-edit-voice="true"
+            :can-edit-voice="!isDemo"
             @update:override="handleVoiceOverride"
           />
           <p v-if="voiceSaveError" class="field-error" role="alert">{{ voiceSaveError }}</p>
@@ -517,12 +529,12 @@ async function handleSubmitObservation() {
           Building the {{ contentLabel.toLowerCase() }} automatically…
         </p>
         <p v-else class="card-desc">
-          No {{ contentLabel.toLowerCase() }} yet — use Generate to create it.
+          No {{ contentLabel.toLowerCase() }} yet<template v-if="!isDemo"> — use Generate to create it</template>.
         </p>
       </section>
 
       <!-- Where this fits in the plan (parent journey) -->
-      <section class="card">
+      <section v-if="!isDemo" class="card">
         <button class="journey-toggle" @click="toggleJourney" :aria-expanded="journeyOpen">
           <span>🧭 Where this fits in the plan</span>
           <span class="chev">{{ journeyOpen ? "▲" : "▼" }}</span>
@@ -539,7 +551,7 @@ async function handleSubmitObservation() {
       <!-- Share with a guardian — the per-activity page URL. A partner guardian
            in the same family can open it to view (or edit, if their rights
            permit) using the options on this page. Handy on a call with the guide. -->
-      <section class="card">
+      <section v-if="!isDemo" class="card">
         <h2 class="card-h">Share Activity</h2>
         <p class="card-desc">
           Send this link to a partner guardian. They can open this activity to view
@@ -554,7 +566,7 @@ async function handleSubmitObservation() {
       </section>
 
       <!-- Child link -->
-      <section class="card">
+      <section v-if="!isDemo" class="card">
         <h2 class="card-h">Child Link</h2>
 
         <!-- Differentiated: one link per child, each at the child's own level. -->
@@ -602,7 +614,8 @@ async function handleSubmitObservation() {
       <!-- Scoring -->
       <section class="card">
         <h2 class="card-h">Record Scores</h2>
-        <p v-if="scoreDone" class="success-msg">✓ Scores saved{{ blockId ? " — block marked done" : "" }}.</p>
+        <p v-if="scoreDone && isDemo" class="success-msg">✓ Well done! In the example family nothing is saved.</p>
+        <p v-else-if="scoreDone" class="success-msg">✓ Scores saved{{ blockId ? " — block marked done" : "" }}.</p>
         <template v-else>
           <div v-if="!targetChildren.length" class="card-desc">No children assigned to this activity.</div>
           <template v-else>
@@ -638,7 +651,7 @@ async function handleSubmitObservation() {
       </section>
 
       <!-- Observation -->
-      <section class="card">
+      <section v-if="!isDemo" class="card">
         <h2 class="card-h">Add Observation</h2>
         <div v-if="targetChildren.length" class="obs-child-row">
           <label class="obs-label">

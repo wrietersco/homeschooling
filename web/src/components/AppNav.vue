@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import { isDemo } from "@/lib/demo";
 import owlMark from "@/assets/home/owl-mark.webp";
 import picHome from "@/assets/icons/home.webp";
 import picPlanner from "@/assets/icons/planner.webp";
@@ -51,9 +52,11 @@ const ICONS = {
 const route = useRoute();
 const router = useRouter();
 
-const inFamily = computed(() => Boolean(auth.user && auth.hasFamily));
+// The demo has a family on screen but nobody signed in.
+const inFamily = computed(() => isDemo || Boolean(auth.user && auth.hasFamily));
+const showAccount = computed(() => isDemo || Boolean(auth.user));
 const homeTo = computed(() => (inFamily.value ? "/dashboard" : "/"));
-const userName = computed(() => auth.user?.displayName || auth.user?.email?.split("@")[0] || "Account");
+const userName = computed(() => (isDemo ? "Example family" : null) || auth.user?.displayName || auth.user?.email?.split("@")[0] || "Account");
 const firstName = computed(() => userName.value.trim().split(/\s+/)[0]);
 const initial = computed(() => firstName.value.charAt(0).toUpperCase());
 
@@ -138,7 +141,7 @@ onBeforeUnmount(() => {
         <RouterLink to="/planner" class="nav-link item-planner"><img class="pic lead" :src="PICS.planner" alt="" width="28" height="28" draggable="false" />Planner</RouterLink>
         <RouterLink to="/session" class="nav-link item-play"><img class="pic lead" :src="PICS.play" alt="" width="28" height="28" draggable="false" />Play</RouterLink>
 
-        <div class="menu item-games" data-menu="games">
+        <div v-if="!isDemo" class="menu item-games" data-menu="games">
           <button
             class="nav-link menu-btn games-toggle"
             :class="{ 'router-link-active': gamesActive }"
@@ -181,10 +184,10 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <RouterLink to="/guide" class="nav-link item-guide"><img class="pic lead" :src="PICS.guide" alt="" width="28" height="28" draggable="false" />Guide</RouterLink>
+        <RouterLink v-if="!isDemo" to="/guide" class="nav-link item-guide"><img class="pic lead" :src="PICS.guide" alt="" width="28" height="28" draggable="false" />Guide</RouterLink>
       </template>
 
-      <div v-if="auth.user" class="menu item-account" data-menu="account">
+      <div v-if="showAccount" class="menu item-account" data-menu="account">
         <button
           class="nav-link menu-btn account-toggle"
           :class="{ 'router-link-active': accountActive }"
@@ -204,14 +207,15 @@ onBeforeUnmount(() => {
             <RouterLink to="/children" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.children" alt="" width="28" height="28" draggable="false" />Children</RouterLink>
             <RouterLink to="/guardians" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.guardians" alt="" width="28" height="28" draggable="false" />Guardians</RouterLink>
             <RouterLink to="/profile" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.family" alt="" width="28" height="28" draggable="false" />Family profile</RouterLink>
-            <RouterLink to="/subscription" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.package" alt="" width="28" height="28" draggable="false" />Learning package</RouterLink>
+            <RouterLink v-if="!isDemo" to="/subscription" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.package" alt="" width="28" height="28" draggable="false" />Learning package</RouterLink>
           </template>
           <RouterLink v-if="auth.isSuperAdmin" to="/platform" class="nav-link" :class="{ 'no-pic': inFamily }" @click="closeAll">Platform</RouterLink>
-          <button class="nav-link nav-signout" :class="{ 'no-pic': inFamily }" type="button" @click="signOut">Sign out</button>
+          <a v-if="isDemo" href="/" class="nav-link no-pic">Leave the example</a>
+          <button v-else class="nav-link nav-signout" :class="{ 'no-pic': inFamily }" type="button" @click="signOut">Sign out</button>
         </div>
       </div>
 
-      <RouterLink v-if="!auth.user" to="/login" class="nav-link item-signin">Sign in</RouterLink>
+      <RouterLink v-if="!showAccount" to="/login" class="nav-link item-signin">Sign in</RouterLink>
     </nav>
   </header>
 </template>
@@ -224,7 +228,7 @@ onBeforeUnmount(() => {
   --nav-hover: #FCEACB;
   --nav-lift: 0 10px 28px rgba(74, 46, 60, 0.28), 0 2px 6px rgba(74, 46, 60, 0.16);
   position: sticky;
-  top: 0;
+  top: var(--demo-bar, 0px);
   z-index: 100;
   display: flex;
   align-items: center;
@@ -371,8 +375,8 @@ onBeforeUnmount(() => {
     align-items: stretch;
     justify-content: flex-start;
     gap: 0.15rem;
-    max-height: calc(100vh - 60px);
-    max-height: calc(100dvh - 60px);
+    max-height: calc(100vh - 60px - var(--demo-bar, 0px));
+    max-height: calc(100dvh - 60px - var(--demo-bar, 0px));
     overflow-y: auto;
     padding: 0.75rem 1rem 1.25rem;
     background: var(--nav-cream);

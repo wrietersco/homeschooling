@@ -4,6 +4,7 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import { DEMO_ENABLED, DEMO_BASE } from "@/lib/demo";
 import { LEARNING_LINKS } from "@/lib/homeWorld";
 import WorldScene from "@/components/home/WorldScene.vue";
 
@@ -43,6 +44,8 @@ const places = computed(() => [
       <section class="plan welcome" aria-labelledby="welcome-h">
         <h1 id="welcome-h">Plan your homeschool day, then teach it from one screen.</h1>
         <RouterLink class="start" :to="cta.to">{{ cta.label }}</RouterLink>
+        <!-- a full page load: the demo starts its own copy of the app -->
+        <a v-if="DEMO_ENABLED && !auth.user" class="secondary" :href="DEMO_BASE">See a live example</a>
         <RouterLink class="secondary" to="/wikido">Try Wikido</RouterLink>
         <p class="free">Wikido, our picture encyclopedia, needs no account.</p>
         <!-- a static page, not an app route: a full page load -->

@@ -6,6 +6,7 @@
 import { ref } from "vue";
 import { auth } from "@/lib/firebase";
 import { synthesizeSpeech } from "@/services/tts";
+import { isDemo } from "@/lib/demo";
 
 const supported = ref(typeof window !== "undefined" && "speechSynthesis" in window);
 const speakingId = ref(null); // id of the currently-speaking chunk, for UI highlight
@@ -43,7 +44,7 @@ function unlockSpeechAudio() {
     if (p && typeof p.catch === "function") p.catch(() => {});
   } catch { /* no <audio> support — speechSynthesis prime below still helps */ }
   try {
-    const synth = typeof window !== "undefined" ? window.speechSynthesis : null;
+    const synth = typeof window !== "undefined" && !isDemo ? window.speechSynthesis : null;
     if (synth) {
       const u = new SpeechSynthesisUtterance(" ");
       u.volume = 0;
@@ -195,7 +196,8 @@ export function useSpeech() {
 
   // Browser-native fallback voice. Picks the best installed voice for `lang`.
   function browserSpeak(text, lang = "en", { id = null, rate = 0.85, onEnd = null } = {}) {
-    if (!supported.value || !text) { if (onEnd) onEnd(); return; }
+    // the demo plays saved and recorded clips only: no synthetic voice, above all for Arabic
+    if (isDemo || !supported.value || !text) { if (onEnd) onEnd(); return; }
     window.speechSynthesis.cancel();
     if (!voices.length) loadVoices();
 
@@ -290,6 +292,7 @@ export function useSpeech() {
   function _speak(text, lang = "en", { id = null, rate = 0.85, voiceName = "", provider = "", model = "", contentKind = "", onEnd = null, audioRate = 1 } = {}) {
     if (!text) { if (onEnd) onEnd(); return; }
     stopAudio();
+    if (isDemo) { if (onEnd) onEnd(); return; } // no clip, no sound: never the server
     const token = sequenceToken;
     const isCurrent = () => token === sequenceToken;
     serverSpeak(text, lang, { id, voiceName, provider, model, contentKind, onEnd, isCurrent, audioRate }).then((ok) => {
@@ -339,7 +342,7 @@ export function useSpeech() {
   // joins the request already in flight). Silent: a failure just means the later
   // speak() tries again.
   function prefetch(text, lang = "en", { voiceName = "", provider = "", model = "", contentKind = "" } = {}) {
-    if (!text || serverUnavailable || !auth.currentUser) return;
+    if (isDemo || !text || serverUnavailable || !auth.currentUser) return;
     const key = speechKey(text, lang, { voiceName, provider, model, contentKind });
     if (serverAudioCache.has(key)) return;
     requestSynthesis(key, {

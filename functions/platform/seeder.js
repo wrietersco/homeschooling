@@ -1,9 +1,6 @@
 // Demo-data seeder.
 // createDemoData(db, familyId, uid) — pure Firestore writes, testable and scriptable.
-// seedDemoFamily — superadmin-only onCall that creates a demo auth user + seeds data.
-import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { getFirestore } from "firebase-admin/firestore";
-import { getAuth } from "firebase-admin/auth";
+// Test data only: it creates no login and is not exposed as a Cloud Function.
 
 // ── Fixed IDs so seeder is idempotent ───────────────────────────────────────
 const C1 = "ch_yusuf";
@@ -599,7 +596,7 @@ export async function createDemoData(db, familyId, uid) {
   await root.collection("members").doc(uid).set({
     role: "owner",
     displayName: "Ibrahim Al-Hassan",
-    email: "demo@daralhikmah.app",
+    email: "parent@example.com",
     joinedAt: now,
   });
 
@@ -765,45 +762,3 @@ export async function createDemoData(db, familyId, uid) {
     await root.collection("observations").doc(id).set({ ...rest, createdAt: addDays(now, -7) });
   }
 }
-
-// ── seedDemoFamily (Cloud Function) ─────────────────────────────────────────
-// Creates a demo auth user (demo@daralhikmah.app / demo123456) and seeds a
-// complete family under familyId "demo-al-hassan". Safe to call repeatedly.
-export const seedDemoFamily = onCall(async (request) => {
-  if (request.auth?.token?.platformRole !== "superadmin") {
-    throw new HttpsError("permission-denied", "Superadmin only.");
-  }
-
-  const db = getFirestore();
-  const auth = getAuth();
-  const email = "demo@daralhikmah.app";
-  const password = "demo123456";
-  const familyId = "demo-al-hassan";
-
-  // Create or retrieve the demo user.
-  let uid;
-  try {
-    const existing = await auth.getUserByEmail(email);
-    uid = existing.uid;
-  } catch {
-    const created = await auth.createUser({ email, password, displayName: "Ibrahim Al-Hassan" });
-    uid = created.uid;
-  }
-
-  // Write users/{uid} so the auth store recognises the family on login.
-  await db.collection("users").doc(uid).set({
-    familyId,
-    role: "owner",
-    email,
-    displayName: "Ibrahim Al-Hassan",
-    createdAt: new Date(),
-  });
-
-  // Set custom claims so security rules pass immediately.
-  const existing = (await auth.getUser(uid)).customClaims || {};
-  await auth.setCustomUserClaims(uid, { ...existing, familyId, role: "owner" });
-
-  await createDemoData(db, familyId, uid);
-
-  return { familyId, uid, email, password };
-});

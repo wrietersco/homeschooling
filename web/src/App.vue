@@ -2,11 +2,14 @@
 import { RouterView, useRoute } from "vue-router";
 import AppNav from "@/components/AppNav.vue";
 import ContentBackfill from "@/components/ContentBackfill.vue";
+import DemoBanner from "@/components/DemoBanner.vue";
+import { isDemo } from "@/lib/demo";
 const route = useRoute();
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'is-demo': isDemo }">
+    <DemoBanner v-if="isDemo" />
     <!-- Immersive routes (Wikido) own the whole screen — no nav chrome. -->
     <AppNav v-if="!route.meta.immersive" />
     <main
@@ -15,11 +18,13 @@ const route = useRoute();
     >
       <RouterView />
     </main>
-    <ContentBackfill />
+    <ContentBackfill v-if="!isDemo" />
   </div>
 </template>
 
 <style scoped>
+/* sticky headers and full-height pages leave room for the demo bar */
+.app-shell.is-demo { --demo-bar: 36px; }
 .app-shell {
   min-height: 100vh;
   display: flex;

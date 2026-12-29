@@ -5,11 +5,13 @@ import {
   collection, doc, addDoc, setDoc, updateDoc, deleteDoc, serverTimestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isDemo } from "@/lib/demo";
 
 const fam = (familyId) => ["families", familyId];
 
 // ---- Family profile (name + guiding light + goal mode) ----
 export async function saveFamilyProfile(familyId, { familyName, guidingLight, goalMode }, uid) {
+  if (isDemo) return;
   await setDoc(
     doc(db, ...fam(familyId), "profile", "family"),
     {
@@ -39,16 +41,19 @@ export function newGuardian() {
   };
 }
 export async function addGuardian(familyId, data) {
+  if (isDemo) return;
   return addDoc(collection(db, ...fam(familyId), "guardians"), {
     ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
 }
 export async function updateGuardian(familyId, gid, data) {
+  if (isDemo) return;
   return updateDoc(doc(db, ...fam(familyId), "guardians", gid), {
     ...data, updatedAt: serverTimestamp(),
   });
 }
 export async function deleteGuardian(familyId, gid) {
+  if (isDemo) return;
   return deleteDoc(doc(db, ...fam(familyId), "guardians", gid));
 }
 
@@ -57,15 +62,18 @@ export function newChild() {
   return { name: "", dob: "", strengths: "", weaknesses: "", goals: "", comments: "", photo: "" };
 }
 export async function addChild(familyId, data) {
+  if (isDemo) return;
   return addDoc(collection(db, ...fam(familyId), "children"), {
     ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
 }
 export async function updateChild(familyId, childId, data) {
+  if (isDemo) return;
   return updateDoc(doc(db, ...fam(familyId), "children", childId), {
     ...data, updatedAt: serverTimestamp(),
   });
 }
 export async function deleteChild(familyId, childId) {
+  if (isDemo) return;
   return deleteDoc(doc(db, ...fam(familyId), "children", childId));
 }

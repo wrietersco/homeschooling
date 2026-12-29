@@ -1,13 +1,13 @@
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
-import { db, functions } from "@/lib/firebase";
+import { callable } from "@/lib/callable";
+import { db } from "@/lib/firebase";
 
 export function createInvite(email) {
-  return httpsCallable(functions, "createInvite")({ email });
+  return callable("createInvite")({ email });
 }
 
 export function acceptInvite(familyId, inviteId) {
-  return httpsCallable(functions, "acceptInvite")({ familyId, inviteId });
+  return callable("acceptInvite")({ familyId, inviteId });
 }
 
 export async function getInvite(familyId, inviteId) {

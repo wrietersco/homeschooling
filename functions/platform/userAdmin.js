@@ -1,3 +1,4 @@
+import { DEMO_FAMILY_ID } from "../lib/demoFamily.js";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
@@ -63,6 +64,7 @@ export const createPlatformUser = onCall(async (request) => {
   const familyName = String(data.familyName || "").trim();
   if (familyId.includes("/") || familyName.length > 120 || (familyId && familyName)) throw new HttpsError("invalid-argument", "Choose an existing family or enter a new family name.");
   if (familyId && !(await db.collection("families").doc(familyId).get()).exists) throw new HttpsError("not-found", "Family not found.");
+  if (familyId === DEMO_FAMILY_ID) throw new HttpsError("permission-denied", "No account can join the example family.");
   const newFamily = familyName ? db.collection("families").doc() : null;
   if (newFamily) familyId = newFamily.id;
   const memberRole = newFamily ? "owner" : role;

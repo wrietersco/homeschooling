@@ -1,10 +1,9 @@
-import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { callable } from "@/lib/callable";
 
-const _generateSyllabus = httpsCallable(functions, "generateSyllabus");
-const _stopSyllabus = httpsCallable(functions, "stopSyllabus");
-const _requestActivityTopUp = httpsCallable(functions, "requestActivityTopUp");
-const _ensureDefaultSubjects = httpsCallable(functions, "ensureDefaultSubjects");
+const _generateSyllabus = callable("generateSyllabus");
+const _stopSyllabus = callable("stopSyllabus");
+const _requestActivityTopUp = callable("requestActivityTopUp");
+const _ensureDefaultSubjects = callable("ensureDefaultSubjects");
 
 export async function startSyllabus(curriculumId) {
   const res = await _generateSyllabus({ curriculumId, targetActivitiesPerSubject: 48 });

@@ -12,6 +12,7 @@ import ActivityContent from "@/components/ActivityContent.vue";
 import SpeakButton from "@/components/SpeakButton.vue";
 import ChildAvatar from "@/components/ChildAvatar.vue";
 import ActivityArt from "./ActivityArt.vue";
+import { isDemo } from "@/lib/demo";
 
 const props = defineProps({
   activityId: { type: String, required: true },
@@ -115,7 +116,8 @@ onUnmounted(() => {
             <section class="pv-section">
               <div class="pv-section-head">
                 <h3>What to do</h3>
-                <SpeakButton v-if="nativeText" :text="nativeText" size="sm" label="Listen" />
+                <SpeakButton v-if="nativeText" :text="nativeText" size="sm" label="Listen" :saved-clips="activity.audioOverrides" />
+                <SpeakButton v-else-if="activity.narration?.parentInstructions?.url" :text="activity.parentInstructions" :audio-url="activity.narration.parentInstructions.url" size="sm" label="Listen" />
               </div>
               <p v-if="nativeText" class="pv-instructions" :class="{ 'font-urdu': nativeIsScript, rtl: nativeIsScript }">{{ nativeText }}</p>
               <details v-if="nativeText && activity.parentInstructions" class="pv-english">
@@ -127,6 +129,7 @@ onUnmounted(() => {
 
             <section v-if="activity.exampleWalkthrough" class="pv-section">
               <h3>Example</h3>
+              <SpeakButton v-if="activity.narration?.exampleWalkthrough?.url" :text="activity.exampleWalkthrough" :audio-url="activity.narration.exampleWalkthrough.url" size="sm" label="Listen" />
               <p class="pv-instructions">{{ activity.exampleWalkthrough }}</p>
             </section>
 
@@ -150,7 +153,7 @@ onUnmounted(() => {
             <button class="pv-btn danger" type="button" @click="emit('remove')">Yes, remove</button>
           </template>
           <template v-else>
-            <button v-if="block" class="pv-btn ghost" type="button" aria-label="Remove from planner" @click="confirmRemove = true">
+            <button v-if="block && !isDemo" class="pv-btn ghost" type="button" aria-label="Remove from planner" @click="confirmRemove = true">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7 H19 M9 7 V4 H15 V7 M7 7 L8 20 H16 L17 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round" /></svg>
               Remove
             </button>

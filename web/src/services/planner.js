@@ -2,20 +2,24 @@
 // Blocks live at families/{id}/calendarDays/{YYYY-MM-DD}/blocks/{blockId}.
 import { collection, addDoc, deleteDoc, updateDoc, doc, getDocs, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isDemo } from "@/lib/demo";
 
 function blocksRef(familyId, dateKey) {
   return collection(db, "families", familyId, "calendarDays", dateKey, "blocks");
 }
 
 export function addBlock(familyId, dateKey, block) {
+  if (isDemo) return Promise.resolve();
   return addDoc(blocksRef(familyId, dateKey), { ...block, createdAt: new Date() });
 }
 
 export function removeBlock(familyId, dateKey, blockId) {
+  if (isDemo) return Promise.resolve();
   return deleteDoc(doc(db, "families", familyId, "calendarDays", dateKey, "blocks", blockId));
 }
 
 export function updateBlock(familyId, dateKey, blockId, updates) {
+  if (isDemo) return Promise.resolve();
   return updateDoc(
     doc(db, "families", familyId, "calendarDays", dateKey, "blocks", blockId),
     updates
@@ -26,6 +30,7 @@ export function updateBlock(familyId, dateKey, blockId, updates) {
 // cross-day move re-creates the doc under the new day and deletes the old one
 // in a single batch (the card never shows up twice, or vanishes).
 export async function moveBlock(familyId, fromDateKey, toDateKey, block, scheduledTime) {
+  if (isDemo) return;
   if (fromDateKey === toDateKey) {
     return updateBlock(familyId, fromDateKey, block.id, { scheduledTime });
   }
@@ -40,6 +45,7 @@ export async function moveBlock(familyId, fromDateKey, toDateKey, block, schedul
 // removed so callers can confirm to the user. Batches are chunked to stay
 // under Firestore's 500-op limit.
 export async function clearBlocks(familyId, dateKeys) {
+  if (isDemo) return 0;
   const refs = [];
   await Promise.all(
     dateKeys.map(async (dateKey) => {

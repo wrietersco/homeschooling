@@ -5,6 +5,7 @@ import { defineStore } from "pinia";
 import { ref } from "vue";
 import { collection, query, orderBy, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { calendarKey, presentBlocks } from "@/lib/demo";
 
 export const usePlannerStore = defineStore("planner", () => {
   // { "YYYY-MM-DD": [block, ...] }
@@ -23,14 +24,14 @@ export const usePlannerStore = defineStore("planner", () => {
 
     for (const dateKey of dateKeys) {
       const q = query(
-        collection(db, "families", familyId, "calendarDays", dateKey, "blocks"),
+        collection(db, "families", familyId, "calendarDays", calendarKey(dateKey), "blocks"),
         orderBy("scheduledTime", "asc"),
         orderBy("createdAt", "asc")
       );
       const unsub = onSnapshot(
         q,
         (snap) => {
-          dayBlocks.value[dateKey] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          dayBlocks.value[dateKey] = presentBlocks(snap.docs.map((d) => ({ id: d.id, ...d.data() })), dateKey);
           if (!loadedKeys.value.includes(dateKey)) loadedKeys.value.push(dateKey);
         },
         () => {

@@ -5,6 +5,7 @@ import { ref, watch } from "vue";
 import { collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuthStore } from "./auth";
+import { isDemo } from "@/lib/demo";
 
 export const useMembersStore = defineStore("members", () => {
   const members = ref([]);
@@ -12,7 +13,7 @@ export const useMembersStore = defineStore("members", () => {
 
   function bind(familyId) {
     if (stop) { stop(); stop = null; }
-    if (!familyId) { members.value = []; return; }
+    if (!familyId || isDemo) { members.value = []; return; }
     stop = onSnapshot(
       collection(db, "families", familyId, "members"),
       (snap) => { members.value = snap.docs.map((d) => ({ uid: d.id, ...d.data() })); },

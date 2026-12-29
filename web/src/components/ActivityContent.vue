@@ -21,6 +21,7 @@ import { useQaidaLibrary } from "@/composables/useQaidaLibrary";
 import { buildTipsSections, tipsLangFor, tipLineId, tipSequence } from "@/lib/activityTips";
 import { TTS_OVERRIDES, overrideKey } from "@/lib/ttsOverrides";
 import { splitBismillahWords, splitBismillahText } from "@/lib/bismillah";
+import { isDemo } from "@/lib/demo";
 
 const props = defineProps({
   content: { type: Object, required: true },
@@ -43,6 +44,19 @@ provide(TTS_OVERRIDES, {
   get canEditVoice() { return props.canEditVoice; },
   saveOverride,
 });
+
+// Whether tapping a piece of text can make a sound. Outside the demo it always
+// can (speech is made on demand); in the demo only a saved clip can.
+const audible = (text, lang, url = "") => !isDemo || Boolean(url || overrideFor(text, lang)?.url);
+// Texts that are read aloud only when someone has recorded them: no button
+// otherwise. Their clip is always keyed as English ("en|<text>").
+const hasClip = (text) => Boolean(text && overrideFor(text, "en")?.url);
+const storyLang = computed(() => props.content?.story?.lang || primaryLang.value);
+function sayStoryWord(word) {
+  const saved = overrideFor(word, storyLang.value)?.url;
+  if (saved && isDemo) playAudio(saved);
+  else speak(word, storyLang.value, { rate: 0.8, contentKind: "story" });
+}
 
 // Which Qaida glyph's voice picker is open (by overrideKey), or "" for none.
 const openGlyphPicker = ref("");
@@ -77,6 +91,10 @@ const contentLang = computed(() => {
 
 // Pick the right joined-script font class for a BCP-47 language so Arabic and
 // Urdu render with proper naskh / nastaliq faces instead of a boxy system font.
+// The instructions are often in English even when the activity is Arabic or
+// Urdu: only text that has right-to-left letters is laid out as such.
+const instructionsLang = computed(() =>
+  (/[\u0590-\u08FF]/.test(props.content?.instructions || "") ? contentLang.value : "en"));
 function fontClassFor(lang) {
   const l = (lang || "").toLowerCase();
   if (l.startsWith("ur")) return "font-urdu";
@@ -115,7 +133,9 @@ const quranRows = computed(() => {
 
 // Recite a single Quran word — real qirat audio if present, else TTS.
 function reciteWord(w) {
-  if (w.audioUrl) {
+  const saved = isDemo ? overrideFor(w.arabic, "ar")?.url : "";
+  if (saved && !w.audioUrl) playAudio(saved);
+  else if (w.audioUrl) {
     playAudio(w.audioUrl, { onError: () => speak(w.arabic, "ar", { rate: 0.75, contentKind: "quran" }) });
   } else {
     speak(w.arabic, "ar", { rate: 0.75, contentKind: "quran" });
@@ -270,6 +290,8 @@ const tipsDiscussion = computed(() =>
   (props.content?.tips?.discussionQuestions || []).filter((q) => typeof q === "string" && q.trim())
 );
 function lineId(text) { return tipLineId(tipsLang.value, text); }
+const canPlayScene = computed(() => (props.content?.dialogue?.turns || []).some((t) => audible(t.text, dialogueLang.value)));
+const canPlaySection = (items) => items.some((t) => audible(t, tipsLang.value));
 // Same as playScene: a line with a saved custom voice plays it here too, not
 // just when tapped individually.
 function playSection(items) {
@@ -287,8 +309,9 @@ function playSection(items) {
       <p
         v-if="content.instructions"
         class="ac-instructions"
-        :class="[fontClassFor(contentLang), { rtl: isRtlLang(contentLang) }]"
+        :class="[fontClassFor(instructionsLang), { rtl: isRtlLang(instructionsLang) }]"
       >{{ content.instructions }}</p>
+      <SpeakButton v-if="hasClip(content.instructions)" :text="content.instructions" size="sm" />
       <div class="ac-controls">
         <button
           v-if="canTranslate"
@@ -321,7 +344,7 @@ function playSection(items) {
           title="The verified Quran source was unavailable; this Arabic was AI-drafted — check before relying on it."
         >⚠ Unverified text</span>
       </div>
-      <p class="ac-hint">Tap any word to hear it recited, or use “Recite ayah” for the whole verse.</p>
+      <p v-if="!isDemo" class="ac-hint">Tap any word to hear it recited, or use “Recite ayah” for the whole verse.</p>
 
       <template v-for="row in quranRows" :key="row.vi">
         <div v-if="row.bismillah" class="bismillah-line">
@@ -339,9 +362,9 @@ function playSection(items) {
                 v-for="(w, wi) in row.v.words"
                 :key="wi"
                 class="ayah-word"
-                :class="{ 'with-gloss': showMeaning }"
-                :title="w.transliteration ? `${w.transliteration} — tap to recite` : 'tap to recite'"
-                @click="reciteWord(w)"
+                :class="{ 'with-gloss': showMeaning, silent: !audible(w.arabic, 'ar', w.audioUrl) }"
+                :title="!audible(w.arabic, 'ar', w.audioUrl) ? w.transliteration : (w.transliteration ? `${w.transliteration} — tap to recite` : 'tap to recite')"
+                @click="audible(w.arabic, 'ar', w.audioUrl) && reciteWord(w)"
               >
                 <span class="aw-ar">{{ w.arabic }}</span>
                 <span v-if="showMeaning" class="aw-gloss">
@@ -355,6 +378,7 @@ function playSection(items) {
           </p>
           <p v-if="row.v.transliteration" class="ayah-translit" :style="{ fontSize: (0.95 * fontScale) + 'rem' }">{{ row.v.transliteration }}</p>
           <p v-if="row.v.translation" class="ayah-translation" :style="{ fontSize: (1 * fontScale) + 'rem' }">{{ row.v.translation }}</p>
+          <SpeakButton v-if="hasClip(row.v.translation)" :text="row.v.translation" size="sm" />
         </div>
       </template>
     </div>
@@ -364,14 +388,15 @@ function playSection(items) {
       <div v-for="(ex, ei) in content.exercises" :key="ei" class="qaida-ex">
         <h3 class="qaida-title">{{ ex.title }}</h3>
         <p class="qaida-instruction">{{ ex.instruction }}</p>
+        <SpeakButton v-if="hasClip(ex.instruction)" :text="ex.instruction" size="sm" />
         <div class="glyph-grid">
           <div v-for="(it, ii) in ex.items" :key="ii" class="glyph-cell">
             <button
               type="button"
               class="glyph"
-              :class="{ 'glyph-lib': liveAudioUrl(it), 'glyph-saved': overrideFor(it.text, ex.lang || primaryLang) }"
+              :class="{ 'glyph-lib': liveAudioUrl(it), 'glyph-saved': overrideFor(it.text, ex.lang || primaryLang), silent: !audible(it.text, ex.lang || primaryLang, liveAudioUrl(it)) }"
               :title="liveSpellScript(it) || it.hint || it.transliteration || 'Recite'"
-              @click="reciteGlyph(it, ex.lang || primaryLang)"
+              @click="audible(it.text, ex.lang || primaryLang, liveAudioUrl(it)) && reciteGlyph(it, ex.lang || primaryLang)"
             >
               <img v-if="it.image && it.image.url" :src="it.image.url" :alt="it.image.alt || it.text" class="glyph-pic" loading="lazy" />
               <span class="glyph-text" :class="fontClassFor(ex.lang || primaryLang)" :style="{ fontSize: (2.2 * fontScale) + 'rem' }">{{ it.text }}</span>
@@ -379,7 +404,7 @@ function playSection(items) {
               <span v-if="liveSpellScript(it)" class="glyph-spell">{{ liveSpellScript(it) }}</span>
               <span v-if="showMeaning && it.en" class="glyph-en">{{ it.en }}</span>
               <span v-if="showMeaning && it.ur" class="glyph-ur font-urdu">{{ it.ur }}</span>
-              <span class="glyph-ico">{{ overrideFor(it.text, ex.lang || primaryLang) ? '🎙️' : (liveAudioUrl(it) ? '🎧' : '🔊') }}</span>
+              <span v-if="audible(it.text, ex.lang || primaryLang, liveAudioUrl(it))" class="glyph-ico">{{ overrideFor(it.text, ex.lang || primaryLang) ? '🎙️' : (liveAudioUrl(it) ? '🎧' : '🔊') }}</span>
             </button>
             <button
               v-if="canEditVoice && it.text"
@@ -408,7 +433,7 @@ function playSection(items) {
       <div class="dialogue-head">
         <h3 class="dialogue-title">{{ content.dialogue.title }}</h3>
         <div class="scene-actions">
-          <button type="button" class="scene-btn" @click="playScene">▶ Play whole scene</button>
+          <button v-if="canPlayScene" type="button" class="scene-btn" @click="playScene">▶ Play whole scene</button>
           <button
             v-if="canEditVoice"
             type="button"
@@ -428,7 +453,8 @@ function playSection(items) {
         </div>
       </div>
       <p v-if="content.dialogue.scenario" class="dialogue-scenario">{{ content.dialogue.scenario }}</p>
-      <p class="ac-hint">Each character has its own voice — tap a line to hear it, or play the whole scene.</p>
+      <SpeakButton v-if="hasClip(content.dialogue.scenario)" :text="content.dialogue.scenario" size="sm" />
+      <p v-if="!isDemo" class="ac-hint">Each character has its own voice — tap a line to hear it, or play the whole scene.</p>
 
       <div class="turns">
         <div
@@ -503,8 +529,9 @@ function playSection(items) {
                 v-for="(word, wi) in sent.words"
                 :key="wi"
                 class="word"
-                :title="`Tap to hear: ${word}`"
-                @click="speak(word, content.story.lang || primaryLang, { rate: 0.8, contentKind: 'story' })"
+                :title="audible(word, storyLang) ? `Tap to hear: ${word}` : undefined"
+                :class="{ silent: !audible(word, storyLang) }"
+                @click="audible(word, storyLang) && sayStoryWord(word)"
               >{{ word }}</span>
             </span>
           </p>
@@ -518,7 +545,7 @@ function playSection(items) {
       <div v-if="content.story.comprehension?.length" class="comprehension">
         <h4 class="sub-h">Talk about it</h4>
         <ol class="comp-list">
-          <li v-for="(q, qi) in content.story.comprehension" :key="qi">{{ q }}</li>
+          <li v-for="(q, qi) in content.story.comprehension" :key="qi">{{ q }} <SpeakButton v-if="hasClip(q)" :text="q" size="sm" /></li>
         </ol>
       </div>
     </div>
@@ -540,7 +567,7 @@ function playSection(items) {
               {{ revealAnswer[pi] ? "Hide answer" : "Check answer" }}
             </button>
           </div>
-          <p v-if="revealHint[pi] && p.hint" class="problem-hint">💡 {{ p.hint }}</p>
+          <p v-if="revealHint[pi] && p.hint" class="problem-hint">💡 {{ p.hint }} <SpeakButton v-if="hasClip(p.hint)" :text="p.hint" size="sm" /></p>
           <div v-if="revealAnswer[pi]" class="problem-answer">
             <strong>Answer:</strong> {{ p.answer }}
             <p v-if="p.working" class="problem-working">{{ p.working }}</p>
@@ -551,7 +578,7 @@ function playSection(items) {
 
     <!-- ─── STEPS / WORKSHEET ──────────────────────────────────────── -->
     <div v-else-if="kind === 'steps' && content.worksheet" class="worksheet">
-      <p v-if="content.worksheet.goal" class="ws-goal">🎯 {{ content.worksheet.goal }}</p>
+      <p v-if="content.worksheet.goal" class="ws-goal">🎯 {{ content.worksheet.goal }} <SpeakButton v-if="hasClip(content.worksheet.goal)" :text="content.worksheet.goal" size="sm" /></p>
 
       <div v-if="content.worksheet.materials?.length" class="ws-materials">
         <h4 class="sub-h">You’ll need</h4>
@@ -567,21 +594,21 @@ function playSection(items) {
             <span class="ws-step-text">{{ s.instruction }}</span>
             <SpeakButton :text="s.instruction" :lang="primaryLang" size="sm" content-kind="instructional" />
           </div>
-          <p v-if="s.detail" class="ws-step-detail">{{ s.detail }}</p>
+          <p v-if="s.detail" class="ws-step-detail">{{ s.detail }} <SpeakButton v-if="hasClip(s.detail)" :text="s.detail" size="sm" /></p>
         </li>
       </ol>
 
       <div v-if="content.worksheet.checks?.length" class="ws-checks">
         <h4 class="sub-h">Did it work?</h4>
         <ul class="ws-check-list">
-          <li v-for="(c, ci) in content.worksheet.checks" :key="ci">✓ {{ c }}</li>
+          <li v-for="(c, ci) in content.worksheet.checks" :key="ci">✓ {{ c }} <SpeakButton v-if="hasClip(c)" :text="c" size="sm" /></li>
         </ul>
       </div>
     </div>
 
     <!-- ─── FLASHCARDS (legacy) ────────────────────────────────────── -->
     <div v-else-if="kind === 'flashcards'" class="flashcards">
-      <p class="ac-hint">Tap a card to flip it. Tap 🔊 to hear it.</p>
+      <p class="ac-hint">{{ isDemo ? "Tap a card to flip it." : "Tap a card to flip it. Tap 🔊 to hear it." }}</p>
       <div class="card-grid">
         <div v-for="(card, i) in content.cards" :key="i" class="flashcard" :class="{ flipped: flipped[i] }" @click="toggleFlip(i)">
           <div class="fc-inner">
@@ -630,7 +657,7 @@ function playSection(items) {
       <div v-if="tipsDiscussion.length" class="tips-block">
         <div class="tips-block-head">
           <h4 class="sub-h">💬 Talk about it</h4>
-          <button type="button" class="section-play" aria-label="Play discussion questions" @click="playSection(tipsDiscussion)">🔊 Play section</button>
+          <button v-if="canPlaySection(tipsDiscussion)" type="button" class="section-play" aria-label="Play discussion questions" @click="playSection(tipsDiscussion)">🔊 Play section</button>
         </div>
         <ul class="tips-list" :class="[fontClassFor(tipsLang), { rtl: isRtlLang(tipsLang) }]">
           <li v-for="(q, i) in tipsDiscussion" :key="i" class="tip-line" :class="{ speaking: speakingId === lineId(q) }">
@@ -640,11 +667,12 @@ function playSection(items) {
         </ul>
       </div>
 
-      <p class="ac-hint">Here's how to guide it well. Tap 🔊 to hear any line, or play a whole section.</p>
+      <p class="ac-hint">{{ isDemo ? "Here's how to guide it well." : "Here's how to guide it well. Tap 🔊 to hear any line, or play a whole section." }}</p>
       <div v-for="section in tipsSections" :key="section.key" class="tips-block">
         <div class="tips-block-head">
           <h4 class="sub-h">{{ section.icon }} {{ section.title }}</h4>
           <button
+            v-if="canPlaySection(section.items)"
             type="button"
             class="section-play"
             :aria-label="`Play whole section: ${section.title}`"
@@ -683,10 +711,12 @@ function playSection(items) {
 <style scoped>
 .activity-content { width: 100%; }
 .voice-warn { background: #fef9c3; color: #854d0e; padding: 0.5rem 0.75rem; border-radius: 8px; font-size: 0.85rem; margin: 0 0 0.75rem; }
-.ac-topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
-.ac-instructions { font-size: 1rem; color: #334155; background: rgba(255,255,255,0.6); padding: 0.6rem 0.8rem; border-radius: 8px; margin: 0; line-height: 1.6; flex: 1; }
+.ac-topbar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; margin-bottom: 1rem; }
+.ac-instructions { font-size: 1rem; color: #334155; background: rgba(255,255,255,0.6); padding: 0.6rem 0.8rem; border-radius: 8px; margin: 0; line-height: 1.6; flex: 1 1 16rem; min-width: 0; }
 .ac-hint { font-size: 0.8rem; color: #64748b; margin: 0 0 0.75rem; }
 .ac-empty { font-size: 0.9rem; color: #94a3b8; }
+.activity-content .silent { cursor: default; }
+.activity-content .silent:hover { background: transparent; }
 
 /* Tips (parent facilitation) — line-by-line + whole-section audio */
 .tips-block { background: rgba(255,255,255,0.7); border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.75rem 0.95rem; margin-bottom: 0.75rem; }
@@ -725,7 +755,7 @@ function playSection(items) {
 .sub-h { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin: 0 0 0.5rem; }
 .rtl { direction: rtl; }
 
-.ac-controls { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+.ac-controls { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; margin-left: auto; }
 .font-ctrl { display: flex; gap: 0.3rem; flex-shrink: 0; }
 .font-ctrl button { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 8px; padding: 0.25rem 0.6rem; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
 .font-ctrl button:hover { background: #f1f5f9; }

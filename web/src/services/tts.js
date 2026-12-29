@@ -1,5 +1,4 @@
-import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { callable } from "@/lib/callable";
 
 // Synthesize speech for arbitrary text via the TTS Cloud Function. Returns
 // { configured, url, cached }. The URL is a playable WAV (Storage token URL, or a
@@ -9,7 +8,7 @@ import { functions } from "@/lib/firebase";
 // "quran", "story", "tips") selects a default emotional tone fitting that kind of
 // content — the server picks a sensible reading style automatically.
 export function synthesizeSpeech({ text, lang, voiceName, provider, model, contentKind } = {}) {
-  return httpsCallable(functions, "synthesizeSpeech")({ text, lang, voiceName, provider, model, contentKind }).then((r) => r.data);
+  return callable("synthesizeSpeech")({ text, lang, voiceName, provider, model, contentKind }).then((r) => r.data);
 }
 
 // The consolidated voice catalog the per-element voice picker renders: voices from
@@ -18,7 +17,7 @@ export function synthesizeSpeech({ text, lang, voiceName, provider, model, conte
 let _catalogPromise = null;
 export function getTtsVoiceCatalog() {
   if (!_catalogPromise) {
-    _catalogPromise = httpsCallable(functions, "getTtsVoiceCatalog")({})
+    _catalogPromise = callable("getTtsVoiceCatalog")({})
       .then((r) => r.data)
       .catch((e) => { _catalogPromise = null; throw e; }); // let a failed load retry
   }

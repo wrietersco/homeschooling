@@ -9,7 +9,7 @@ const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
 
-const mode = ref("signin");
+const mode = ref(route.query.mode === "register" ? "register" : "signin");
 const email = ref("");
 const password = ref("");
 const displayName = ref("");

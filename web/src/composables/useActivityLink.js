@@ -1,4 +1,5 @@
 import { ref } from "vue";
+import { isDemo, DEMO_BASE } from "@/lib/demo";
 
 // Shared "copy the shareable activity URL" helper for the lists that show
 // activities (syllabus, planner). The link is the per-activity page
@@ -9,7 +10,7 @@ export function useActivityLink() {
   const copiedId = ref("");
 
   function activityUrl(id) {
-    return `${window.location.origin}/activity/${id}`;
+    return `${window.location.origin}${isDemo ? DEMO_BASE : ""}/activity/${id}`;
   }
 
   async function copyActivityLink(id) {

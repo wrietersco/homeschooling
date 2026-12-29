@@ -4,6 +4,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useProfilesStore } from "@/stores/profiles";
 import { useMembersStore } from "@/stores/members";
 import { newGuardian, addGuardian, updateGuardian, deleteGuardian } from "@/services/profiles";
+import { isDemo } from "@/lib/demo";
 
 const auth = useAuthStore();
 const profiles = useProfilesStore();
@@ -119,7 +120,7 @@ function memberName(uid) {
           <div>
             <strong>{{ g.name }}</strong>
             <span v-if="g.occupation" class="muted"> · {{ g.occupation }}</span>
-            <span v-if="g.memberUid" class="linked-badge">
+            <span v-if="g.memberUid && !isDemo" class="linked-badge">
               linked: {{ memberName(g.memberUid) }}
             </span>
           </div>

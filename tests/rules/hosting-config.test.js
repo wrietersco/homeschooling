@@ -73,3 +73,11 @@ test("the statistics frame may be framed by the site alone, and every page that 
   const app = headersFor("/")["Content-Security-Policy-Report-Only"];
   assert.ok(app.includes(frame) && !/google-analytics|googletagmanager/.test(app));
 });
+
+// the demo has its own route table (web/src/router/demoRoutes.js) under /demo
+test("demo deep links are served by the app and kept out of search", () => {
+  for (const url of ["/demo", "/demo/dashboard", "/demo/activity/x1.y2", "/demo/guide"]) {
+    assert.ok(rewritten(url), url);
+    assert.equal(headersFor(url)["X-Robots-Tag"], "noindex", url);
+  }
+});
