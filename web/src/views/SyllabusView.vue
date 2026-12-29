@@ -12,6 +12,7 @@ import { requestContentPlanning, requestContentSample, regenerateFailedContent, 
 import { useActivityLink } from "@/composables/useActivityLink";
 import ActivityContent from "@/components/ActivityContent.vue";
 import ProviderBadge from "@/components/ProviderBadge.vue";
+import { isDemo } from "@/lib/demo";
 
 const { copiedId, copyActivityLink } = useActivityLink();
 
@@ -117,7 +118,7 @@ const TYPE_LABELS = {
 // progression flow can show WHEN each step happens once it's scheduled (#7).
 const scheduledDates = ref({}); // activityId -> earliest YYYY-MM-DD
 async function loadSchedule() {
-  if (!auth.familyId) return;
+  if (!auth.familyId || isDemo) return;
   try {
     const snap = await getDoc(doc(db, "families", auth.familyId, "meta", "knowledge_brief"));
     const sched = snap.exists() ? (snap.data().data?.schedule || []) : [];
@@ -281,7 +282,7 @@ async function startGeneration() {
 }
 
 async function findResumableRun() {
-  if (!auth.familyId || !activeCurriculum.value || runId.value) return;
+  if (isDemo || !auth.familyId || !activeCurriculum.value || runId.value) return;
   try {
     const snap = await getDocs(collection(db, "families", auth.familyId, "agentRuns"));
     const runs = snap.docs
@@ -319,7 +320,7 @@ const planRunSubjects = computed(() =>
 function subscribePlanArtifacts(familyId) {
   if (stopPlanRun) { stopPlanRun(); stopPlanRun = null; }
   if (stopPlans) { stopPlans(); stopPlans = null; }
-  if (!familyId) return;
+  if (!familyId || isDemo) return;
   stopPlanRun = onSnapshot(
     query(collection(db, "families", familyId, "agentRuns"), orderBy("createdAt", "desc"), limit(8)),
     (snap) => {
@@ -587,7 +588,7 @@ watch(
   ([currId, famId]) => {
     if (subjectsUnsub) { subjectsUnsub(); subjectsUnsub = null; }
     curriculumSubjects.value = [];
-    if (!currId || !famId) return;
+    if (!currId || !famId || isDemo) return; // only the generator tools use these
     // Idempotent seed of the default catalog (Geography, Social Studies,
     // History, Politics). Fire-and-forget: the listener below picks the docs up
     // as soon as they land.
@@ -758,7 +759,7 @@ const statusGenerateLabel = computed(() => {
     <h1>Your Activities</h1>
     <p class="lede">
       Browse and open the learning activities for your curriculum.
-      Advanced tools for building and improving content are below.
+      <template v-if="!isDemo">Advanced tools for building and improving content are below.</template>
     </p>
 
     <!-- No curriculum yet -->
@@ -779,7 +780,7 @@ const statusGenerateLabel = computed(() => {
             </template>
           </span>
         </div>
-        <div class="status-actions">
+        <div v-if="!isDemo" class="status-actions">
           <button
             v-if="statusGenerateLabel"
             class="btn primary"
@@ -944,6 +945,7 @@ const statusGenerateLabel = computed(() => {
       <div v-else-if="!generating && !runRunning && !runData" class="empty-lib">
         <p>No activities yet — generate your activity series to get started.</p>
         <button
+          v-if="!isDemo"
           class="btn primary"
           :disabled="generating"
           @click="startGeneration"
@@ -956,6 +958,7 @@ const statusGenerateLabel = computed(() => {
       <div class="power-sections">
         <!-- A. Syllabus tools -->
         <details
+          v-if="!isDemo"
           ref="syllabusToolsEl"
           class="power-section"
           :open="syllabusToolsOpen"
@@ -1022,7 +1025,7 @@ const statusGenerateLabel = computed(() => {
         <!-- A2. Generate more activities (creates NEW activities — distinct from
              "Regenerate selected" in Content tools below, which only rewrites
              content of activities that already exist) -->
-        <details v-if="regenTypes.length" class="power-section">
+        <details v-if="regenTypes.length && !isDemo" class="power-section">
           <summary>Generate more activities</summary>
           <div class="power-body">
             <p class="power-lede">
@@ -1098,7 +1101,7 @@ const statusGenerateLabel = computed(() => {
 
         <!-- B. Content tools -->
         <details
-          v-if="activityStore.activities.length && (!runData || runDone)"
+          v-if="!isDemo && activityStore.activities.length && (!runData || runDone)"
           ref="contentToolsEl"
           class="power-section"
           :open="contentToolsOpen"
@@ -1465,7 +1468,7 @@ const statusGenerateLabel = computed(() => {
           <summary>Progression map</summary>
           <div class="power-body progression">
             <p class="prog-lede">
-              How each subject builds from basics (Intro) to Mastery. Scheduled dates appear once you add activities to the planner.
+              How each subject builds from basics (Intro) to Mastery.<template v-if="!isDemo"> Scheduled dates appear once you add activities to the planner.</template>
             </p>
             <div v-for="g in progression" :key="g.subjectId" class="prog-subject">
               <h3 class="group-title">{{ g.subject }}</h3>
@@ -1475,7 +1478,7 @@ const statusGenerateLabel = computed(() => {
                     <span class="prog-badge">{{ COMPLEXITY_LABELS[s.rank] || `R${s.rank}` }}</span>
                     <span class="prog-title"><span class="prog-ico">{{ TYPE_ICONS[s.type] || "📝" }}</span>{{ s.title }}</span>
                     <span v-if="s.date" class="prog-date">📅 {{ shortDate(s.date) }}</span>
-                    <span v-else class="prog-date unscheduled">not scheduled</span>
+                    <span v-else-if="!isDemo" class="prog-date unscheduled">not scheduled</span>
                   </div>
                   <span v-if="si < g.steps.length - 1" class="prog-arrow" aria-hidden="true">→</span>
                 </template>
@@ -1533,7 +1536,7 @@ const statusGenerateLabel = computed(() => {
 
               <section class="qv-section">
                 <h3 class="qv-section-h">Activity Content</h3>
-                <ActivityContent v-if="quickViewActivity.content" :content="quickViewActivity.content" />
+                <ActivityContent v-if="quickViewActivity.content" :content="quickViewActivity.content" :audio-overrides="quickViewActivity.audioOverrides || {}" />
                 <p v-else class="qv-empty">
                   No content generated yet for this activity.
                   <router-link :to="`/activity/${quickViewActivity.id}`">Open the activity</router-link> to generate it.

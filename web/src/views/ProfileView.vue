@@ -5,6 +5,7 @@ import { useFamilyStore } from "@/stores/family";
 import { useMembersStore } from "@/stores/members";
 import { saveFamilyProfile } from "@/services/profiles";
 import { createInvite, getPendingInvites } from "@/services/invites";
+import { isDemo } from "@/lib/demo";
 
 const auth = useAuthStore();
 const family = useFamilyStore();
@@ -128,7 +129,17 @@ function formatExpiry(ts) {
     <h1>Family profile</h1>
 
     <!-- Profile form -->
-    <form class="card" @submit.prevent="save" @input="dirty = true" @change="dirty = true">
+    <!-- the demo shows the profile as text, not as a locked form -->
+    <dl v-if="isDemo" class="card">
+      <dt>Family name</dt>
+      <dd>{{ familyName }}</dd>
+      <dt>Main guiding light</dt>
+      <dd>{{ guidingLight }}</dd>
+      <dt>Goals are set</dt>
+      <dd>{{ [goalIndividual && "Individually per child", goalCombined && "Combined for all children"].filter(Boolean).join(" · ") }}</dd>
+    </dl>
+
+    <form v-else class="card" @submit.prevent="save" @input="dirty = true" @change="dirty = true">
       <label>
         Family name
         <input v-model="familyName" type="text" :disabled="!canEdit()" />
@@ -158,7 +169,7 @@ function formatExpiry(ts) {
     </form>
 
     <!-- Family members list -->
-    <div class="card members-card">
+    <div v-if="!isDemo" class="card members-card">
       <h2 class="section-title">Family members</h2>
       <ul class="member-list">
         <li v-for="m in membersStore.members" :key="m.uid" class="member-row">
@@ -215,6 +226,9 @@ function formatExpiry(ts) {
 </template>
 
 <style scoped>
+dt { font-weight: 700; margin-top: 0.75rem; }
+dt:first-child { margin-top: 0; }
+dd { margin: 0.25rem 0 0; white-space: pre-line; color: #334155; }
 .profile { max-width: 580px; display: flex; flex-direction: column; gap: 1.25rem; }
 h1 { margin: 0 0 0.25rem; }
 .card {

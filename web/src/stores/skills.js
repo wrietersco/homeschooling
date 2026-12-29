@@ -6,6 +6,7 @@ import { collection, onSnapshot, query, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuthStore } from "./auth";
 import { useProfilesStore } from "./profiles";
+import { isDemo } from "@/lib/demo";
 
 export const useSkillsStore = defineStore("skills", () => {
   const registry = ref([]);       // global skillRegistry
@@ -26,7 +27,7 @@ export const useSkillsStore = defineStore("skills", () => {
 
   // Global registry is readable by any signed-in user — bind once.
   function bindRegistry() {
-    if (stopRegistry) return;
+    if (stopRegistry || isDemo) return; // the global library is for signed-in families
     stopRegistry = onSnapshot(
       query(collection(db, "skillRegistry"), orderBy("name", "asc")),
       (snap) => { registry.value = snap.docs.map((d) => ({ id: d.id, ...d.data() })); },

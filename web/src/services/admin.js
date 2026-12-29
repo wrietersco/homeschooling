@@ -1,7 +1,6 @@
-import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { callable } from "@/lib/callable";
 
-const call = (name) => (data) => httpsCallable(functions, name)(data).then((r) => r.data);
+const call = (name) => (data) => callable(name)(data).then((r) => r.data);
 
 export const listFamilies = () => call("listFamilies")({});
 export const setFamilyStatus = (familyId, status) => call("setFamilyStatus")({ familyId, status });
@@ -80,4 +79,4 @@ export const auditActivityDifferentiation = () => call("auditActivityDifferentia
 // children) but per-child content + image generation is slow, so override the
 // callable's 70s default timeout. The client re-invokes until remaining = 0.
 export const differentiateActivities = (data) =>
-  httpsCallable(functions, "differentiateActivities", { timeout: 540000 })(data || {}).then((r) => r.data);
+  callable("differentiateActivities", { timeout: 540000 })(data || {}).then((r) => r.data);

@@ -1,23 +1,23 @@
-import { httpsCallable } from "firebase/functions";
+import { callable } from "@/lib/callable";
 import { collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
-import { db, functions } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 
 // Ask the server for a locked, single-use Gemini Live token for one child.
 // Returns { configured, token, model, config, sessionId, childName, maxMinutes }
 // or { configured:false, message } when the API key isn't set.
 export async function startExploreSession({ childId, mode, focus = "" }) {
-  return (await httpsCallable(functions, "startExploreSession")({ childId, mode, focus })).data;
+  return (await callable("startExploreSession")({ childId, mode, focus })).data;
 }
 
 // Answer one of the live model's tool calls (child-scoped, size-capped).
 // `sessionId` lets the buddy file its highlights against THIS conversation; the
 // server re-verifies that the session belongs to this family and child.
 export async function callExploreTool({ childId, name, args, sessionId = "" }) {
-  return (await httpsCallable(functions, "exploreTool")({ childId, name, args, sessionId })).data.result;
+  return (await callable("exploreTool")({ childId, name, args, sessionId })).data.result;
 }
 
 export function endExploreSession(sessionId, transcript) {
-  return httpsCallable(functions, "endExploreSession")({ sessionId, transcript }).then((r) => r.data);
+  return callable("endExploreSession")({ sessionId, transcript }).then((r) => r.data);
 }
 
 // ── Session history (parents) ────────────────────────────────────────────────

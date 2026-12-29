@@ -2,10 +2,11 @@
 // In dev we connect to the local emulator suite; in prod we use the live
 // project config injected at build time via VITE_FIREBASE_* env vars.
 import { initializeApp } from "firebase/app";
-import { getAuth, connectAuthEmulator } from "firebase/auth";
+import { getAuth, initializeAuth, inMemoryPersistence, connectAuthEmulator } from "firebase/auth";
 import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 import { getStorage, connectStorageEmulator } from "firebase/storage";
 import { getFunctions, connectFunctionsEmulator } from "firebase/functions";
+import { isDemo } from "./demo";
 
 const PROJECT_ID = import.meta.env.VITE_FIREBASE_PROJECT_ID || "homeschooling-b3e57";
 
@@ -35,8 +36,11 @@ if (_isProdBuild && (firebaseConfig.apiKey === "demo-api-key" || firebaseConfig.
   );
 }
 
-export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
+// The demo runs on its own app instance whose sign-in is never used and never
+// stored, so every demo read is anonymous and a signed-in visitor's session is
+// left exactly as it was.
+export const app = isDemo ? initializeApp(firebaseConfig, "demo") : initializeApp(firebaseConfig);
+export const auth = isDemo ? initializeAuth(app, { persistence: inMemoryPersistence }) : getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
 export const functions = getFunctions(app);

@@ -90,9 +90,6 @@ export { getUsageDashboard } from "./platform/usageDashboard.js";
 // budgets (superadmin-tunable). Enforced fail-open on the TTS paths.
 export { getQuotaConfig, setQuotaConfig } from "./platform/quota.js";
 
-// Phase 10 — Demo data seeder (superadmin-only).
-export { seedDemoFamily } from "./platform/seeder.js";
-
 // Invite system — family owner creates shareable links; invited users accept.
 export { createInvite, acceptInvite } from "./platform/invites.js";
 

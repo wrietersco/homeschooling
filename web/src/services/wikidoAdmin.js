@@ -1,11 +1,11 @@
 // Wikido Studio — superadmin-side access to the topic generation + curation
 // callables and the raw topic docs. Explorers never use this file; they read
 // published topics through services/wikido.js.
-import { httpsCallable } from "firebase/functions";
+import { callable } from "@/lib/callable";
 import { collection, getDocs } from "firebase/firestore";
-import { functions, db } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 
-const call = (name, options) => (data) => httpsCallable(functions, name, options)(data).then((r) => r.data);
+const call = (name, options) => (data) => callable(name, options)(data).then((r) => r.data);
 
 // Generation & growth — artwork and multi-scene generation run long server-side
 // (the JS SDK's default callable timeout is 70s, far too short here).

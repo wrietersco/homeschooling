@@ -19,6 +19,7 @@ import ChildAvatar from "@/components/ChildAvatar.vue";
 import { tintStyle } from "@/lib/activityTints";
 import { hourOf, hourLabel, dayPeriod } from "@/lib/plannerGrid";
 import { shiftDateKey, friendlyDay } from "@/lib/playerDay";
+import { isDemo, calendarKey, presentBlocks } from "@/lib/demo";
 
 const auth = useAuthStore();
 const RANK_LABELS = { 1: "Intro", 2: "Basic", 3: "Mid", 4: "Advanced", 5: "Mastery" };
@@ -89,12 +90,12 @@ async function loadDay() {
   index.value = 0;
   try {
     const q = query(
-      collection(db, "families", auth.familyId, "calendarDays", dateKey.value, "blocks"),
+      collection(db, "families", auth.familyId, "calendarDays", calendarKey(dateKey.value), "blocks"),
       orderBy("scheduledTime", "asc"),
       orderBy("createdAt", "asc")
     );
     const snap = await getDocs(q);
-    blocks.value = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    blocks.value = presentBlocks(snap.docs.map((d) => ({ id: d.id, ...d.data() })), dateKey.value);
     for (const b of blocks.value) {
       blockDone.value[b.id] = b.status === "done";
       if (!obsChild.value[b.id]) obsChild.value[b.id] = "";
@@ -383,7 +384,11 @@ onMounted(async () => {
   await loadChildren();
   await loadDay();
 });
-watch(dateKey, () => loadDay());
+watch(dateKey, () => {
+  // the demo reuses one week of blocks: ticks on one date must not show on another
+  if (isDemo) { scores.value = {}; activityCache.value = {}; blockDone.value = {}; }
+  loadDay();
+});
 </script>
 
 <template>
@@ -527,7 +532,7 @@ watch(dateKey, () => loadDay());
                 :key="perChild ? activeChildId : 'all'"
                 :content="activeContent"
                 :audio-overrides="currentActivity?.audioOverrides || {}"
-                :can-edit-voice="true"
+                :can-edit-voice="!isDemo"
                 @update:override="handleVoiceOverride"
               />
               <p v-if="voiceSaveError" class="state muted" role="alert">{{ voiceSaveError }}</p>
@@ -550,7 +555,7 @@ watch(dateKey, () => loadDay());
                 </svg>
                 <h3>What to do</h3>
                 <span class="head-end">
-                  <SpeakButton :text="nativeInstructions || currentActivity.parentInstructions" size="md" label="Listen" />
+                  <SpeakButton :text="nativeInstructions || currentActivity.parentInstructions" size="md" label="Listen" :saved-clips="currentActivity.audioOverrides" />
                 </span>
               </div>
               <template v-if="hasNativeInstructions">
@@ -607,7 +612,7 @@ watch(dateKey, () => loadDay());
             </section>
 
             <!-- A note about how it went -->
-            <details class="card note">
+            <details v-if="!isDemo" class="card note">
               <summary class="card-head">
                 <svg viewBox="0 0 32 32" class="card-ico" aria-hidden="true">
                   <rect x="5" y="4" width="20" height="25" rx="4" fill="#fff" stroke="#C39BFF" stroke-width="2.4" />
@@ -634,7 +639,7 @@ watch(dateKey, () => loadDay());
             </details>
 
             <!-- Where this fits in the plan (loaded on first open) -->
-            <details class="card" :open="journeyOpen" @toggle="(e) => { if (e.target.open !== journeyOpen) toggleJourney(); }">
+            <details v-if="!isDemo" class="card" :open="journeyOpen" @toggle="(e) => { if (e.target.open !== journeyOpen) toggleJourney(); }">
               <summary class="card-head">
                 <svg viewBox="0 0 32 32" class="card-ico" aria-hidden="true">
                   <circle cx="16" cy="16" r="13" fill="#6FD3FF" />
@@ -679,7 +684,7 @@ watch(dateKey, () => loadDay());
     <!-- Guide dock: an omniscient, read-only assistant that guides the signed-in
          guardian. It knows who is logged in, remembers their past questions, and
          is handed the activity currently open as context. -->
-    <div class="guide-dock" :class="{ open: guideOpen }">
+    <div v-if="!isDemo" class="guide-dock" :class="{ open: guideOpen }">
       <button class="guide-fab" @click="guideOpen = !guideOpen" :aria-expanded="guideOpen" :aria-label="guideOpen ? 'Hide guide' : 'Ask the guide'">
         <span class="fab-ico">🧭</span>
         <span class="fab-label">{{ guideOpen ? "Hide guide" : "Ask the guide" }}</span>
@@ -699,7 +704,7 @@ watch(dateKey, () => loadDay());
 .play {
   --ink: #3a2b52;
   --bg: #EEE3FF; --deep: #7B3FD1;
-  min-height: calc(100dvh - 64px);
+  min-height: calc(100dvh - 64px - var(--demo-bar, 0px));
   padding-bottom: 6rem;
   background: linear-gradient(180deg, #b7e7ff 0%, #e6dcff 100%);
   font-family: "Baloo 2", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -765,8 +770,8 @@ watch(dateKey, () => loadDay());
 /* ─── Body: tile rail + stage ────────────────────────────────────────────── */
 .pb { display: flex; gap: 16px; padding: 0 16px; align-items: flex-start; }
 .rail {
-  position: sticky; top: 76px; display: flex; flex-direction: column; gap: 12px; flex-shrink: 0;
-  max-height: calc(100dvh - 96px); overflow-y: auto; padding: 8px 8px 12px;
+  position: sticky; top: calc(76px + var(--demo-bar, 0px)); display: flex; flex-direction: column; gap: 12px; flex-shrink: 0;
+  max-height: calc(100dvh - 96px - var(--demo-bar, 0px)); overflow-y: auto; padding: 8px 8px 12px;
 }
 .tile {
   position: relative; display: grid; place-items: center; width: 92px; height: 92px; flex-shrink: 0;
@@ -831,7 +836,7 @@ watch(dateKey, () => loadDay());
 /* Two columns on wide screens: the activity, and what the parent does */
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
 .col-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.col-side { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 76px; max-height: calc(100dvh - 92px); overflow-y: auto; padding-bottom: 6px; }
+.col-side { display: flex; flex-direction: column; gap: 12px; position: sticky; top: calc(76px + var(--demo-bar, 0px)); max-height: calc(100dvh - 92px - var(--demo-bar, 0px)); overflow-y: auto; padding-bottom: 6px; }
 
 .who-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
 .who-tab {

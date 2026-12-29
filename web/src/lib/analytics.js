@@ -1,6 +1,7 @@
 // Privacy-safe GA4 for the app: no cookies, no personal data, no ads features.
 // Only route patterns (and public Wikido topic/scene ids) are ever sent.
 // See docs/analytics.md.
+import { isDemo, DEMO_BASE } from "./demo.js";
 import { FRAME_URL, GA_ID_PATTERN, SITE_HOST, openFrame, safeReferrer } from "./analyticsCore.js";
 
 // Pages with a secret token in the URL, the owner's console and the child's
@@ -78,7 +79,7 @@ export function createAnalytics({ id, active, win, doc }) {
     lastPath = route.path;
     const { origin } = win.location;
     page = {
-      page_location: origin + pagePath(route),
+      page_location: origin + (isDemo ? DEMO_BASE : "") + pagePath(route),
       page_referrer: page?.page_location || safeReferrer(doc.referrer, origin),
       page_title: TITLES[route.name] || "Dar-al-Hikmah OS",
     };

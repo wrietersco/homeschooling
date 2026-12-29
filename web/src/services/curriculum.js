@@ -1,7 +1,6 @@
-import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { callable } from "@/lib/callable";
 
-const _askCurriculum = httpsCallable(functions, "askCurriculum");
+const _askCurriculum = callable("askCurriculum");
 
 // history: Gemini-format array [{role:"user"|"model", parts:[{text:string}]}]
 // Accumulated by the caller across turns for multi-turn context.

@@ -6,6 +6,7 @@ import { ref, watch } from "vue";
 import { doc, collection, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuthStore } from "./auth";
+import { isDemo } from "@/lib/demo";
 
 export const useFamilyStore = defineStore("family", () => {
   const family = ref(null);
@@ -38,6 +39,7 @@ export const useFamilyStore = defineStore("family", () => {
         profile.value = snap.exists() ? snap.data() : null;
       }, () => { profile.value = null; })
     );
+    if (isDemo) return; // members are private, even for the example family
     stops.push(
       onSnapshot(collection(db, "families", familyId, "members"), (snap) => {
         members.value = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));

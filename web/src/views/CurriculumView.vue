@@ -6,6 +6,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useCurriculumStore } from "@/stores/curriculum";
 import { askCurriculum } from "@/services/curriculum";
 import { deleteCurriculum } from "@/services/admin";
+import { isDemo } from "@/lib/demo";
 
 const auth = useAuthStore();
 const curriculumStore = useCurriculumStore();
@@ -111,8 +112,11 @@ async function expandCurriculum(curriculumId) {
   <section class="curriculum">
     <h1>Curriculum Builder</h1>
     <p class="lede">
-      Chat with the AI curriculum architect. It will interview you about your vision,
-      study your family's guiding light, and generate a personalised 6-month plan.
+      <template v-if="isDemo">This family's learning plan. Open it to see each subject.</template>
+      <template v-else>
+        Chat with the AI curriculum architect. It will interview you about your vision,
+        study your family's guiding light, and generate a personalised 6-month plan.
+      </template>
     </p>
 
     <!-- Existing curricula -->
@@ -189,6 +193,7 @@ async function expandCurriculum(curriculumId) {
     </div>
 
     <!-- Chat -->
+    <template v-if="!isDemo">
     <h2>Chat with the Curriculum Agent</h2>
     <div ref="listEl" class="thread" aria-live="polite">
       <p v-if="!messages.length" class="empty">
@@ -217,6 +222,7 @@ async function expandCurriculum(curriculumId) {
       />
       <button class="btn primary" type="submit" :disabled="busy || !input.trim()">Send</button>
     </form>
+    </template>
   </section>
 </template>
 

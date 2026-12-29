@@ -5,6 +5,7 @@
 // look up the family without an extra API hop.
 import { collection, addDoc, doc, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isDemo } from "@/lib/demo";
 
 // `forChild` (optional) scopes the link to a single child and embeds that child's
 // differentiated content variant (activities/{id}.contentByChild[childId]) when one
@@ -12,6 +13,7 @@ import { db } from "@/lib/firebase";
 // Shape: { id, name, level }. Differentiated, level-paced activities (e.g. Noorani
 // Qaida) generate one link per child so each device shows material at its own level.
 export async function createPlayerToken(familyId, activity, targetChildren, blockId, dateKey, createdBy, forChild) {
+  if (isDemo) return "";
   const tokenId = crypto.randomUUID();
   const expiresAtMs = Date.now() + 8 * 60 * 60 * 1000;
 
@@ -61,6 +63,7 @@ export async function createPlayerToken(familyId, activity, targetChildren, bloc
 }
 
 export function submitScore(familyId, score) {
+  if (isDemo) return Promise.resolve();
   return addDoc(collection(db, "families", familyId, "scores"), {
     ...score,
     scoredAt: new Date(),
@@ -68,6 +71,7 @@ export function submitScore(familyId, score) {
 }
 
 export function addObservation(familyId, observation) {
+  if (isDemo) return Promise.resolve();
   return addDoc(collection(db, "families", familyId, "observations"), {
     ...observation,
     createdAt: new Date(),
@@ -75,6 +79,7 @@ export function addObservation(familyId, observation) {
 }
 
 export function updateBlockStatus(familyId, dateKey, blockId, status) {
+  if (isDemo) return Promise.resolve();
   return updateDoc(
     doc(db, "families", familyId, "calendarDays", dateKey, "blocks", blockId),
     { status }

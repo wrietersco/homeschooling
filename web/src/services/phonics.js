@@ -5,6 +5,7 @@ import {
   collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, writeBatch,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { isDemo } from "@/lib/demo";
 import { normalizeTargets } from "@/lib/phonicsTargets";
 
 const spellListDoc = (familyId, childId) =>
@@ -20,6 +21,7 @@ export function watchSpellList(familyId, childId, onChange) {
 }
 
 export function saveSpellList(familyId, childId, words) {
+  if (isDemo) return Promise.resolve();
   return setDoc(spellListDoc(familyId, childId), { words: normalizeTargets(words), updatedAt: serverTimestamp() });
 }
 
@@ -49,10 +51,12 @@ export function watchBuddyEnabled(familyId, childId, onChange) {
 }
 
 export function setBuddyEnabled(familyId, childId, enabled) {
+  if (isDemo) return Promise.resolve();
   return setDoc(buddyDoc(familyId, childId), { enabled: Boolean(enabled), childId, updatedAt: serverTimestamp() });
 }
 
 export function writeAttempts(familyId, records) {
+  if (isDemo) return Promise.resolve();
   const batch = writeBatch(db);
   const log = collection(db, "families", familyId, "phonicsAttempts");
   for (const record of records) batch.set(doc(log), record);

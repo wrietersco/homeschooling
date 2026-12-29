@@ -1,13 +1,12 @@
 // Activity content service — triggers server-side generation of the ready-to-do
 // content (flashcards / qaida drills / story) and returns the structured payload.
-import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { callable } from "@/lib/callable";
 
-const _generateActivityContent = httpsCallable(functions, "generateActivityContent");
-const _deleteActivityContent = httpsCallable(functions, "deleteActivityContent");
-const _backfillActivityContent = httpsCallable(functions, "backfillActivityContent", { timeout: 540000 });
-const _requestContentBackfill = httpsCallable(functions, "requestContentBackfill");
-const _stopContentBackfill = httpsCallable(functions, "stopContentBackfill");
+const _generateActivityContent = callable("generateActivityContent");
+const _deleteActivityContent = callable("deleteActivityContent");
+const _backfillActivityContent = callable("backfillActivityContent", { timeout: 540000 });
+const _requestContentBackfill = callable("requestContentBackfill");
+const _stopContentBackfill = callable("stopContentBackfill");
 
 // `guidance` is the parent's optional free-text direction for this (re)generation
 // — why they're regenerating and what to change. Capped at 6000 chars server-side.
@@ -55,7 +54,7 @@ export async function stopContentBackfill() {
 // Plan-first layer: design a coherent per-subject learning arc (the "canvas")
 // that content generation then reads. Pass a subjectId to plan just one subject.
 // Runs inline with live progress on agentRuns (type "contentplan").
-const _requestContentPlanning = httpsCallable(functions, "requestContentPlanning", { timeout: 540000 });
+const _requestContentPlanning = callable("requestContentPlanning", { timeout: 540000 });
 export async function requestContentPlanning(subjectId = "") {
   const res = await _requestContentPlanning(subjectId ? { subjectId } : {});
   return res.data;
@@ -64,7 +63,7 @@ export async function requestContentPlanning(subjectId = "") {
 // QA sample: generate content for the first N activities of ONE subject so a
 // parent/QA tester can quality-check the impact before a full run. Returns the
 // generated items. Best with a plan already built for that subject.
-const _requestContentSample = httpsCallable(functions, "requestContentSample", { timeout: 540000 });
+const _requestContentSample = callable("requestContentSample", { timeout: 540000 });
 export async function requestContentSample(subjectId, limit = 6, guidance = "") {
   const res = await _requestContentSample({ subjectId, limit, guidance });
   return res.data;
@@ -73,7 +72,7 @@ export async function requestContentSample(subjectId, limit = 6, guidance = "") 
 // Retry a bounded batch of activities that previously FAILED (carry a
 // contentError). Returns { processed, generated, remaining, items }. Optionally
 // scope to one subject. Call again to chip through a large backlog.
-const _regenerateFailedContent = httpsCallable(functions, "regenerateFailedContent", { timeout: 540000 });
+const _regenerateFailedContent = callable("regenerateFailedContent", { timeout: 540000 });
 export async function regenerateFailedContent(subjectId = "", limit = 10, guidance = "") {
   const res = await _regenerateFailedContent({ ...(subjectId ? { subjectId } : {}), limit, guidance });
   return res.data;

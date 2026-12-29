@@ -9,6 +9,7 @@ import {
   createGlobalSkill, adoptRegistrySkill, removeFamilySkill,
   bindSkillToChild, unbindSkillFromChild, requestSkillMap,
 } from "@/services/skills";
+import { isDemo } from "@/lib/demo";
 
 const auth = useAuthStore();
 const profiles = useProfilesStore();
@@ -45,6 +46,7 @@ function subscribe(familyId) {
   if (!familyId) return;
   stopMap = onSnapshot(doc(db, "families", familyId, "meta", "skillMap"),
     (s) => { skillMap.value = s.exists() ? s.data() : null; }, () => {});
+  if (isDemo) return; // run records are private
   // Newest skillmap run (single orderBy → no composite index needed).
   stopRun = onSnapshot(
     query(collection(db, "families", familyId, "agentRuns"), orderBy("createdAt", "desc"), limit(8)),
@@ -130,19 +132,22 @@ async function toggleChild(childId, skill) {
   <section class="skills">
     <h1>Skills</h1>
     <p class="lede">
-      Choose the skills you want your children to develop. Skills you add become
-      available to the whole system, but are tracked individually per child.
+      <template v-if="isDemo">The skills this family is working on, tracked for each child.</template>
+      <template v-else>
+        Choose the skills you want your children to develop. Skills you add become
+        available to the whole system, but are tracked individually per child.
+      </template>
     </p>
 
     <!-- Skill development map (server-side agent) -->
-    <div class="card skillmap-card">
+    <div v-if="!isDemo || mapChildren.length" class="card skillmap-card">
       <div class="sm-head">
         <h2>Skill development map</h2>
-        <button class="btn primary" :disabled="mapRunning || !canBuild" @click="buildMap">
+        <button v-if="!isDemo" class="btn primary" :disabled="mapRunning || !canBuild" @click="buildMap">
           {{ mapRunning ? "Building…" : (mapChildren.length ? "Refresh skill map" : "Build skill map") }}
         </button>
       </div>
-      <p class="sm-lede">
+      <p v-if="!isDemo" class="sm-lede">
         An agent reviews your children, activities and guiding light, then maps which child
         develops which skill — through which activities, over how much time and to what extent.
         It also repairs which child each activity is for. Re-run any time your plan changes.
@@ -197,7 +202,7 @@ async function toggleChild(childId, skill) {
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </div>
 
-    <div class="card">
+    <div v-if="!isDemo" class="card">
       <h2>Pick from the library</h2>
       <input v-model="search" type="search" class="search" placeholder="Search skills…" aria-label="Search skills" />
       <p v-if="!availableRegistry.length" class="muted">No matching skills in the library.</p>
@@ -227,7 +232,9 @@ async function toggleChild(childId, skill) {
               <span v-if="s.category" class="muted"> · {{ s.category }}</span>
             </td>
             <td v-for="c in profiles.children" :key="c.id" class="center">
+              <span v-if="isDemo" :aria-label="`${s.name}: ${skills.childHasSkill(c.id, s.id) ? 'yes' : 'no'} for ${c.name}`">{{ skills.childHasSkill(c.id, s.id) ? "✓" : "–" }}</span>
               <input
+                v-else
                 type="checkbox"
                 :checked="skills.childHasSkill(c.id, s.id)"
                 :disabled="!canEdit()"

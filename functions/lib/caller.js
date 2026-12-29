@@ -5,6 +5,7 @@ import { HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { userRef, familyPaths } from "./paths.js";
 import { subscriptionRef, subscriptionState } from "./subscriptions.js";
+import { DEMO_FAMILY_ID } from "./demoFamily.js";
 
 export async function assertUserAccess(request, db = getFirestore()) {
   const uid = request.auth?.uid;
@@ -24,6 +25,7 @@ export async function resolveCaller(request, { requireSubscription = true } = {}
   const userSnap = await assertUserAccess(request, db);
   const familyId = userSnap.exists ? userSnap.data()?.familyId : null;
   if (!familyId) throw new HttpsError("failed-precondition", "Create a family first.");
+  if (familyId === DEMO_FAMILY_ID) throw new HttpsError("permission-denied", "The example family is read-only.");
 
   const memberSnap = await familyPaths(db, familyId).member(uid).get();
   const role = memberSnap.exists ? memberSnap.data()?.role : null;

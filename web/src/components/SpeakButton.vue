@@ -7,7 +7,8 @@
 // voice (parent view only). Without the context it behaves exactly as before.
 import { computed, inject, ref } from "vue";
 import { useSpeech } from "@/composables/useSpeech";
-import { TTS_OVERRIDES } from "@/lib/ttsOverrides";
+import { TTS_OVERRIDES, overrideKey } from "@/lib/ttsOverrides";
+import { isDemo } from "@/lib/demo";
 import VoicePicker from "@/components/VoicePicker.vue";
 
 // Parent-supplied attrs (class, etc.) land on the inner speaker button — not the
@@ -31,13 +32,17 @@ const props = defineProps({
   // "vocab", "instructional") — picks a default emotional tone server-side so a
   // Quran ayah, a bedtime story, and a math problem don't all read the same way.
   contentKind: { type: String, default: "" },
+  // Saved voices by overrideKey, for buttons outside ActivityContent.
+  savedClips: { type: Object, default: null },
 });
 
 const { supported, speakingId, loadingId, speak, playAudio, stop } = useSpeech();
 
 // Optional saved-voice context from ActivityContent (null elsewhere).
 const overrides = inject(TTS_OVERRIDES, null);
-const savedOverride = computed(() => overrides?.overrideFor(props.text, props.lang) || null);
+const savedOverride = computed(
+  () => overrides?.overrideFor(props.text, props.lang) || props.savedClips?.[overrideKey(props.text, props.lang)] || null
+);
 // Show the voice picker only when editing is allowed AND there is real text to voice
 // (a recorded-qirat button without TTS text wouldn't regenerate meaningfully).
 const canPick = computed(() => Boolean(overrides?.canEditVoice && props.text));
@@ -52,7 +57,10 @@ const loading = computed(() => loadingId.value === speakId.value);
 
 // Usable whenever there's recorded audio, server TTS (signed-in), or a browser
 // voice. Since text is always present and Gemini TTS covers it, show the button.
-const usable = computed(() => Boolean(props.audioUrl) || Boolean(props.text) || supported.value);
+// The demo can only play a clip that already exists, so without one there is no button.
+const usable = computed(() => (isDemo
+  ? Boolean(props.audioUrl || savedOverride.value?.url)
+  : Boolean(props.audioUrl) || Boolean(props.text) || supported.value));
 
 function onClick() {
   if (active.value) { stop(); return; }

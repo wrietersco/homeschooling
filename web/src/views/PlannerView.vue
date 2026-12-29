@@ -14,6 +14,7 @@ import SkyArt from "@/components/planner/SkyArt.vue";
 import ActivityPreview from "@/components/planner/ActivityPreview.vue";
 import ChildAvatar from "@/components/ChildAvatar.vue";
 import { tintOf, tintStyle } from "@/lib/activityTints";
+import { isDemo } from "@/lib/demo";
 
 const auth = useAuthStore();
 const activityStore = useActivityStore();
@@ -248,7 +249,7 @@ watch(() => drag.active, (on) => {
 });
 
 // ─── Activity drawer ─────────────────────────────────────────────────────────
-const poolOpen = ref(!isPhone.value);
+const poolOpen = ref(!isPhone.value && !isDemo);
 const poolQuery = ref("");
 const poolType = ref("");
 const poolChildId = ref("");
@@ -423,7 +424,7 @@ async function saveAvailability(g) {
 </script>
 
 <template>
-  <div class="planner" :class="{ phone: isPhone, dragging: drag.active }" :style="{ height: `calc(100dvh - ${navH}px)` }">
+  <div class="planner" :class="{ phone: isPhone, dragging: drag.active }" :style="{ height: `calc(100dvh - ${navH}px - var(--demo-bar, 0px))` }">
     <!-- Header: week + three big actions -->
     <header class="ph">
       <h1 class="ph-title">
@@ -447,7 +448,7 @@ async function saveAvailability(g) {
         <button class="pill-btn" @click="goToday">Today</button>
       </div>
 
-      <div class="ph-actions">
+      <div v-if="!isDemo" class="ph-actions">
         <button class="pill-btn gold" :disabled="agentScheduling" @click="scheduleViaAgent">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L14 9 L21 11 L14 13 L12 20 L10 13 L3 11 L10 9 Z" fill="#fff" /><circle cx="19" cy="4" r="1.6" fill="#fff" /></svg>
           <span>{{ agentScheduling ? "Planning…" : "Plan my week" }}</span>
@@ -473,7 +474,7 @@ async function saveAvailability(g) {
 
     <div class="pb">
       <!-- Activity drawer (side panel on wide screens, bottom sheet on phones) -->
-      <aside class="pool" :class="{ open: poolOpen }" aria-label="Activities">
+      <aside v-if="!isDemo" class="pool" :class="{ open: poolOpen }" aria-label="Activities">
         <div class="pool-head">
           <h2 class="pool-title">Activities</h2>
           <button class="round-btn sm" aria-label="Hide activities" @click="poolOpen = false">
@@ -602,7 +603,7 @@ async function saveAvailability(g) {
                   class="card block-card"
                   :class="{ ghosted: isDraggingBlock(b.id), done: b.status === 'done' }"
                   :style="tintStyle(b.type)"
-                  @pointerdown="startDrag($event, { kind: 'block', block: b, dateKey: d.dateKey })"
+                  @pointerdown="!isDemo && startDrag($event, { kind: 'block', block: b, dateKey: d.dateKey })"
                   @contextmenu.prevent
                 >
                   <span class="card-art"><ActivityArt :type="b.type" /></span>
@@ -624,7 +625,7 @@ async function saveAvailability(g) {
         </div>
 
         <!-- Open the drawer again -->
-        <button v-if="!poolOpen" class="fab" type="button" @click="poolOpen = true">
+        <button v-if="!poolOpen && !isDemo" class="fab" type="button" @click="poolOpen = true">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 V19 M5 12 H19" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" /></svg>
           <span>Add activity</span>
         </button>

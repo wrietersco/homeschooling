@@ -1,5 +1,4 @@
-import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { callable } from "@/lib/callable";
 import { normalizeSettings, normalizeCapabilities } from "@/lib/exploreOptions";
 
 // This family's own Explore preferences for ONE child and ONE mode (parents edit
@@ -10,14 +9,14 @@ import { normalizeSettings, normalizeCapabilities } from "@/lib/exploreOptions";
 // Exploration. `capabilities` describes what the platform's current Live models
 // support, so the panel can hide any control those models would reject.
 export async function loadExploreSettings(childId, mode) {
-  const r = await httpsCallable(functions, "getExploreSettings")({ childId, mode });
+  const r = await callable("getExploreSettings")({ childId, mode });
   const capabilities = normalizeCapabilities(r.data?.capabilities);
   return { settings: normalizeSettings(r.data?.settings, capabilities), capabilities };
 }
 
 export async function saveExploreSettings(childId, mode, settings, capabilities) {
   const caps = normalizeCapabilities(capabilities);
-  const r = await httpsCallable(functions, "saveExploreSettings")({
+  const r = await callable("saveExploreSettings")({
     childId, mode, settings: normalizeSettings(settings, caps),
   });
   const saved = normalizeCapabilities(r.data?.capabilities ?? caps);
@@ -26,5 +25,5 @@ export async function saveExploreSettings(childId, mode, settings, capabilities)
 
 // One short real greeting in the chosen voice -> { ok, url, transcript } (a data: WAV).
 export async function previewExploreVoice(voiceName) {
-  return (await httpsCallable(functions, "previewExploreVoice")({ voiceName })).data;
+  return (await callable("previewExploreVoice")({ voiceName })).data;
 }

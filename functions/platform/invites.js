@@ -6,6 +6,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { resolveCaller, assertUserAccess } from "../lib/caller.js";
 import { userRef } from "../lib/paths.js";
+import { DEMO_FAMILY_ID } from "../lib/demoFamily.js";
 
 export const createInvite = onCall(async (request) => {
   const { db, uid, familyId, role } = await resolveCaller(request);
@@ -51,6 +52,7 @@ export const acceptInvite = onCall(async (request) => {
   if (!familyId || !inviteId) {
     throw new HttpsError("invalid-argument", "familyId and inviteId are required.");
   }
+  if (familyId === DEMO_FAMILY_ID) throw new HttpsError("permission-denied", "Nobody can join the example family.");
 
   const db = getFirestore();
   const auth = getAuth();

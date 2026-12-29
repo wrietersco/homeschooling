@@ -17,8 +17,23 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import { clearSubscriptionCache } from "@/lib/subscriptionGate";
 import { trackEvent } from "@/lib/analytics";
+import { isDemo, DEMO_FAMILY_ID } from "@/lib/demo";
+
+// What the screens see in the demo: nobody signed in, looking at the example
+// family with a read-only role. Firebase Auth is never asked.
+function demoAuth() {
+  const no = async () => {};
+  return {
+    user: ref(null), profile: ref({ familyId: DEMO_FAMILY_ID, role: "viewer" }), claims: ref({}),
+    initialized: ref(true), profileLoaded: ref(true),
+    isSuperAdmin: computed(() => false), familyId: computed(() => DEMO_FAMILY_ID),
+    role: computed(() => "viewer"), hasFamily: computed(() => true),
+    ready: no, register: no, login: no, loginWithGoogle: no, logout: no, refreshClaims: no,
+  };
+}
 
 export const useAuthStore = defineStore("auth", () => {
+  if (isDemo) return demoAuth();
   const user = ref(null);
   const profile = ref(null); // users/{uid} doc: { familyId, role, ... }
   const claims = ref({});

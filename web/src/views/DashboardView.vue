@@ -10,6 +10,7 @@ import { usePlannerStore } from "@/stores/planner";
 import { planByChild } from "@/lib/todayPlan";
 import { characterFor, LEARNING_LINKS } from "@/lib/homeWorld";
 import WorldScene from "@/components/home/WorldScene.vue";
+import { isDemo } from "@/lib/demo";
 
 const auth = useAuthStore();
 const family = useFamilyStore();
@@ -23,7 +24,9 @@ const PLACES = [
   { id: "tent", name: "Games", to: "/games" },
   { id: "garden", name: "Planner", to: "/planner" },
   { id: "lighthouse", name: "Guide", to: "/guide" },
-];
+]
+  // said on the label before the click, for the places the demo keeps closed
+  .map((p) => (isDemo && ["tent", "lighthouse"].includes(p.id) ? { ...p, note: "Not in the example" } : p));
 
 const pad = (n) => String(n).padStart(2, "0");
 const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -215,7 +218,7 @@ onBeforeUnmount(() => {
             <li v-for="child in profiles.children" :key="child.id"><span>{{ child.name }}</span><small>{{ ageOf(child) }}</small></li>
           </ul>
           <p v-else-if="profiles.childrenLoaded">No children added yet.</p>
-          <RouterLink to="/children" class="text-link">Manage children</RouterLink>
+          <RouterLink to="/children" class="text-link">{{ isDemo ? "See the children" : "Manage children" }}</RouterLink>
 
           <template v-if="family.profile?.guidingLight">
             <h3>Guiding light</h3>

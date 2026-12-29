@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { hasActiveSubscription } from "@/lib/subscriptionGate";
 import { installChunkReload } from "@/lib/chunkReload";
+import { isDemo, DEMO_BASE } from "@/lib/demo";
+import { demoRoutes } from "./demoRoutes";
 
 // Route map mirrors the plan's feature modules. Most are placeholders in
 // Phase 0 and get fleshed out in their respective phases. `meta.requiresAuth`
@@ -152,12 +154,12 @@ const routes = [
 ];
 
 const router = createRouter({
-  history: createWebHistory(),
-  routes,
+  history: createWebHistory(isDemo ? DEMO_BASE : undefined),
+  routes: isDemo ? demoRoutes : routes,
 });
 
 router.beforeEach(async (to) => {
-  if (to.meta.public) return true;
+  if (isDemo || to.meta.public) return true; // nobody is signed in to guard in the demo
   const authStore = useAuthStore();
   await authStore.ready();
   if (to.meta.requiresAuth && !authStore.user) {
