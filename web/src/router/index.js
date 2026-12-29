@@ -71,13 +71,17 @@ const routes = [
     meta: { requiresAuth: true },
   },
   // Games — the playful listing page that gathers every game in one place.
+  // PUBLIC, like Wikido: no account, family or package needed. The games on it
+  // that do need one (Explore, Phonics) are still guarded by their own routes.
   // Math Games itself is a static page under /games/math/ (plain files in
   // public/, served before this SPA rewrite can ever see the URL).
   {
     path: "/games",
     name: "games",
     component: () => import("@/views/GamesView.vue"),
-    meta: { requiresAuth: true },
+    meta: { public: true },
+    // wait to know who is looking, so the cards are drawn once, in their order
+    beforeEnter: () => useAuthStore().ready(),
   },
   // Wikido — immersive picture encyclopedia for children. `immersive` hides the
   // app nav: the scene owns the whole screen (App.vue). The route itself is

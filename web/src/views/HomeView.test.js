@@ -22,7 +22,7 @@ describe("HomeView links", () => {
       Privacy: "/privacy",
       Wikido: "/wikido",
       "LearningSign in": signIn("/curriculum"),
-      "GamesSign in": signIn("/games"),
+      Games: "/games",
       "PlannerSign in": signIn("/planner"),
       "GuideSign in": signIn("/guide"),
     });
@@ -33,6 +33,7 @@ describe("HomeView links", () => {
     const found = links();
     expect(found["Finish setting up"]).toBe("/onboarding");
     expect(found["PlannerSet up first"]).toBe("/onboarding");
+    expect(found.Games).toBe("/games");
   });
 
   it("opens everything for a superadmin with no family", async () => {

@@ -59,10 +59,10 @@ afterEach(() => {
 });
 
 describe("AppNav structure", () => {
-  it("signed out: only Home and Sign in", async () => {
+  it("signed out: only Home, Games and Sign in", async () => {
     await mountNav();
-    expect(labels(".links a")).toEqual(["Home", "Sign in"]);
-    expect(hrefs(".links a")).toEqual(["/", "/login"]);
+    expect(labels(".links a")).toEqual(["Home", "Games", "Sign in"]);
+    expect(hrefs(".links a")).toEqual(["/", "/games", "/login"]);
     expect(wrapper.find(".menu").exists()).toBe(false);
     expect(wrapper.find(".brand").attributes("href")).toBe("/");
   });

@@ -43,7 +43,6 @@ const PAGES = [
   ["subscription", /when you start your own family/i],
   ["platform/users", /when you start your own family/i],
   ["onboarding", /when you start your own family/i],
-  ["games", /when you start your own family/i],
 ];
 
 // buttons that would change something, spend money or contact someone

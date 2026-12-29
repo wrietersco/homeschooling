@@ -27,7 +27,8 @@ const places = computed(() => [
   { id: "observatory", name: "Wikido", to: "/wikido" },
   // A superadmin can open every page, so the library offers its choice.
   { id: "library", name: "Learning", ...(auth.user && auth.isSuperAdmin ? { menu: LEARNING_LINKS } : locked("/curriculum")) },
-  { id: "tent", name: "Games", ...locked("/games") },
+  // open to everyone, so no label and no sign-in on the way
+  { id: "tent", name: "Games", to: "/games" },
   { id: "garden", name: "Planner", ...locked("/planner") },
   { id: "lighthouse", name: "Guide", ...locked("/guide") },
 ]);
