@@ -5,37 +5,37 @@
     "ar": "Iapetus"
   },
   "totals": {
-    "clips": 210,
+    "clips": 298,
     "stitched": 25,
-    "characters": 25682,
-    "audioSeconds": 1749,
-    "inputTokens": 14821,
-    "outputTokens": 43725,
+    "characters": 30267,
+    "audioSeconds": 2055,
+    "inputTokens": 19487,
+    "outputTokens": 51375,
     "usd": {
       "gemini-3.8-flash-tts": {
-        "until2026": 0.2005,
-        "from2027": 0.4009
+        "until2026": 0.2361,
+        "from2027": 0.4721
       },
       "gemini-3.8-flash-lite-tts": {
-        "until2026": 0.1349,
-        "from2027": 0.2698
+        "until2026": 0.159,
+        "from2027": 0.318
       }
     },
     "english": {
-      "clips": 188,
+      "clips": 276,
       "stitched": 25,
-      "characters": 25590,
-      "audioSeconds": 1716,
-      "inputTokens": 13918,
-      "outputTokens": 42900,
+      "characters": 30175,
+      "audioSeconds": 2022,
+      "inputTokens": 18584,
+      "outputTokens": 50550,
       "usd": {
         "gemini-3.8-flash-tts": {
-          "until2026": 0.1965,
-          "from2027": 0.3931
+          "until2026": 0.2321,
+          "from2027": 0.4642
         },
         "gemini-3.8-flash-lite-tts": {
-          "until2026": 0.1322,
-          "from2027": 0.2644
+          "until2026": 0.1563,
+          "from2027": 0.3126
         }
       }
     },
@@ -62,8 +62,8 @@
       "from2027": 0.0265
     },
     "total": {
-      "until2026": 0.214,
-      "from2027": 0.427
+      "until2026": 0.249,
+      "from2027": 0.499
     }
   },
   "arabicNote": "Pronunciation must be right. Each Arabic item is listed apart so the owner can choose TTS or a human voice, and each should be heard by someone who reads Arabic.",
@@ -454,6 +454,116 @@
       ]
     },
     {
+      "id": "75a36a27bbb84fc6",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Listen to each line, then say it. Tap a word to hear it on its own. The English under each line is our plain meaning, not a translation.",
+      "targets": [
+        {
+          "activityId": "demo-mon-quran",
+          "field": "audioOverrides",
+          "key": "en|Listen to each line, then say it. Tap a word to hear it on its own. The English under each line is our plain meaning, not a translation."
+        },
+        {
+          "activityId": "demo-tue-quran",
+          "field": "audioOverrides",
+          "key": "en|Listen to each line, then say it. Tap a word to hear it on its own. The English under each line is our plain meaning, not a translation."
+        },
+        {
+          "activityId": "demo-wed-quran",
+          "field": "audioOverrides",
+          "key": "en|Listen to each line, then say it. Tap a word to hear it on its own. The English under each line is our plain meaning, not a translation."
+        },
+        {
+          "activityId": "demo-thu-quran",
+          "field": "audioOverrides",
+          "key": "en|Listen to each line, then say it. Tap a word to hear it on its own. The English under each line is our plain meaning, not a translation."
+        },
+        {
+          "activityId": "demo-fri-quran",
+          "field": "audioOverrides",
+          "key": "en|Listen to each line, then say it. Tap a word to hear it on its own. The English under each line is our plain meaning, not a translation."
+        }
+      ]
+    },
+    {
+      "id": "d0bd48bb41c2a40f",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: I begin with the name of Allah, who is full of mercy and always merciful.",
+      "targets": [
+        {
+          "activityId": "demo-mon-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: I begin with the name of Allah, who is full of mercy and always merciful."
+        },
+        {
+          "activityId": "demo-fri-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: I begin with the name of Allah, who is full of mercy and always merciful."
+        }
+      ]
+    },
+    {
+      "id": "e710f64f9d9f975c",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: All thanks and praise belong to Allah, who looks after all the worlds.",
+      "targets": [
+        {
+          "activityId": "demo-mon-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: All thanks and praise belong to Allah, who looks after all the worlds."
+        },
+        {
+          "activityId": "demo-fri-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: All thanks and praise belong to Allah, who looks after all the worlds."
+        }
+      ]
+    },
+    {
+      "id": "a4a7d28b3b862aac",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: He is full of mercy and always merciful.",
+      "targets": [
+        {
+          "activityId": "demo-mon-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: He is full of mercy and always merciful."
+        },
+        {
+          "activityId": "demo-fri-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: He is full of mercy and always merciful."
+        }
+      ]
+    },
+    {
+      "id": "cb136cb82dcb03bb",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: He is the Owner of the Day when everyone is repaid for what they did.",
+      "targets": [
+        {
+          "activityId": "demo-mon-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: He is the Owner of the Day when everyone is repaid for what they did."
+        },
+        {
+          "activityId": "demo-fri-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: He is the Owner of the Day when everyone is repaid for what they did."
+        }
+      ]
+    },
+    {
       "id": "5da972cdc002e261",
       "lang": "en",
       "kind": "instructional",
@@ -482,6 +592,63 @@
       ]
     },
     {
+      "id": "d9f43c39cbbe6a2c",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: Only You do we worship, and only You do we ask for help.",
+      "targets": [
+        {
+          "activityId": "demo-tue-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: Only You do we worship, and only You do we ask for help."
+        },
+        {
+          "activityId": "demo-fri-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: Only You do we worship, and only You do we ask for help."
+        }
+      ]
+    },
+    {
+      "id": "a8fcaf22f479fea7",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: Show us the straight path and keep us on it.",
+      "targets": [
+        {
+          "activityId": "demo-tue-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: Show us the straight path and keep us on it."
+        },
+        {
+          "activityId": "demo-fri-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: Show us the straight path and keep us on it."
+        }
+      ]
+    },
+    {
+      "id": "ef8f7fff58a9bc85",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: The path of those You have blessed, not of those who earned anger, and not of those who lost their way.",
+      "targets": [
+        {
+          "activityId": "demo-tue-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: The path of those You have blessed, not of those who earned anger, and not of those who lost their way."
+        },
+        {
+          "activityId": "demo-fri-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: The path of those You have blessed, not of those who earned anger, and not of those who lost their way."
+        }
+      ]
+    },
+    {
       "id": "26206a5fca51c06e",
       "lang": "en",
       "kind": "instructional",
@@ -506,6 +673,101 @@
           "activityId": "demo-wed-quran",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "3be11aad676c467c",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: Have you not seen what your Lord did to the people of the elephant?",
+      "targets": [
+        {
+          "activityId": "demo-wed-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: Have you not seen what your Lord did to the people of the elephant?"
+        },
+        {
+          "activityId": "demo-thu-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: Have you not seen what your Lord did to the people of the elephant?"
+        }
+      ]
+    },
+    {
+      "id": "c931161263a16dbb",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: Did He not make their plan fail completely?",
+      "targets": [
+        {
+          "activityId": "demo-wed-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: Did He not make their plan fail completely?"
+        },
+        {
+          "activityId": "demo-thu-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: Did He not make their plan fail completely?"
+        }
+      ]
+    },
+    {
+      "id": "72cf5f7229143413",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: He sent birds against them, flock after flock,",
+      "targets": [
+        {
+          "activityId": "demo-wed-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: He sent birds against them, flock after flock,"
+        },
+        {
+          "activityId": "demo-thu-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: He sent birds against them, flock after flock,"
+        }
+      ]
+    },
+    {
+      "id": "b58df882da6090f0",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: throwing stones of baked clay at them,",
+      "targets": [
+        {
+          "activityId": "demo-wed-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: throwing stones of baked clay at them,"
+        },
+        {
+          "activityId": "demo-thu-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: throwing stones of baked clay at them,"
+        }
+      ]
+    },
+    {
+      "id": "475d2049dbd7b5e6",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "In simple words: and He made them like chewed-up straw.",
+      "targets": [
+        {
+          "activityId": "demo-wed-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: and He made them like chewed-up straw."
+        },
+        {
+          "activityId": "demo-thu-quran",
+          "field": "audioOverrides",
+          "key": "en|In simple words: and He made them like chewed-up straw."
         }
       ]
     },
@@ -590,6 +852,48 @@
           "activityId": "demo-mon-seerah",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "5f4f3f24d1f4d93a",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Read together. Tap a sentence to hear it. Then tell the story back in your own words.",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Read together. Tap a sentence to hear it. Then tell the story back in your own words."
+        }
+      ]
+    },
+    {
+      "id": "8a4d743a20a45e5b",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Why did Hajar run between the two hills?",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|Why did Hajar run between the two hills?"
+        }
+      ]
+    },
+    {
+      "id": "89aa4d4c0f8a19c4",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "What did Ibrahim and Isma'il ask Allah while they built?",
+      "targets": [
+        {
+          "activityId": "demo-mon-seerah",
+          "field": "audioOverrides",
+          "key": "en|What did Ibrahim and Isma'il ask Allah while they built?"
         }
       ]
     },
@@ -916,6 +1220,48 @@
       ]
     },
     {
+      "id": "8b15ef758db9fc9a",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Read together. Tap a sentence to hear it. Then act out the elephant sitting down.",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|Read together. Tap a sentence to hear it. Then act out the elephant sitting down."
+        }
+      ]
+    },
+    {
+      "id": "a894b9a2aea2463a",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Which way would the elephant not walk?",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|Which way would the elephant not walk?"
+        }
+      ]
+    },
+    {
+      "id": "7becc50a82089d6d",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "What did Allah send?",
+      "targets": [
+        {
+          "activityId": "demo-tue-seerah",
+          "field": "audioOverrides",
+          "key": "en|What did Allah send?"
+        }
+      ]
+    },
+    {
       "id": "1e0559399b07e430",
       "lang": "en",
       "kind": "story",
@@ -1222,6 +1568,48 @@
       ]
     },
     {
+      "id": "7192181cc186c616",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Read together. Stop after each part and hold up one finger for each person who cared for him.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|Read together. Stop after each part and hold up one finger for each person who cared for him."
+        }
+      ]
+    },
+    {
+      "id": "e5d68972fe0e57d3",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Name two people who looked after him.",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|Name two people who looked after him."
+        }
+      ]
+    },
+    {
+      "id": "b90f9c2e62c9fe1e",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Why does a shepherd need to be gentle?",
+      "targets": [
+        {
+          "activityId": "demo-thu-seerah",
+          "field": "audioOverrides",
+          "key": "en|Why does a shepherd need to be gentle?"
+        }
+      ]
+    },
+    {
       "id": "38ae6e600dbdc5bd",
       "lang": "en",
       "kind": "story",
@@ -1501,6 +1889,20 @@
       ]
     },
     {
+      "id": "c937180a667200ab",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Meet Khadijah, the wife of the Prophet, peace and blessings be upon him, and learn how to comfort someone.",
+      "targets": [
+        {
+          "activityId": "demo-tue-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Meet Khadijah, the wife of the Prophet ﷺ, and learn how to comfort someone."
+        }
+      ]
+    },
+    {
       "id": "b6685db3102cb230",
       "lang": "en",
       "kind": "story",
@@ -1696,6 +2098,34 @@
       ]
     },
     {
+      "id": "40f6537ddb560c22",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Act out the talk between a parent and a child about Khadijah. Then make up your own.",
+      "targets": [
+        {
+          "activityId": "demo-wed-sahabah",
+          "field": "audioOverrides",
+          "key": "en|Act out the talk between a parent and a child about Khadijah. Then make up your own."
+        }
+      ]
+    },
+    {
+      "id": "a404e04f539260f4",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "A parent and a child talk at the kitchen table.",
+      "targets": [
+        {
+          "activityId": "demo-wed-sahabah",
+          "field": "audioOverrides",
+          "key": "en|A parent and a child talk at the kitchen table."
+        }
+      ]
+    },
+    {
       "id": "5292b17306034ce2",
       "lang": "en",
       "kind": "dialogue",
@@ -1832,6 +2262,20 @@
           "activityId": "demo-mon-story",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "83830ab4a832ddd0",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Listen to the story of the first person, then name things around the room.",
+      "targets": [
+        {
+          "activityId": "demo-mon-story",
+          "field": "audioOverrides",
+          "key": "en|Listen to the story of the first person, then name things around the room."
         }
       ]
     },
@@ -2045,6 +2489,34 @@
       ]
     },
     {
+      "id": "ea0ce24c3340e581",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Tap a letter to hear its name. Say it, then draw it in the air.",
+      "targets": [
+        {
+          "activityId": "demo-mon-arabic",
+          "field": "audioOverrides",
+          "key": "en|Tap a letter to hear its name. Say it, then draw it in the air."
+        }
+      ]
+    },
+    {
+      "id": "ffe940385c04f26d",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Tap, listen, then say the name.",
+      "targets": [
+        {
+          "activityId": "demo-mon-arabic",
+          "field": "audioOverrides",
+          "key": "en|Tap, listen, then say the name."
+        }
+      ]
+    },
+    {
       "id": "f71cbd71c00b0e6e",
       "lang": "en",
       "kind": "instructional",
@@ -2069,6 +2541,48 @@
           "activityId": "demo-wed-arabic",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "09906d6aaf6a80e6",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Say each sound. Then look at how a letter changes shape when it joins.",
+      "targets": [
+        {
+          "activityId": "demo-wed-arabic",
+          "field": "audioOverrides",
+          "key": "en|Say each sound. Then look at how a letter changes shape when it joins."
+        }
+      ]
+    },
+    {
+      "id": "9f4a8f72ebef32e3",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Listen and copy.",
+      "targets": [
+        {
+          "activityId": "demo-wed-arabic",
+          "field": "audioOverrides",
+          "key": "en|Listen and copy."
+        }
+      ]
+    },
+    {
+      "id": "3fd7dee74920f29b",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Tap to hear the letter's name. The dots tell you which one it is.",
+      "targets": [
+        {
+          "activityId": "demo-wed-arabic",
+          "field": "audioOverrides",
+          "key": "en|Tap to hear the letter's name. The dots tell you which one it is."
         }
       ]
     },
@@ -2101,6 +2615,62 @@
       ]
     },
     {
+      "id": "8a8905b468271c08",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Tap a word, say it, then point to the thing or say what it means.",
+      "targets": [
+        {
+          "activityId": "demo-thu-arabic",
+          "field": "audioOverrides",
+          "key": "en|Tap a word, say it, then point to the thing or say what it means."
+        }
+      ]
+    },
+    {
+      "id": "124e3262d46443d5",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "These are read by a Qur'an reciter.",
+      "targets": [
+        {
+          "activityId": "demo-thu-arabic",
+          "field": "audioOverrides",
+          "key": "en|These are read by a Qur'an reciter."
+        }
+      ]
+    },
+    {
+      "id": "ed500c2decedb2f5",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Say the word and touch the thing.",
+      "targets": [
+        {
+          "activityId": "demo-thu-arabic",
+          "field": "audioOverrides",
+          "key": "en|Say the word and touch the thing."
+        }
+      ]
+    },
+    {
+      "id": "34bad765c73f4209",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Say it to someone today.",
+      "targets": [
+        {
+          "activityId": "demo-thu-arabic",
+          "field": "audioOverrides",
+          "key": "en|Say it to someone today."
+        }
+      ]
+    },
+    {
       "id": "f2c6baa0d6b0adc8",
       "lang": "en",
       "kind": "instructional",
@@ -2125,6 +2695,48 @@
           "activityId": "demo-tue-phonics",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "e12bf0b78480092d",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Find sh, ch and th. Say the one sound they make, then read the story.",
+      "targets": [
+        {
+          "activityId": "demo-tue-phonics",
+          "field": "audioOverrides",
+          "key": "en|Find sh, ch and th. Say the one sound they make, then read the story."
+        }
+      ]
+    },
+    {
+      "id": "d1979dd492c293b1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "What did the shepherd give the sheep?",
+      "targets": [
+        {
+          "activityId": "demo-tue-phonics",
+          "field": "audioOverrides",
+          "key": "en|What did the shepherd give the sheep?"
+        }
+      ]
+    },
+    {
+      "id": "290a38577da3efa9",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Find two words that start with sh.",
+      "targets": [
+        {
+          "activityId": "demo-tue-phonics",
+          "field": "audioOverrides",
+          "key": "en|Find two words that start with sh."
         }
       ]
     },
@@ -2322,6 +2934,48 @@
           "activityId": "demo-wed-reading",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "b697d7e02bbb5f95",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "You read one sentence, a grown-up reads the next. Circle any word you know.",
+      "targets": [
+        {
+          "activityId": "demo-wed-reading",
+          "field": "audioOverrides",
+          "key": "en|You read one sentence, a grown-up reads the next. Circle any word you know."
+        }
+      ]
+    },
+    {
+      "id": "b68668cebfb4e77f",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "On which day of the week was he born?",
+      "targets": [
+        {
+          "activityId": "demo-wed-reading",
+          "field": "audioOverrides",
+          "key": "en|On which day of the week was he born?"
+        }
+      ]
+    },
+    {
+      "id": "5796968d51a29e98",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Who took care of him in the countryside?",
+      "targets": [
+        {
+          "activityId": "demo-wed-reading",
+          "field": "audioOverrides",
+          "key": "en|Who took care of him in the countryside?"
         }
       ]
     },
@@ -2584,6 +3238,118 @@
       ]
     },
     {
+      "id": "69543f289c00c594",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Make the first page of your own book about the life of the Prophet, peace and blessings be upon him.",
+      "targets": [
+        {
+          "activityId": "demo-thu-writing",
+          "field": "audioOverrides",
+          "key": "en|Make the first page of your own book about the life of the Prophet ﷺ."
+        }
+      ]
+    },
+    {
+      "id": "79371480647cc98f",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "A first page with a title, a picture of a place and one sentence in your own writing.",
+      "targets": [
+        {
+          "activityId": "demo-thu-writing",
+          "field": "audioOverrides",
+          "key": "en|A first page with a title, a picture of a place and one sentence in your own writing."
+        }
+      ]
+    },
+    {
+      "id": "ea5a4e720a2bfe5a",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "A grown-up may write it first for you to copy.",
+      "targets": [
+        {
+          "activityId": "demo-thu-writing",
+          "field": "audioOverrides",
+          "key": "en|A grown-up may write it first for you to copy."
+        }
+      ]
+    },
+    {
+      "id": "4868c6572e39fc37",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "We draw places and things, not prophets.",
+      "targets": [
+        {
+          "activityId": "demo-thu-writing",
+          "field": "audioOverrides",
+          "key": "en|We draw places and things, not prophets."
+        }
+      ]
+    },
+    {
+      "id": "ecfff73e8c84a42f",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "For example: He was born in Makkah.",
+      "targets": [
+        {
+          "activityId": "demo-thu-writing",
+          "field": "audioOverrides",
+          "key": "en|For example: He was born in Makkah."
+        }
+      ]
+    },
+    {
+      "id": "6c5de8e58cac9d3e",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Leave a finger space between words.",
+      "targets": [
+        {
+          "activityId": "demo-thu-writing",
+          "field": "audioOverrides",
+          "key": "en|Leave a finger space between words."
+        }
+      ]
+    },
+    {
+      "id": "e531d434aac65ba1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Does your sentence start with a capital letter?",
+      "targets": [
+        {
+          "activityId": "demo-thu-writing",
+          "field": "audioOverrides",
+          "key": "en|Does your sentence start with a capital letter?"
+        }
+      ]
+    },
+    {
+      "id": "474b19a9a1dcb67b",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Can you read your page to someone?",
+      "targets": [
+        {
+          "activityId": "demo-thu-writing",
+          "field": "audioOverrides",
+          "key": "en|Can you read your page to someone?"
+        }
+      ]
+    },
+    {
       "id": "5ccf1d713c4e58af",
       "lang": "en",
       "kind": "instructional",
@@ -2678,6 +3444,48 @@
           "activityId": "demo-fri-reading",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "5fd7675faf9c8b43",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Read together. Then say what happened first, next and last.",
+      "targets": [
+        {
+          "activityId": "demo-fri-reading",
+          "field": "audioOverrides",
+          "key": "en|Read together. Then say what happened first, next and last."
+        }
+      ]
+    },
+    {
+      "id": "ba8ce794f9a1301f",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "What did the Prophet, peace and blessings be upon him, do when he found Anas?",
+      "targets": [
+        {
+          "activityId": "demo-fri-reading",
+          "field": "audioOverrides",
+          "key": "en|What did the Prophet ﷺ do when he found Anas?"
+        }
+      ]
+    },
+    {
+      "id": "c853cde24049ffb2",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "What gentle thing can you do today?",
+      "targets": [
+        {
+          "activityId": "demo-fri-reading",
+          "field": "audioOverrides",
+          "key": "en|What gentle thing can you do today?"
         }
       ]
     },
@@ -2956,6 +3764,104 @@
       ]
     },
     {
+      "id": "9923f65571d13e74",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Work out each sum. Use real dates, raisins or buttons to count.",
+      "targets": [
+        {
+          "activityId": "demo-mon-maths",
+          "field": "audioOverrides",
+          "key": "en|Work out each sum. Use real dates, raisins or buttons to count."
+        }
+      ]
+    },
+    {
+      "id": "df3116db414cad33",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Count on from four to seven.",
+      "targets": [
+        {
+          "activityId": "demo-mon-maths",
+          "field": "audioOverrides",
+          "key": "en|Count on from 4 to 7."
+        }
+      ]
+    },
+    {
+      "id": "8e66a862520df11c",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Put nine down, then add six one at a time.",
+      "targets": [
+        {
+          "activityId": "demo-mon-maths",
+          "field": "audioOverrides",
+          "key": "en|Put 9 down, then add 6 one at a time."
+        }
+      ]
+    },
+    {
+      "id": "24fe0f8b3bebcb19",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Take three away and count what is left.",
+      "targets": [
+        {
+          "activityId": "demo-mon-maths",
+          "field": "audioOverrides",
+          "key": "en|Take 3 away and count what is left."
+        }
+      ]
+    },
+    {
+      "id": "8ebe849609a9428d",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Add the ones first: two and seven.",
+      "targets": [
+        {
+          "activityId": "demo-mon-maths",
+          "field": "audioOverrides",
+          "key": "en|Add the ones first: 2 and 7."
+        }
+      ]
+    },
+    {
+      "id": "36835e3e31ae0cd1",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Give one to you, one to me, until none are left.",
+      "targets": [
+        {
+          "activityId": "demo-mon-maths",
+          "field": "audioOverrides",
+          "key": "en|Give one to you, one to me, until none are left."
+        }
+      ]
+    },
+    {
+      "id": "6b91621a0b5559d3",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Take away eight one at a time.",
+      "targets": [
+        {
+          "activityId": "demo-mon-maths",
+          "field": "audioOverrides",
+          "key": "en|Take away 8 one at a time."
+        }
+      ]
+    },
+    {
       "id": "e2d5494c079f6bfd",
       "lang": "en",
       "kind": "instructional",
@@ -3064,6 +3970,104 @@
           "activityId": "demo-tue-maths",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "57e21213da7dee35",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Make tens and ones with straws or sticks, then work out each sum.",
+      "targets": [
+        {
+          "activityId": "demo-tue-maths",
+          "field": "audioOverrides",
+          "key": "en|Make tens and ones with straws or sticks, then work out each sum."
+        }
+      ]
+    },
+    {
+      "id": "06a93cdacab34c2e",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Count the bundles first: ten, twenty, thirty.",
+      "targets": [
+        {
+          "activityId": "demo-tue-maths",
+          "field": "audioOverrides",
+          "key": "en|Count the bundles first: ten, twenty, thirty."
+        }
+      ]
+    },
+    {
+      "id": "c937f0de80d04076",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Two bundles, then count on.",
+      "targets": [
+        {
+          "activityId": "demo-tue-maths",
+          "field": "audioOverrides",
+          "key": "en|Two bundles, then count on."
+        }
+      ]
+    },
+    {
+      "id": "4134876b45329149",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Add one more bundle.",
+      "targets": [
+        {
+          "activityId": "demo-tue-maths",
+          "field": "audioOverrides",
+          "key": "en|Add one more bundle."
+        }
+      ]
+    },
+    {
+      "id": "e7f4544a72fecbd6",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Take one bundle away.",
+      "targets": [
+        {
+          "activityId": "demo-tue-maths",
+          "field": "audioOverrides",
+          "key": "en|Take one bundle away."
+        }
+      ]
+    },
+    {
+      "id": "838869525b7b3ef0",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Ones first, then tens.",
+      "targets": [
+        {
+          "activityId": "demo-tue-maths",
+          "field": "audioOverrides",
+          "key": "en|Ones first, then tens."
+        }
+      ]
+    },
+    {
+      "id": "3f41fa6fc576b82a",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Look at the last digit.",
+      "targets": [
+        {
+          "activityId": "demo-tue-maths",
+          "field": "audioOverrides",
+          "key": "en|Look at the last digit."
         }
       ]
     },
@@ -3180,6 +4184,90 @@
       ]
     },
     {
+      "id": "74d2ea6e05f7be8c",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Run a little market. Work out each sum with coins or buttons, and always tell the truth about what you sell.",
+      "targets": [
+        {
+          "activityId": "demo-thu-maths",
+          "field": "audioOverrides",
+          "key": "en|Run a little market. Work out each sum with coins or buttons, and always tell the truth about what you sell."
+        }
+      ]
+    },
+    {
+      "id": "4b7a37a51a0471fd",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Start at six and count on five.",
+      "targets": [
+        {
+          "activityId": "demo-thu-maths",
+          "field": "audioOverrides",
+          "key": "en|Start at 6 and count on 5."
+        }
+      ]
+    },
+    {
+      "id": "7f7f08b68e89e5a2",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Count up from six to ten.",
+      "targets": [
+        {
+          "activityId": "demo-thu-maths",
+          "field": "audioOverrides",
+          "key": "en|Count up from 6 to 10."
+        }
+      ]
+    },
+    {
+      "id": "7a79d7306f0d4fe4",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Make ten first: eight and two.",
+      "targets": [
+        {
+          "activityId": "demo-thu-maths",
+          "field": "audioOverrides",
+          "key": "en|Make 10 first: 8 and 2."
+        }
+      ]
+    },
+    {
+      "id": "1536e2dcc1aa894c",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Take the ones away first, then the tens.",
+      "targets": [
+        {
+          "activityId": "demo-thu-maths",
+          "field": "audioOverrides",
+          "key": "en|Take the ones away first, then the tens."
+        }
+      ]
+    },
+    {
+      "id": "5b8fc343bd253d0d",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Put one in each bag until none are left.",
+      "targets": [
+        {
+          "activityId": "demo-thu-maths",
+          "field": "audioOverrides",
+          "key": "en|Put one in each bag until none are left."
+        }
+      ]
+    },
+    {
       "id": "5abedd5eb39296ae",
       "lang": "en",
       "kind": "instructional",
@@ -3274,6 +4362,90 @@
           "activityId": "demo-fri-maths",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "61eaa70f64749403",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Move the hands of a paper clock, then work out each sum.",
+      "targets": [
+        {
+          "activityId": "demo-fri-maths",
+          "field": "audioOverrides",
+          "key": "en|Move the hands of a paper clock, then work out each sum."
+        }
+      ]
+    },
+    {
+      "id": "0cf6486cbd51b51d",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Move the short hand two numbers on.",
+      "targets": [
+        {
+          "activityId": "demo-fri-maths",
+          "field": "audioOverrides",
+          "key": "en|Move the short hand two numbers on."
+        }
+      ]
+    },
+    {
+      "id": "583c3253a591e300",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Start at ten and count on five.",
+      "targets": [
+        {
+          "activityId": "demo-fri-maths",
+          "field": "audioOverrides",
+          "key": "en|Start at 10 and count on 5."
+        }
+      ]
+    },
+    {
+      "id": "b1f36164b4f185e3",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Count in tens.",
+      "targets": [
+        {
+          "activityId": "demo-fri-maths",
+          "field": "audioOverrides",
+          "key": "en|Count in tens."
+        }
+      ]
+    },
+    {
+      "id": "26bf2d6fbcc0b8e2",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Use two hands and count.",
+      "targets": [
+        {
+          "activityId": "demo-fri-maths",
+          "field": "audioOverrides",
+          "key": "en|Use two hands and count."
+        }
+      ]
+    },
+    {
+      "id": "70edfdfc3b8e6675",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Turn the short hand and count each jump.",
+      "targets": [
+        {
+          "activityId": "demo-fri-maths",
+          "field": "audioOverrides",
+          "key": "en|Turn the short hand and count each jump."
         }
       ]
     },
@@ -3376,6 +4548,90 @@
       ]
     },
     {
+      "id": "fce23072c79be58f",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Sort things into living and not living, then plant a bean in cotton and watch it.",
+      "targets": [
+        {
+          "activityId": "demo-wed-science",
+          "field": "audioOverrides",
+          "key": "en|Sort things into living and not living, then plant a bean in cotton and watch it."
+        }
+      ]
+    },
+    {
+      "id": "4e49e6c6ff3af94e",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Know two things living things do, and have a bean started to watch.",
+      "targets": [
+        {
+          "activityId": "demo-wed-science",
+          "field": "audioOverrides",
+          "key": "en|Know two things living things do, and have a bean started to watch."
+        }
+      ]
+    },
+    {
+      "id": "5581028e34fb15b4",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "A fallen leaf was part of a living thing. Talk about it.",
+      "targets": [
+        {
+          "activityId": "demo-wed-science",
+          "field": "audioOverrides",
+          "key": "en|A fallen leaf was part of a living thing. Talk about it."
+        }
+      ]
+    },
+    {
+      "id": "6d06a5b95b5f0761",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Damp, not swimming.",
+      "targets": [
+        {
+          "activityId": "demo-wed-science",
+          "field": "audioOverrides",
+          "key": "en|Damp, not swimming."
+        }
+      ]
+    },
+    {
+      "id": "e97b6c369faeda21",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "What two things do living things do?",
+      "targets": [
+        {
+          "activityId": "demo-wed-science",
+          "field": "audioOverrides",
+          "key": "en|What two things do living things do?"
+        }
+      ]
+    },
+    {
+      "id": "44ad2b786866e638",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "What did you guess the bean will do?",
+      "targets": [
+        {
+          "activityId": "demo-wed-science",
+          "field": "audioOverrides",
+          "key": "en|What did you guess the bean will do?"
+        }
+      ]
+    },
+    {
       "id": "7a353dcf9f6caa69",
       "lang": "en",
       "kind": "instructional",
@@ -3470,6 +4726,62 @@
           "activityId": "demo-fri-science",
           "field": "narration",
           "key": "exampleWalkthrough"
+        }
+      ]
+    },
+    {
+      "id": "79136ea92d73da7c",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Test water against soap, then get clean and ready for Friday.",
+      "targets": [
+        {
+          "activityId": "demo-fri-science",
+          "field": "audioOverrides",
+          "key": "en|Test water against soap, then get clean and ready for Friday."
+        }
+      ]
+    },
+    {
+      "id": "1080efe8b817dd77",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "See that soap cleans better than water alone, and be ready for Friday prayer.",
+      "targets": [
+        {
+          "activityId": "demo-fri-science",
+          "field": "audioOverrides",
+          "key": "en|See that soap cleans better than water alone, and be ready for Friday prayer."
+        }
+      ]
+    },
+    {
+      "id": "af8c236752a6ff16",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "Count on your fingers.",
+      "targets": [
+        {
+          "activityId": "demo-fri-science",
+          "field": "audioOverrides",
+          "key": "en|Count on your fingers."
+        }
+      ]
+    },
+    {
+      "id": "293f8dc86970a6c3",
+      "lang": "en",
+      "kind": "instructional",
+      "voice": "Sulafat",
+      "speak": "What did soap do that water did not?",
+      "targets": [
+        {
+          "activityId": "demo-fri-science",
+          "field": "audioOverrides",
+          "key": "en|What did soap do that water did not?"
         }
       ]
     },

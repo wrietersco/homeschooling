@@ -73,6 +73,20 @@ test("maths is read out in words", () => {
   }
 });
 
+test("every text with a speaker button has a clip", () => {
+  const { activities, manifest } = fresh();
+  const has = new Set(manifest.clips.flatMap((c) => c.targets.map((t) => `${t.activityId} ${t.key}`)));
+  for (const { id, content: c } of activities) {
+    const texts = [
+      c.instructions, c.dialogue?.scenario, c.worksheet?.goal, ...(c.story?.comprehension || []),
+      ...(c.worksheet?.steps || []).flatMap((s) => [s.instruction, s.detail]), ...(c.worksheet?.checks || []),
+      ...(c.problems || []).flatMap((p) => [p.question, p.hint]), ...(c.exercises || []).map((e) => e.instruction),
+      ...(c.quran?.verses || []).map((v) => v.translation),
+    ].filter(Boolean);
+    for (const t of texts) assert.ok(has.has(`${id} ${overrideKey(t)}`), `${id}: ${t}`);
+  }
+});
+
 test("a vocabulary word missing from its story is caught", () => {
   assert.match(problemsAfter((b) => { b.activities.find((a) => a.content.story).content.story.vocab[0].word = "giraffe"; }), /not in its story/);
 });

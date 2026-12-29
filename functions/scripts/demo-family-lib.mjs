@@ -149,6 +149,16 @@ export function buildManifest(activities) {
       record(a[field], "instructional").targets.push({ activityId: a.id, field: "narration", key: field });
     }
     const c = a.content;
+    // Short texts with their own speaker button, shown only when a clip exists.
+    const also = (...texts) => texts.filter(Boolean).forEach((t) => say(t, "instructional"));
+    also(c.instructions, c.dialogue?.scenario, c.worksheet?.goal);
+    also(...(c.story?.comprehension || []));
+    also(...(c.worksheet?.steps || []).map((s) => s.detail), ...(c.worksheet?.checks || []));
+    also(...(c.exercises || []).map((e) => e.instruction));
+    also(...(c.quran?.verses || []).map((v) => v.translation)); // our English meanings, never the verse
+    for (const p of c.problems || []) {
+      if (p.hint) show(record(p.hint, "instructional", NARRATOR, "en", spokenSum(p.hint)), p.hint);
+    }
     if (c.kind === "story") {
       const paragraphs = c.story.paragraphs.map((p) => {
         // Sentences are recorded once; paragraph and story are stitched from them.
