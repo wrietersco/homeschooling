@@ -294,6 +294,10 @@ export function buildDocuments({ quran = loadQuran(), audio = loadAudio() } = {}
   put("meta/app", { seeded: true, demo: true, timezone: "Europe/London", createdAt: at(START) });
   content.GUARDIANS.forEach(({ id, ...g }, i) => put(`guardians/${id}`, { ...g, createdAt: at(START, i) }));
   content.CHILDREN.forEach(({ id, ...c }, i) => put(`children/${id}`, { ...c, createdAt: at(START, i) }));
+  content.SKILLS.forEach(({ id, ...s }, i) => {
+    put(`skills/${id}`, { ...s, source: "manual", createdAt: at(START, i) });
+    put(`children/${CHILD_ID}/skills/${id}`, { name: s.name, category: s.category, bound: true, addedAt: at(START, i) });
+  });
 
   put(`curriculum/${CURRICULUM_ID}`, {
     ...content.CURRICULUM_DOC,
@@ -371,7 +375,7 @@ export function buildDocuments({ quran = loadQuran(), audio = loadAudio() } = {}
 }
 
 // ── Checks ───────────────────────────────────────────────────────────────────
-const ALLOWED_PREFIX = /^families\/demo-family($|\/(profile|meta|guardians|children|curriculum|subjectPlans|activities|calendarDays|scores|observations)\/)/;
+const ALLOWED_PREFIX = /^families\/demo-family($|\/(profile|meta|guardians|children|skills|curriculum|subjectPlans|activities|calendarDays|scores|observations)\/)/;
 const REF = /^(quran:\d+:\d+(-\d+)?|(bukhari|muslim):\d+|sirah:ibn-hisham|alquran:quran-uthmani|audio:(everyayah|qurancdn)|web:(sciencelearn|nhs-handwashing)|wiktionary|own)$/;
 
 function walk(value, visit, key = "") {
