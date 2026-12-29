@@ -163,7 +163,7 @@ async function expandCurriculum(curriculumId) {
                 </div>
                 <div v-if="s.contentOutline" class="field">
                   <strong>Content outline</strong>
-                  <p>{{ s.contentOutline }}</p>
+                  <p class="outline">{{ s.contentOutline }}</p>
                 </div>
                 <div v-if="s.instructionApproach" class="field">
                   <strong>Instruction approach</strong>
@@ -308,6 +308,7 @@ h2 { font-size: 1rem; color: #334155; margin: 0 0 0.6rem; }
 .empty { color: #94a3b8; }
 .msg { display: flex; flex-direction: column; gap: 0.15rem; }
 .msg .who { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; }
+.outline { white-space: pre-line; }
 .msg p { margin: 0; padding: 0.5rem 0.75rem; border-radius: 10px; white-space: pre-wrap; }
 .msg.user { align-items: flex-end; }
 .msg.user p { background: #eef2ff; }

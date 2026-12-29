@@ -48,6 +48,9 @@ provide(TTS_OVERRIDES, {
 // Whether tapping a piece of text can make a sound. Outside the demo it always
 // can (speech is made on demand); in the demo only a saved clip can.
 const audible = (text, lang, url = "") => !isDemo || Boolean(url || overrideFor(text, lang)?.url);
+// Texts that are read aloud only when someone has recorded them: no button
+// otherwise. Their clip is always keyed as English ("en|<text>").
+const hasClip = (text) => Boolean(text && overrideFor(text, "en")?.url);
 const storyLang = computed(() => props.content?.story?.lang || primaryLang.value);
 function sayStoryWord(word) {
   const saved = overrideFor(word, storyLang.value)?.url;
@@ -304,6 +307,7 @@ function playSection(items) {
         class="ac-instructions"
         :class="[fontClassFor(contentLang), { rtl: isRtlLang(contentLang) }]"
       >{{ content.instructions }}</p>
+      <SpeakButton v-if="hasClip(content.instructions)" :text="content.instructions" size="sm" />
       <div class="ac-controls">
         <button
           v-if="canTranslate"
@@ -370,6 +374,7 @@ function playSection(items) {
           </p>
           <p v-if="row.v.transliteration" class="ayah-translit" :style="{ fontSize: (0.95 * fontScale) + 'rem' }">{{ row.v.transliteration }}</p>
           <p v-if="row.v.translation" class="ayah-translation" :style="{ fontSize: (1 * fontScale) + 'rem' }">{{ row.v.translation }}</p>
+          <SpeakButton v-if="hasClip(row.v.translation)" :text="row.v.translation" size="sm" />
         </div>
       </template>
     </div>
@@ -379,6 +384,7 @@ function playSection(items) {
       <div v-for="(ex, ei) in content.exercises" :key="ei" class="qaida-ex">
         <h3 class="qaida-title">{{ ex.title }}</h3>
         <p class="qaida-instruction">{{ ex.instruction }}</p>
+        <SpeakButton v-if="hasClip(ex.instruction)" :text="ex.instruction" size="sm" />
         <div class="glyph-grid">
           <div v-for="(it, ii) in ex.items" :key="ii" class="glyph-cell">
             <button
@@ -443,6 +449,7 @@ function playSection(items) {
         </div>
       </div>
       <p v-if="content.dialogue.scenario" class="dialogue-scenario">{{ content.dialogue.scenario }}</p>
+      <SpeakButton v-if="hasClip(content.dialogue.scenario)" :text="content.dialogue.scenario" size="sm" />
       <p v-if="!isDemo" class="ac-hint">Each character has its own voice — tap a line to hear it, or play the whole scene.</p>
 
       <div class="turns">
@@ -534,7 +541,7 @@ function playSection(items) {
       <div v-if="content.story.comprehension?.length" class="comprehension">
         <h4 class="sub-h">Talk about it</h4>
         <ol class="comp-list">
-          <li v-for="(q, qi) in content.story.comprehension" :key="qi">{{ q }}</li>
+          <li v-for="(q, qi) in content.story.comprehension" :key="qi">{{ q }} <SpeakButton v-if="hasClip(q)" :text="q" size="sm" /></li>
         </ol>
       </div>
     </div>
@@ -556,7 +563,7 @@ function playSection(items) {
               {{ revealAnswer[pi] ? "Hide answer" : "Check answer" }}
             </button>
           </div>
-          <p v-if="revealHint[pi] && p.hint" class="problem-hint">💡 {{ p.hint }}</p>
+          <p v-if="revealHint[pi] && p.hint" class="problem-hint">💡 {{ p.hint }} <SpeakButton v-if="hasClip(p.hint)" :text="p.hint" size="sm" /></p>
           <div v-if="revealAnswer[pi]" class="problem-answer">
             <strong>Answer:</strong> {{ p.answer }}
             <p v-if="p.working" class="problem-working">{{ p.working }}</p>
@@ -567,7 +574,7 @@ function playSection(items) {
 
     <!-- ─── STEPS / WORKSHEET ──────────────────────────────────────── -->
     <div v-else-if="kind === 'steps' && content.worksheet" class="worksheet">
-      <p v-if="content.worksheet.goal" class="ws-goal">🎯 {{ content.worksheet.goal }}</p>
+      <p v-if="content.worksheet.goal" class="ws-goal">🎯 {{ content.worksheet.goal }} <SpeakButton v-if="hasClip(content.worksheet.goal)" :text="content.worksheet.goal" size="sm" /></p>
 
       <div v-if="content.worksheet.materials?.length" class="ws-materials">
         <h4 class="sub-h">You’ll need</h4>
@@ -583,14 +590,14 @@ function playSection(items) {
             <span class="ws-step-text">{{ s.instruction }}</span>
             <SpeakButton :text="s.instruction" :lang="primaryLang" size="sm" content-kind="instructional" />
           </div>
-          <p v-if="s.detail" class="ws-step-detail">{{ s.detail }}</p>
+          <p v-if="s.detail" class="ws-step-detail">{{ s.detail }} <SpeakButton v-if="hasClip(s.detail)" :text="s.detail" size="sm" /></p>
         </li>
       </ol>
 
       <div v-if="content.worksheet.checks?.length" class="ws-checks">
         <h4 class="sub-h">Did it work?</h4>
         <ul class="ws-check-list">
-          <li v-for="(c, ci) in content.worksheet.checks" :key="ci">✓ {{ c }}</li>
+          <li v-for="(c, ci) in content.worksheet.checks" :key="ci">✓ {{ c }} <SpeakButton v-if="hasClip(c)" :text="c" size="sm" /></li>
         </ul>
       </div>
     </div>

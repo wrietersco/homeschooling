@@ -47,7 +47,7 @@ export const ACTIVITIES = [
       story: {
         title: "The elephant", lang: "en", paragraphs: ["The elephant sat down. It would not walk."],
         vocab: [{ word: "elephant", meaning: "a very big animal" }],
-        comprehension: [{ question: "What sat down?", answer: "The elephant." }],
+        comprehension: ["What sat down?"],
       },
     }),
     audioOverrides: Object.fromEntries([clip("en", "The elephant sat down. It would not walk.")]),
