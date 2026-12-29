@@ -15,7 +15,7 @@ import { getStorage } from "firebase-admin/storage";
 import { TTS_PROVIDERS, ttsPayloadForKind } from "../agents/tts.js";
 import { geminiApiKey, toMp3 } from "./wikido-gemini-voice.mjs";
 import {
-  CONTENT_DIR, TTS_MODEL, CHECK_MODEL, buildDocuments, validate, estimateCost, loadAudio, checkClip, compareArabic,
+  CONTENT_DIR, TTS_MODEL, CHECK_MODEL, buildDocuments, validate, estimateCost, loadAudio, loadSilent, checkClip, compareArabic,
 } from "./demo-family-lib.mjs";
 
 const PROJECT = "homeschooling-b3e57";
@@ -36,6 +36,7 @@ if (errors.length) throw new Error(`Content has ${errors.length} problem(s); run
 const clips = built.manifest.clips;
 const byId = new Map(clips.map((c) => [c.id, c]));
 const audio = loadAudio();
+const silent = new Set(loadSilent().map((s) => s.id));
 const state = json(STATE, { model: TTS_MODEL, batches: [] });
 const report = json(REPORT, { failed: {}, arabic: {} });
 const apiKey = geminiApiKey();
@@ -108,7 +109,7 @@ async function collect(list, use) {
 
 if (command === "submit") {
   const sent = new Set(state.batches.filter((b) => !b.collected).flatMap((b) => b.ids));
-  const todo = clips.filter((c) => c.speak && !audio[c.id] && !sent.has(c.id));
+  const todo = clips.filter((c) => c.speak && !audio[c.id] && !silent.has(c.id) && !sent.has(c.id));
   const cost = estimateCost(todo);
   console.log(`${todo.length} clips, about $${cost.total.until2026} (until 2026-12-31) or $${cost.total.from2027} (from 2027), with the Arabic check`);
   if (!todo.length) process.exit(0);
@@ -174,7 +175,7 @@ for (const clip of clips.filter((c) => c.composeFrom && !audio[c.id])) {
 }
 
 write(REPORT, report);
-const missing = clips.filter((c) => !audio[c.id]).length;
+const missing = clips.filter((c) => !audio[c.id] && !silent.has(c.id)).length;
 console.log(`done: ${Object.keys(audio).length} recordings saved, ${missing} missing, ${Object.keys(report.failed).length} failed their check`);
 Object.entries(report.failed).slice(0, 30).forEach(([id, why]) => console.log(`  ${id} ${byId.get(id)?.speak?.slice(0, 50)}: ${why}`));
 process.exit(0);

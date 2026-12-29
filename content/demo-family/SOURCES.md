@@ -281,3 +281,33 @@ Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sour
 - Week 10, Sound — no outside reference needed
 - Week 11, The sky — no outside reference needed
 - Week 12, My nature journal — revision week
+
+## Silent tiles: a person should record these
+
+- تُ — the synthetic voice was heard as another word (Three short sounds, and letters that join)
+- ثِ — the synthetic voice was heard as fi (Three short sounds, and letters that join)
+- ثُ — the synthetic voice was heard with a long vowel (Three short sounds, and letters that join)
+- مَاء — the synthetic voice was heard ending in l (First words: from prayer and from home)
+- قَلَم — the synthetic voice was heard with a doubled l (First words: from prayer and from home)
+
+## Arabic voice clips a person should listen to
+
+Every one is synthetic. Passing the machine transcription does not show it is pronounced correctly.
+
+- أَلِف — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F84150de599b11fca.mp3?alt=media&token=abf1c5e1-6436-44ab-a38d-f5a65fffa340)
+- بَاء — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F8eedc204e67c2335.mp3?alt=media&token=ec53e7d4-961a-4b89-92fb-37f00abd11ef)
+- تَاء — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2Fce12b905b3f16747.mp3?alt=media&token=4f5792be-9e49-46dc-8e80-585afa052d85)
+- ثَاء — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F001585544fab60d7.mp3?alt=media&token=ab78b203-9113-4a8c-9c71-153c5dc634f8)
+- بَ — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F911a2f9bc40d7d3b.mp3?alt=media&token=b2865afa-eb2f-48d3-b265-49871e0e99a9)
+- بِ — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2Ffd9b61f08b325296.mp3?alt=media&token=a608b8c0-2cee-4123-be84-3cb9a5de9dd8)
+- بُ — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F0929fc84d65a4de0.mp3?alt=media&token=37ac9c93-df26-4379-8b98-d6372af1136b)
+- تَ — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F47fee72516f0ac15.mp3?alt=media&token=d5b204eb-3e94-468d-bbb9-206968027602)
+- تِ — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F60eca23eb121d06c.mp3?alt=media&token=7410c5e1-88ef-49bc-8e55-796347c6ca9c)
+- ثَ — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F96537db717abb38e.mp3?alt=media&token=06a222c7-7fbe-4f90-a4d6-f9a4c921f00b)
+- بَاب — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F7358adab63fcd478.mp3?alt=media&token=9beeeb69-c221-449e-a517-dd859ce850ac)
+- بَيْت — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F2e6ce5ca0f1c1013.mp3?alt=media&token=7fbd4f19-3a61-4ed1-8289-6fcdbd22d721)
+- تَمْر — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F57372711bc48e95f.mp3?alt=media&token=a262f874-4421-4068-ad88-8b714beda0e7)
+- كِتَاب — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F3b650097abf110ea.mp3?alt=media&token=bba9ed37-9d2f-4bed-b97b-43ed7eee465c)
+- أَب — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F84262c38e5ccfd7e.mp3?alt=media&token=246ed487-68fe-418d-aee9-9f412fc7c012)
+- أُمّ — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2F8c610a8d911353c9.mp3?alt=media&token=84d84d83-722e-499a-bace-de61d07b777e)
+- السَّلَامُ عَلَيْكُمْ — [listen](https://firebasestorage.googleapis.com/v0/b/homeschooling-b3e57.firebasestorage.app/o/demo-family%2Faudio%2Fe2c1c16dce8c3a13.mp3?alt=media&token=527a4f04-65bf-4efd-948f-b246bfdb246e)

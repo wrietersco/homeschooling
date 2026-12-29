@@ -16,7 +16,14 @@ const readJson = (name, fallback) => {
   return existsSync(url) ? JSON.parse(readFileSync(url, "utf8")) : fallback;
 };
 export const loadQuran = () => readJson("quran.json", { verses: {} });
-export const loadAudio = () => readJson("audio.json", {});
+// Texts whose synthetic voice taught the wrong sound: they stay without a
+// recording (no speaker button) until a person records them.
+export const loadSilent = () => readJson("silent.json", []);
+export const loadAudio = () => {
+  const audio = readJson("audio.json", {});
+  for (const { id } of loadSilent()) delete audio[id];
+  return audio;
+};
 
 // ── Qur'an ───────────────────────────────────────────────────────────────────
 const pad3 = (n) => String(n).padStart(3, "0");
@@ -548,6 +555,16 @@ export function sourcesMarkdown() {
       const none = revision ? "revision week" : "no outside reference needed";
       out.push(`- Week ${w.week}, ${w.title} — ${refs.length ? refs.map(refLink).join("; ") : none}`);
     }
+  }
+  const audio = loadAudio();
+  const silent = loadSilent();
+  const usedIn = (text) => content.ACTIVITIES.filter((a) => JSON.stringify(a).includes(`"${text}"`)).map((a) => a.title).join("; ");
+  out.push("", "## Silent tiles: a person should record these", "");
+  for (const s of silent) out.push(`- ${s.text} — the synthetic voice was ${s.why} (${usedIn(s.text)})`);
+  out.push("", "## Arabic voice clips a person should listen to", "",
+    "Every one is synthetic. Passing the machine transcription does not show it is pronounced correctly.", "");
+  for (const c of buildDocuments().manifest.clips.filter((c) => c.lang === "ar" && audio[c.id])) {
+    out.push(`- ${c.speak} — [listen](${audio[c.id].url})`);
   }
   return out.join("\n") + "\n";
 }
