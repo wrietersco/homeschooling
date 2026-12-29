@@ -10,7 +10,8 @@ import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import {
   CONTENT_DIR, FAMILY_ID, PRICING_URL, content, buildDocuments, validate, estimateCost,
-  loadQuran, sourcesMarkdown, verseAudioUrl, wordAudioUrl,
+  loadQuran, sourcesMarkdown, verseAudioUrl, wordAudioUrl, recitations,
+  NARRATOR, ARABIC_VOICE, TTS_MODEL, CHECK_MODEL,
 } from "./demo-family-lib.mjs";
 
 const PROJECT = "homeschooling-b3e57";
@@ -115,12 +116,26 @@ async function main(argv) {
   const cost = estimateCost(built.manifest.clips);
   if (argv.includes("--write")) {
     writeFileSync(new URL("SOURCES.md", CONTENT_DIR), sourcesMarkdown());
-    writeFileSync(new URL("voice-manifest.json", CONTENT_DIR), JSON.stringify({ totals: cost, clips: built.manifest.clips }, null, 2) + "\n");
+    const { clips } = built.manifest;
+    writeFileSync(new URL("voice-manifest.json", CONTENT_DIR), JSON.stringify({
+      model: TTS_MODEL,
+      voices: { en: NARRATOR, ar: ARABIC_VOICE },
+      totals: cost,
+      arabicNote: "Pronunciation must be right. Each Arabic item is listed apart so the owner can choose TTS or a human voice, and each should be heard by someone who reads Arabic.",
+      arabicTeachingWords: clips.filter((c) => c.lang === "ar"),
+      quranWordsReadByReciter: recitations(built.activities),
+      clips: clips.filter((c) => c.lang !== "ar"),
+    }, null, 2) + "\n");
     console.log("wrote SOURCES.md and voice-manifest.json");
   }
   console.log(`✓ ${built.docs.length} documents, ${built.activities.length} activities, ${content.BLOCKS.length} calendar blocks`);
-  console.log(`✓ voice: ${cost.clips} clips to record (+${cost.stitched} stitched from them), ${cost.characters} characters, about ${Math.round(cost.audioSeconds / 60)} minutes of audio`);
-  for (const [model, p] of Object.entries(cost.usd)) console.log(`  ${model} batch: about $${p.until2026} until 31 Dec 2026, $${p.from2027} from 1 Jan 2027`);
+  const money = (c) => `$${c.until2026} until 31 Dec 2026, $${c.from2027} from 1 Jan 2027`;
+  console.log(`✓ voice (${NARRATOR} for English, ${ARABIC_VOICE} for Arabic, ${TTS_MODEL}, Batch API):`);
+  console.log(`  all:     ${cost.clips} clips to record (+${cost.stitched} stitched), ${cost.characters} characters, about ${Math.round(cost.audioSeconds / 60)} min; ${money(cost.usd[TTS_MODEL])}`);
+  console.log(`  English: ${cost.english.clips} clips, ${cost.english.characters} characters; ${money(cost.english.usd[TTS_MODEL])}`);
+  console.log(`  Arabic:  ${cost.arabic.clips} clips, ${cost.arabic.characters} characters; ${money(cost.arabic.usd[TTS_MODEL])}`);
+  console.log(`  listening check of the Arabic (${CHECK_MODEL}): ${money(cost.arabicCheck)}`);
+  console.log(`  total with the check: ${money(cost.total)}`);
   console.log(`  prices: ${PRICING_URL}`);
   if (built.manifest.skipped.length) console.log(`  too long to attach (parts still play): ${built.manifest.skipped.join(" | ")}`);
   if (mode !== "dry") await publish(mode, built);

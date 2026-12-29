@@ -10,7 +10,9 @@ Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sour
 4. The twelve Companions chosen, and telling their lives by one quality each. Muslim traditions differ in how they speak of some Companions.
 5. We say the parents and child may draw places and animals but no prophet. We draw no people in the stories at all.
 6. Adam and the Garden is told briefly from 7:19-23; check the wording about Shaytan and repentance.
-7. Weeks 2 to 12 are an outline only. Every story there still needs writing and checking.
+7. Weeks 2 to 12 are an outline only, in all eight subjects. Every lesson there still needs writing and checking.
+8. Arabic (an Arabic teacher): the letter names, the single syllables (ba, bi, bu), the everyday words without case endings, and the greeting. Wiktionary was used for the single words only.
+9. Arabic voices: a synthetic voice may get single letters and syllables wrong; listen to each before showing them.
 
 ## How references were checked
 
@@ -63,11 +65,6 @@ Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sour
 - She went between Safa and Marwa seven times, and Allah sent the water of Zamzam. — [Sahih al-Bukhari 3364](https://sunnah.com/bukhari:3364)
 - Ibrahim and Isma'il raised the foundations of the House and asked Allah to accept it. — [Qur'an 2:127](https://quran.com/2/127)
 
-### Seven walks and a bag of dates (`demo-mon-numbers`)
-
-- Hajar went between Safa and Marwa seven times. — [Sahih al-Bukhari 3364](https://sunnah.com/bukhari:3364)
-- All other numbers in these sums are invented for practice and are not history. — written by us
-
 ### The elephant that would not go (`demo-tue-seerah`)
 
 - The man was Abrahah, a ruler from Yemen, who came with an army and an elephant; the elephant knelt and would not go. These details are sirah reports. — [Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)
@@ -75,36 +72,21 @@ Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sour
 - Allah sent birds in flocks that threw stones of baked clay, and the army was destroyed. — [Qur'an 105:1-5](https://quran.com/105/1-5)
 - Sirah scholars place the birth of the Prophet ﷺ in the Year of the Elephant. — [Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)
 
-### A baby born in Makkah (`demo-wed-seerah`)
-
-- He was born on a Monday. — [Sahih Muslim 1162](https://sunnah.com/muslim:1162)
-- His names include Muhammad and Ahmad. — [Sahih al-Bukhari 3532](https://sunnah.com/bukhari:3532)
-- His father Abdullah died before he was born; his mother was Aminah; he was nursed by Halimah of the tribe of Sa'd. Sirah reports. — [Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)
-- Allah and His angels send blessings on the Prophet ﷺ, and believers are told to do the same. — [Qur'an 33:56](https://quran.com/33/56)
-
-### My Seerah book: page one (`demo-wed-writing`)
-
-- He was born in Makkah, in the Year of the Elephant. — [Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)
-- He was born on a Monday. — [Sahih Muslim 1162](https://sunnah.com/muslim:1162)
-
 ### The orphan who was cared for (`demo-thu-seerah`)
 
 - His mother died when he was about six; his grandfather Abd al-Muttalib and then his uncle Abu Talib cared for him. Sirah reports. — [Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)
 - Allah reminded him: Did He not find you an orphan and give you shelter? — [Qur'an 93:6](https://quran.com/93/6)
 - He looked after sheep in Makkah, and said every prophet had been a shepherd. — [Sahih al-Bukhari 2262](https://sunnah.com/bukhari:2262)
 
-### The honest market stall (`demo-thu-numbers`)
+### Khadijah: she stood by him (`demo-tue-sahabah`)
 
-- If buyer and seller are truthful and make faults clear, their trade is blessed; if they hide or lie, the blessing is lost. — [Sahih al-Bukhari 2079](https://sunnah.com/bukhari:2079)
-- The Quraysh made trading journeys in winter and summer. — [Qur'an 106:1-2](https://quran.com/106/1-2)
-- Prices and numbers are invented for practice. — written by us
+- After the first revelation he asked to be covered; Khadijah said Allah would never disgrace him, because he kept family ties, helped the poor, honoured guests and helped those in trouble. — [Sahih al-Bukhari 3](https://sunnah.com/bukhari:3)
+- Khadijah is praised as the best woman of her time. — [Sahih al-Bukhari 3815](https://sunnah.com/bukhari:3815)
 
-### Gentle with a child: what Anas saw (`demo-fri-seerah`)
+### Acting it out: words that help (`demo-wed-sahabah`)
 
-- Anas served him for ten years and was never told Uff or blamed with why did you do that. — [Sahih al-Bukhari 6038](https://sunnah.com/bukhari:6038); [Sahih Muslim 2309](https://sunnah.com/muslim:2309)
-- Anas said he was sent on an errand, stopped where children were playing, and the Prophet ﷺ came up behind him smiling. — [Sahih Muslim 2309](https://sunnah.com/muslim:2309)
-- You are of a great character. — [Qur'an 68:4](https://quran.com/68/4)
-- He said that whoever shows no mercy will not be shown mercy. — [Sahih al-Bukhari 5997](https://sunnah.com/bukhari:5997)
+- Jibril told the Prophet ﷺ to give Khadijah greetings from her Lord and from himself, and news of a house in Paradise with no noise and no tiredness. — [Sahih al-Bukhari 3820](https://sunnah.com/bukhari:3820)
+- After her death he often mentioned her and sent meat to her friends. — [Sahih al-Bukhari 3818](https://sunnah.com/bukhari:3818)
 
 ### Adam: the first person (`demo-mon-story`)
 
@@ -112,36 +94,71 @@ Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sour
 - Allah told the angels He would place a successor on the earth, and taught Adam the names. — [Qur'an 2:30-33](https://quran.com/2/30-33)
 - Allah honoured the children of Adam. — [Qur'an 17:70](https://quran.com/17/70)
 
-### Where is it? Our first map (`demo-tue-map`)
+### Letters: Alif, Ba, Ta, Tha (`demo-mon-arabic`)
 
-- Abrahah's army came from Yemen. Sirah report. — [Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)
-- The Quraysh made winter and summer journeys, known in the books of tafsir as journeys to Yemen and Syria. — [Qur'an 106:1-2](https://quran.com/106/1-2); [Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)
+- Letter names, shapes and short vowels are the standard Arabic alphabet. — [Wiktionary](https://en.wiktionary.org)
 
-### Adam says sorry (`demo-wed-story`)
+### Three short sounds, and letters that join (`demo-wed-arabic`)
 
-- Adam and his wife lived in the Garden and were told not to go near one tree; Shaytan tricked them. — [Qur'an 7:19-22](https://quran.com/7/19-22)
-- They said: Our Lord, we have wronged ourselves; if You do not forgive us and have mercy on us we will be lost. — [Qur'an 7:23](https://quran.com/7/23)
-- Allah accepted Adam's repentance. — [Qur'an 2:37](https://quran.com/2/37)
+- Letter names, shapes and short vowels are the standard Arabic alphabet. — [Wiktionary](https://en.wiktionary.org)
 
-### Getting ready for Jumu'ah (`demo-fri-jumuah`)
+### First words: from prayer and from home (`demo-thu-arabic`)
 
-- Bathing, being clean, using scent and listening quietly to the imam on Friday are taught. — [Sahih al-Bukhari 883](https://sunnah.com/bukhari:883); [Sahih al-Bukhari 880](https://sunnah.com/bukhari:880)
+- The three prayer words are copied from Al-Fatihah and played in a reciter's voice. — [Qur'an 1:1-2](https://quran.com/1/1-2); [AlQuran.Cloud, quran-uthmani](https://api.alquran.cloud/v1/quran/quran-uthmani); [Quran.com word audio](https://quran.com)
+- Spellings of the everyday words were compared with Wiktionary. — [Wiktionary](https://en.wiktionary.org)
+
+### Sounds: sh, ch and th (`demo-tue-phonics`)
+
+- A practice story we made up. It is not history. — written by us
+
+### Reading: a baby born in Makkah (`demo-wed-reading`)
+
+- He was born on a Monday. — [Sahih Muslim 1162](https://sunnah.com/muslim:1162)
+- His names include Muhammad and Ahmad. — [Sahih al-Bukhari 3532](https://sunnah.com/bukhari:3532)
+- His father Abdullah died before he was born; his mother was Aminah; he was nursed by Halimah of the tribe of Sa'd. Sirah reports. — [Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)
+- Allah and His angels send blessings on the Prophet ﷺ, and believers are told to do the same. — [Qur'an 33:56](https://quran.com/33/56)
+
+### Writing: my Seerah book, page one (`demo-thu-writing`)
+
+- He was born in Makkah, in the Year of the Elephant. — [Ibn Hisham, The Life of the Prophet (sirah report)](https://islam.wiki/books/sirat-ibn-hisham)
+- He was born on a Monday. — [Sahih Muslim 1162](https://sunnah.com/muslim:1162)
+
+### Reading: Anas and the errand (`demo-fri-reading`)
+
+- Anas served him for ten years and was never told Uff or blamed. — [Sahih al-Bukhari 6038](https://sunnah.com/bukhari:6038); [Sahih Muslim 2309](https://sunnah.com/muslim:2309)
+- Anas was sent on an errand, stopped where children were playing, and the Prophet ﷺ came up behind him smiling. — [Sahih Muslim 2309](https://sunnah.com/muslim:2309)
+- You are of a great character. — [Qur'an 68:4](https://quran.com/68/4)
+
+### Seven walks and a bag of dates (`demo-mon-maths`)
+
+- Hajar went between Safa and Marwa seven times. — [Sahih al-Bukhari 3364](https://sunnah.com/bukhari:3364)
+- All other numbers in these sums are invented for practice and are not history. — written by us
+
+### Bundles of ten (`demo-tue-maths`)
+
+- Practice numbers, checked by script. — written by us
+
+### The honest market stall (`demo-thu-maths`)
+
+- If buyer and seller are truthful and make faults clear, their trade is blessed; if they hide or lie, the blessing is lost. — [Sahih al-Bukhari 2079](https://sunnah.com/bukhari:2079)
+- The Quraysh made trading journeys in winter and summer. — [Qur'an 106:1-2](https://quran.com/106/1-2)
+- Prices and numbers are invented for practice. — written by us
+
+### What time is it? (`demo-fri-maths`)
+
+- Practice numbers, checked by script. — written by us
+
+### Living or not? Start a bean (`demo-wed-science`)
+
+- Living things share life processes such as growth and reproduction. — [Science Learning Hub: characteristics of living things](https://www.sciencelearn.org.nz/resources/14-characteristics-of-living-things)
+- Allah sends down water and brings out plants with it. — [Qur'an 6:99](https://quran.com/6/99)
+
+### Clean hands, and ready for Jumu'ah (`demo-fri-science`)
+
+- Wash hands with soap for about 20 seconds. — [NHS: how to wash your hands](https://www.nhs.uk/live-well/best-way-to-wash-your-hands/)
+- Bathing, being clean, using scent and listening quietly on Friday are taught. — [Sahih al-Bukhari 883](https://sunnah.com/bukhari:883); [Sahih al-Bukhari 880](https://sunnah.com/bukhari:880)
 - Whoever sends one blessing on the Prophet ﷺ, Allah blesses that person ten times. — [Sahih Muslim 408](https://sunnah.com/muslim:408)
-- Believers are called to the Friday prayer. — [Qur'an 62:9](https://quran.com/62/9)
-
-### Khadijah: she stood by him (`demo-tue-sahabah`)
-
-- After the first revelation he asked to be covered; Khadijah said Allah would never disgrace him, because he kept family ties, helped the poor, honoured guests and helped those in trouble. — [Sahih al-Bukhari 3](https://sunnah.com/bukhari:3)
-- Khadijah is praised as the best woman of her time. — [Sahih al-Bukhari 3815](https://sunnah.com/bukhari:3815)
-
-### Acting it out: words that help (`demo-thu-sahabah`)
-
-- Jibril told the Prophet ﷺ to give Khadijah greetings from her Lord and from himself, and news of a house in Paradise with no noise and no tiredness. — [Sahih al-Bukhari 3820](https://sunnah.com/bukhari:3820)
-- After her death he often mentioned her and sent meat to her friends. — [Sahih al-Bukhari 3818](https://sunnah.com/bukhari:3818)
-
-### Tell it back: our week (`demo-fri-retell`)
-
-- The stories retold are those of the week; see the sources for each day. — [Qur'an 2:127](https://quran.com/2/127); [Qur'an 105:1-5](https://quran.com/105/1-5); [Sahih al-Bukhari 3](https://sunnah.com/bukhari:3)
+- The cinnamon stands in for dirt; it is not germs. — written by us
 
 ## The twelve-week plan
 
@@ -192,7 +209,7 @@ Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sour
 
 ### The Story of Islam
 
-- Week 1, Adam (peace be upon him) — [Qur'an 2:30-37](https://quran.com/2/30-37); [Qur'an 7:23](https://quran.com/7/23)
+- Week 1, Adam (peace be upon him) — [Qur'an 2:30-33](https://quran.com/2/30-33); [Qur'an 38:71-72](https://quran.com/38/71-72)
 - Week 2, Nuh (peace be upon him) — [Qur'an 11:25-48](https://quran.com/11/25-48); [Qur'an 71:1-10](https://quran.com/71/1-10)
 - Week 3, Ibrahim (peace be upon him) — [Qur'an 6:75-79](https://quran.com/6/75-79); [Qur'an 21:51-70](https://quran.com/21/51-70)
 - Week 4, Ibrahim and Isma'il (peace be upon them) — [Qur'an 2:127-129](https://quran.com/2/127-129)
@@ -204,3 +221,63 @@ Made by `node functions/scripts/publish-demo-family.mjs --write`. Edit the `sour
 - Week 10, Muhammad ﷺ, the last Messenger — [Qur'an 21:107](https://quran.com/21/107); [Qur'an 33:40](https://quran.com/33/40)
 - Week 11, The message travels — [Sahih al-Bukhari 7](https://sunnah.com/bukhari:7)
 - Week 12, The message and us — [Sahih al-Bukhari 3461](https://sunnah.com/bukhari:3461)
+
+### Arabic
+
+- Week 1, Alif, Ba, Ta, Tha — [Qur'an 1:1-2](https://quran.com/1/1-2)
+- Week 2, Jim, Ha, Kha — revision week
+- Week 3, Dal, Dhal, Ra, Zay — revision week
+- Week 4, Sin, Shin, Sad, Dad — revision week
+- Week 5, Taa, Zaa, Ayn, Ghayn — revision week
+- Week 6, Fa, Qaf, Kaf, Lam — revision week
+- Week 7, Mim, Nun, Ha, Waw, Ya — revision week
+- Week 8, Short vowels everywhere — revision week
+- Week 9, Sukun and long sounds — revision week
+- Week 10, Shaddah — [Qur'an 1:2](https://quran.com/1/2)
+- Week 11, Words from home and from prayer — revision week
+- Week 12, Short phrases — revision week
+
+### English
+
+- Week 1, sh, ch and th — revision week
+- Week 2, ck, ng and wh — revision week
+- Week 3, ai and ay — revision week
+- Week 4, ee and ea — revision week
+- Week 5, oa and ow — revision week
+- Week 6, First, next, last — revision week
+- Week 7, Who, what, where, why — revision week
+- Week 8, Capital letters — revision week
+- Week 9, Describing words — revision week
+- Week 10, And, but, because — revision week
+- Week 11, A short letter — revision week
+- Week 12, My own book — revision week
+
+### Maths
+
+- Week 1, Adding, taking away and time — revision week
+- Week 2, Adding to 100 — revision week
+- Week 3, Taking away to 100 — revision week
+- Week 4, Place value — revision week
+- Week 5, Measuring length — revision week
+- Week 6, Money — revision week
+- Week 7, Shapes — revision week
+- Week 8, Groups of 2, 5 and 10 — revision week
+- Week 9, Sharing and fractions — revision week
+- Week 10, Time and calendar — revision week
+- Week 11, Heavy and full — revision week
+- Week 12, Picture charts — revision week
+
+### Science
+
+- Week 1, Living or not, and clean hands — [Qur'an 6:99](https://quran.com/6/99)
+- Week 2, Plants — revision week
+- Week 3, Animals and their homes — revision week
+- Week 4, My body and senses — revision week
+- Week 5, Food and health — revision week
+- Week 6, Materials — revision week
+- Week 7, Water — revision week
+- Week 8, Weather and seasons — revision week
+- Week 9, Light and shadows — revision week
+- Week 10, Sound — revision week
+- Week 11, The sky — revision week
+- Week 12, My nature journal — revision week

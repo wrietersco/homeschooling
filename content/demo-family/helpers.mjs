@@ -7,6 +7,10 @@ export const SUBJECT_NAMES = {
   "demo-seerah": "Seerah",
   "demo-sahabah": "The Sahabah",
   "demo-story": "The Story of Islam",
+  "demo-arabic": "Arabic",
+  "demo-english": "English",
+  "demo-maths": "Maths",
+  "demo-science": "Science",
 };
 
 // What a parent who is not a teacher reads before and during the activity.
@@ -62,7 +66,8 @@ export const worksheet = (goal, materials, steps, checks) => ({
 
 export const problems = (list) => ({
   kind: "problems",
-  problems: list.map(([question, answer, hint, working]) => ({ question, answer, hint, working })),
+  // `check` is the sum behind the question, so a script can verify the answer.
+  problems: list.map(([question, answer, check, hint, working]) => ({ question, answer, check, hint, working })),
 });
 
 export const dialogue = (title, scenario, turns) => ({
@@ -73,4 +78,12 @@ export const dialogue = (title, scenario, turns) => ({
     scenario,
     turns: turns.map(([speaker, role, text]) => ({ speaker, role, text })),
   },
+});
+
+// Arabic tiles. `say` is what the voice reads (fully vowelled); `quranWord`
+// (surah:ayah:word) takes the text and the human reciter's recording instead.
+export const qaida = (exercises) => ({
+  kind: "qaida_exercise",
+  primaryLang: "ar",
+  exercises: exercises.map(([title, instruction, items]) => ({ title, instruction, lang: "ar", items })),
 });

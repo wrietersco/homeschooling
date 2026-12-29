@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDocuments, validate, buildManifest, buildVerse, estimateCost, loadQuran, overrideKey, sourcesMarkdown, MAX_KEY_BYTES } from "../scripts/demo-family-lib.mjs";
+import { buildDocuments, validate, buildManifest, buildVerse, estimateCost, loadQuran, overrideKey, sourcesMarkdown, MAX_KEY_BYTES, checkAnswer, recitations, checkClip, compareArabic } from "../scripts/demo-family-lib.mjs";
 import { parseMode } from "../scripts/publish-demo-family.mjs";
 import { overrideKey as appKey } from "../../web/src/lib/ttsOverrides.js";
 import { splitBismillahWords } from "../../web/src/lib/bismillah.js";
@@ -23,12 +23,57 @@ test("only the demo family is written, with no members or billing", () => {
   }
 });
 
-test("five school days of four blocks, every block pointing to a finished activity", () => {
+test("24 activities: five blocks Monday to Thursday, four on Friday", () => {
   const { docs, activities } = fresh();
   const blocks = docs.filter((d) => d.path.includes("/blocks/"));
-  assert.equal(blocks.length, 20);
-  assert.equal(activities.length, 20);
+  assert.equal(blocks.length, 24);
+  assert.equal(activities.length, 24);
+  for (const [date, n] of [["05", 5], ["06", 5], ["07", 5], ["08", 5], ["09", 4]]) {
+    assert.equal(blocks.filter((b) => b.path.includes(`2026-01-${date}`)).length, n);
+  }
   for (const b of blocks) assert.ok(docs.some((d) => d.path === `families/demo-family/activities/${b.data.activityId}`));
+});
+
+test("every maths answer is checked against its sum", () => {
+  assert.equal(checkAnswer({ question: "9 + 6 = ?", answer: "15", check: "9+6" }), "");
+  assert.match(checkAnswer({ question: "9 + 6 = ?", answer: "16", check: "9+6" }), /should be 15/);
+  assert.match(checkAnswer({ question: "9 + 7 = ?", answer: "15", check: "9+6" }), /does not show/);
+  for (const a of fresh().activities) for (const p of a.content.problems || []) assert.equal(checkAnswer(p), "", p.question);
+});
+
+test("Qur'an words keep the reciter and never reach the synthetic voice", () => {
+  const { docs, manifest, activities } = fresh();
+  const tiles = recitations(activities);
+  assert.equal(tiles.length, 3);
+  const doc = docs.find((d) => d.path.endsWith(`/activities/${tiles[0].activityId}`));
+  assert.equal(doc.data.audioOverrides[tiles[0].key].provider, "recitation");
+  assert.ok(manifest.clips.every((c) => !tiles.some((t) => c.targets.some((x) => x.key === t.key))));
+});
+
+test("Arabic goes to the voice vowelled and is listed apart", () => {
+  const { manifest, docs } = fresh();
+  const arabic = manifest.clips.filter((c) => c.lang === "ar");
+  assert.ok(arabic.length >= 10);
+  for (const c of arabic) assert.match(c.speak, /[\u064B-\u0651]/);
+  assert.equal(estimateCost(manifest.clips).arabic.clips, arabic.length);
+  assert.doesNotMatch(JSON.stringify(docs.map((d) => d.data)), /"(say|check|recitation|quranWord)":/);
+});
+
+test("a bad recording is caught", () => {
+  const tone = (seconds, fadeOut = true) => {
+    const pcm = Buffer.alloc(Math.floor(seconds * 24000) * 2);
+    for (let i = 0; i < pcm.length; i += 2) pcm.writeInt16LE(fadeOut && i > pcm.length - 9600 ? 0 : (i % 4 ? 5000 : -5000), i);
+    return pcm;
+  };
+  const clip = { lang: "en", speak: "The sheep munches and munches." };
+  assert.equal(checkClip(tone(2), 24000, clip), "");
+  assert.match(checkClip(Buffer.alloc(48000), 24000, clip), /silent/);
+  assert.match(checkClip(tone(0.5), 24000, clip), /too short/);
+  assert.match(checkClip(tone(30), 24000, clip), /too long/);
+  assert.match(checkClip(tone(2, false), 24000, clip), /cut off/);
+  assert.equal(compareArabic("بَاب", "بَاب."), "");
+  assert.match(compareArabic("بَاب", "باب"), /vowels/);
+  assert.match(compareArabic("بَاب", "بَيْت"), /different/);
 });
 
 test("broken content is caught", () => {
@@ -65,11 +110,11 @@ test("the Bismillah splits off Al-Fil and word recordings restart after it", () 
   assert.match(verseWords[0].audioUrl, /105_001_001\.mp3$/);
 });
 
-test("narration has no Arabic and the cost is small", () => {
+test("English narration has no Arabic and the cost is small", () => {
   const { clips } = buildManifest(fresh().activities);
   const cost = estimateCost(clips);
   assert.ok(cost.clips >= 10);
-  assert.ok(cost.usd["gemini-3.8-flash-tts"].from2027 < 2);
+  assert.ok(cost.total.from2027 < 2);
 });
 
 test("every activity is listed in SOURCES.md", () => {
