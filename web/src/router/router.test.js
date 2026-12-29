@@ -10,6 +10,9 @@ vi.mock("@/views/HomeView.vue", () => ({ default: {} }));
 vi.mock("@/views/DashboardView.vue", () => ({ default: {} }));
 vi.mock("@/views/SubscriptionView.vue", () => ({ default: {} }));
 vi.mock("@/views/LoginView.vue", () => ({ default: {} }));
+vi.mock("@/views/GamesView.vue", () => ({ default: {} }));
+vi.mock("@/views/ExploreView.vue", () => ({ default: {} }));
+vi.mock("@/views/PhonicsPlaygroundView.vue", () => ({ default: {} }));
 
 import router from "./index";
 
@@ -54,5 +57,27 @@ describe("the home route", () => {
     signIn();
     hasActiveSubscription.mockResolvedValue(false);
     expect(await visit("/")).toBe("/subscription");
+  });
+});
+
+describe("the games page", () => {
+  it("is open to visitors", async () => {
+    expect(await visit("/games")).toBe("/games");
+  });
+
+  it("asks an account with no family or package for nothing", async () => {
+    signIn({ hasFamily: false, familyId: null });
+    expect(await visit("/games")).toBe("/games");
+    signIn();
+    hasActiveSubscription.mockResolvedValue(false);
+    expect(await visit("/games")).toBe("/games");
+    expect(hasActiveSubscription).not.toHaveBeenCalled();
+  });
+
+  it("still keeps visitors out of Explore and Phonics", async () => {
+    for (const path of ["/explore", "/phonics"]) {
+      expect(await visit(path)).toBe("/login");
+      expect(router.currentRoute.value.query.redirect).toBe(path);
+    }
   });
 });

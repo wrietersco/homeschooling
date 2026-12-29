@@ -137,6 +137,9 @@ onBeforeUnmount(() => {
     <nav id="main-nav-links" class="links" :class="{ 'menu-open': sheetOpen }" aria-label="Main">
       <RouterLink :to="homeTo" class="nav-link item-home"><img class="pic lead" :src="PICS.home" alt="" width="28" height="28" draggable="false" />Home</RouterLink>
 
+      <!-- open to visitors; families have the Games menu below -->
+      <RouterLink v-if="!showAccount" to="/games" class="nav-link item-games"><img class="pic lead" :src="PICS.games" alt="" width="28" height="28" draggable="false" />Games</RouterLink>
+
       <template v-if="inFamily">
         <RouterLink to="/planner" class="nav-link item-planner"><img class="pic lead" :src="PICS.planner" alt="" width="28" height="28" draggable="false" />Planner</RouterLink>
         <RouterLink to="/session" class="nav-link item-play"><img class="pic lead" :src="PICS.play" alt="" width="28" height="28" draggable="false" />Play</RouterLink>

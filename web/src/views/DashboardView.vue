@@ -26,7 +26,7 @@ const PLACES = [
   { id: "lighthouse", name: "Guide", to: "/guide" },
 ]
   // said on the label before the click, for the places the demo keeps closed
-  .map((p) => (isDemo && ["tent", "lighthouse"].includes(p.id) ? { ...p, note: "Not in the example" } : p));
+  .map((p) => (isDemo && p.id === "lighthouse" ? { ...p, note: "Not in the example" } : p));
 
 const pad = (n) => String(n).padStart(2, "0");
 const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

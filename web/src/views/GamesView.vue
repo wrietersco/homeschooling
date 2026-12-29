@@ -14,91 +14,92 @@
     </header>
 
     <div class="grid">
-      <!-- EXPLORE — rocket -->
-      <RouterLink to="/explore" class="card c-explore" :style="{ animationDelay: '.05s' }">
-        <div class="art">
-          <svg viewBox="0 0 120 90" aria-hidden="true">
-            <circle class="tw" cx="18" cy="16" r="2.4" fill="#FCD34D"/>
-            <circle class="tw d2" cx="104" cy="24" r="2" fill="#F9A8D4"/>
-            <circle class="tw d3" cx="98" cy="10" r="1.6" fill="#93C5FD"/>
-            <circle class="tw d4" cx="12" cy="70" r="1.8" fill="#A7F3D0"/>
-            <g class="bob">
-              <path d="M60 10 C73 27 73 52 60 68 C47 52 47 27 60 10 Z" fill="#FB923C" stroke="#9A3412" stroke-width="2.5" stroke-linejoin="round"/>
-              <circle cx="60" cy="40" r="7.5" fill="#BAE6FD" stroke="#9A3412" stroke-width="2.5"/>
-              <path d="M47 44 L37 57 L51 54 Z" fill="#F87171" stroke="#9A3412" stroke-width="2" stroke-linejoin="round"/>
-              <path d="M73 44 L83 57 L69 54 Z" fill="#F87171" stroke="#9A3412" stroke-width="2" stroke-linejoin="round"/>
-              <path class="flame" d="M60 70 C56 76 56 82 60 88 C64 82 64 76 60 70 Z" fill="#FDBA74"/>
-            </g>
-          </svg>
-        </div>
-        <h2>Explore</h2>
-        <p>Blast off and chat with a starry friend!</p>
-        <span class="play pill-peach">Play<span class="material-symbols-rounded">arrow_forward</span></span>
-      </RouterLink>
-
-      <!-- WIKIDO — globe + magnifier -->
-      <RouterLink to="/wikido" class="card c-wikido" :style="{ animationDelay: '.15s' }">
-        <div class="art">
-          <svg viewBox="0 0 120 90" aria-hidden="true">
-            <g class="bob d2">
-              <circle cx="52" cy="42" r="26" fill="#FEF08A" stroke="#854D0E" stroke-width="2.5"/>
-              <ellipse cx="52" cy="42" rx="11" ry="26" fill="none" stroke="#854D0E" stroke-width="1.6" opacity=".55"/>
-              <line x1="26" y1="42" x2="78" y2="42" stroke="#854D0E" stroke-width="1.6" opacity=".55"/>
-              <path d="M30 31 h44 M30 53 h44" stroke="#854D0E" opacity=".35" stroke-width="1.4" fill="none"/>
-              <circle cx="84" cy="60" r="13" fill="none" stroke="#7C3AED" stroke-width="5"/>
-              <line x1="94" y1="70" x2="105" y2="81" stroke="#7C3AED" stroke-width="6" stroke-linecap="round"/>
-            </g>
-            <circle class="tw" cx="102" cy="18" r="2.2" fill="#FCD34D"/>
-            <circle class="tw d2" cx="14" cy="62" r="2" fill="#F9A8D4"/>
-          </svg>
-        </div>
-        <h2>Wikido</h2>
-        <p>Explore a world of pictures and facts!</p>
-        <span class="play pill-yellow">Play<span class="material-symbols-rounded">arrow_forward</span></span>
-      </RouterLink>
-
-      <!-- PHONICS — bouncing letters -->
-      <RouterLink to="/phonics" class="card c-phonics" :style="{ animationDelay: '.25s' }">
-        <div class="art">
-          <svg viewBox="0 0 120 90" aria-hidden="true">
-            <path class="wave" d="M12 20 q6 -9 12 0" stroke="#10B981" fill="none" stroke-width="3" stroke-linecap="round"/>
-            <path class="wave d2" d="M96 14 q6 -9 12 0" stroke="#34D399" fill="none" stroke-width="3" stroke-linecap="round"/>
-            <g class="hover-float">
-              <text x="18" y="60" class="lt" fill="#059669">a</text>
-              <text x="50" y="60" class="lt d2" fill="#0D9488">b</text>
-              <text x="82" y="60" class="lt d3" fill="#10B981">c</text>
-            </g>
-            <circle class="tw" cx="106" cy="68" r="2.2" fill="#FCD34D"/>
-            <circle class="tw d3" cx="22" cy="74" r="1.8" fill="#93C5FD"/>
-          </svg>
-        </div>
-        <h2>Phonics</h2>
-        <p>Play with sounds and letters!</p>
-        <span class="play pill-mint">Play<span class="material-symbols-rounded">arrow_forward</span></span>
-      </RouterLink>
-
-      <!-- MATH GAMES — ruler + snappy scissors -->
-      <a href="/games/math/index.html?from=/games" class="card c-math" :style="{ animationDelay: '.35s' }">
-        <div class="art">
-          <svg viewBox="0 0 120 90" aria-hidden="true">
-            <g class="hover-float">
-              <rect x="14" y="48" width="92" height="24" rx="5" fill="#FDE68A" stroke="#B45309" stroke-width="2.5"/>
-              <path d="M26 48 v8 M38 48 v8 M50 48 v8 M62 48 v8 M74 48 v8 M86 48 v8 M98 48 v8" stroke="#B45309" stroke-width="2" fill="none"/>
-              <line class="cutline" x1="62" y1="44" x2="62" y2="76" stroke="#EF4444" stroke-width="3" stroke-dasharray="6 5"/>
-              <g class="snip">
-                <circle cx="54" cy="30" r="6" fill="none" stroke="#334155" stroke-width="3.5"/>
-                <circle cx="70" cy="30" r="6" fill="none" stroke="#334155" stroke-width="3.5"/>
-                <path d="M58 34 L72 16 M66 34 L52 16" stroke="#334155" stroke-width="3.5" stroke-linecap="round"/>
+      <template v-for="id in order" :key="id">
+        <RouterLink v-if="id === 'explore'" :to="memberLink('/explore')" class="card c-explore" :style="{ animationDelay: '.05s' }">
+          <!-- EXPLORE — rocket -->
+          <small v-if="!auth.user" class="lock">Sign in</small>
+          <div class="art">
+            <svg viewBox="0 0 120 90" aria-hidden="true">
+              <circle class="tw" cx="18" cy="16" r="2.4" fill="#FCD34D"/>
+              <circle class="tw d2" cx="104" cy="24" r="2" fill="#F9A8D4"/>
+              <circle class="tw d3" cx="98" cy="10" r="1.6" fill="#93C5FD"/>
+              <circle class="tw d4" cx="12" cy="70" r="1.8" fill="#A7F3D0"/>
+              <g class="bob">
+                <path d="M60 10 C73 27 73 52 60 68 C47 52 47 27 60 10 Z" fill="#FB923C" stroke="#9A3412" stroke-width="2.5" stroke-linejoin="round"/>
+                <circle cx="60" cy="40" r="7.5" fill="#BAE6FD" stroke="#9A3412" stroke-width="2.5"/>
+                <path d="M47 44 L37 57 L51 54 Z" fill="#F87171" stroke="#9A3412" stroke-width="2" stroke-linejoin="round"/>
+                <path d="M73 44 L83 57 L69 54 Z" fill="#F87171" stroke="#9A3412" stroke-width="2" stroke-linejoin="round"/>
+                <path class="flame" d="M60 70 C56 76 56 82 60 88 C64 82 64 76 60 70 Z" fill="#FDBA74"/>
               </g>
-            </g>
-            <circle class="tw d2" cx="12" cy="22" r="2" fill="#93C5FD"/>
-            <circle class="tw" cx="108" cy="76" r="2.2" fill="#FCD34D"/>
-          </svg>
-        </div>
-        <h2>Math Games</h2>
-        <p>Cut rulers and play with numbers!</p>
-        <span class="play pill-sky">Play<span class="material-symbols-rounded">arrow_forward</span></span>
-      </a>
+            </svg>
+          </div>
+          <h2>Explore</h2>
+          <p>Blast off and chat with a starry friend!</p>
+          <span class="play pill-peach">Play<span class="material-symbols-rounded">arrow_forward</span></span>
+        </RouterLink>
+        <RouterLink v-else-if="id === 'wikido'" to="/wikido" class="card c-wikido" :style="{ animationDelay: '.15s' }">
+          <!-- WIKIDO — globe + magnifier -->
+          <div class="art">
+            <svg viewBox="0 0 120 90" aria-hidden="true">
+              <g class="bob d2">
+                <circle cx="52" cy="42" r="26" fill="#FEF08A" stroke="#854D0E" stroke-width="2.5"/>
+                <ellipse cx="52" cy="42" rx="11" ry="26" fill="none" stroke="#854D0E" stroke-width="1.6" opacity=".55"/>
+                <line x1="26" y1="42" x2="78" y2="42" stroke="#854D0E" stroke-width="1.6" opacity=".55"/>
+                <path d="M30 31 h44 M30 53 h44" stroke="#854D0E" opacity=".35" stroke-width="1.4" fill="none"/>
+                <circle cx="84" cy="60" r="13" fill="none" stroke="#7C3AED" stroke-width="5"/>
+                <line x1="94" y1="70" x2="105" y2="81" stroke="#7C3AED" stroke-width="6" stroke-linecap="round"/>
+              </g>
+              <circle class="tw" cx="102" cy="18" r="2.2" fill="#FCD34D"/>
+              <circle class="tw d2" cx="14" cy="62" r="2" fill="#F9A8D4"/>
+            </svg>
+          </div>
+          <h2>Wikido</h2>
+          <p>Explore a world of pictures and facts!</p>
+          <span class="play pill-yellow">Play<span class="material-symbols-rounded">arrow_forward</span></span>
+        </RouterLink>
+        <RouterLink v-else-if="id === 'phonics'" :to="memberLink('/phonics')" class="card c-phonics" :style="{ animationDelay: '.25s' }">
+          <!-- PHONICS — bouncing letters -->
+          <small v-if="!auth.user" class="lock">Sign in</small>
+          <div class="art">
+            <svg viewBox="0 0 120 90" aria-hidden="true">
+              <path class="wave" d="M12 20 q6 -9 12 0" stroke="#10B981" fill="none" stroke-width="3" stroke-linecap="round"/>
+              <path class="wave d2" d="M96 14 q6 -9 12 0" stroke="#34D399" fill="none" stroke-width="3" stroke-linecap="round"/>
+              <g class="hover-float">
+                <text x="18" y="60" class="lt" fill="#059669">a</text>
+                <text x="50" y="60" class="lt d2" fill="#0D9488">b</text>
+                <text x="82" y="60" class="lt d3" fill="#10B981">c</text>
+              </g>
+              <circle class="tw" cx="106" cy="68" r="2.2" fill="#FCD34D"/>
+              <circle class="tw d3" cx="22" cy="74" r="1.8" fill="#93C5FD"/>
+            </svg>
+          </div>
+          <h2>Phonics</h2>
+          <p>Play with sounds and letters!</p>
+          <span class="play pill-mint">Play<span class="material-symbols-rounded">arrow_forward</span></span>
+        </RouterLink>
+        <a v-else-if="id === 'math'" href="/games/math/index.html?from=/games" class="card c-math" :style="{ animationDelay: '.35s' }">
+          <!-- MATH GAMES — ruler + snappy scissors -->
+          <div class="art">
+            <svg viewBox="0 0 120 90" aria-hidden="true">
+              <g class="hover-float">
+                <rect x="14" y="48" width="92" height="24" rx="5" fill="#FDE68A" stroke="#B45309" stroke-width="2.5"/>
+                <path d="M26 48 v8 M38 48 v8 M50 48 v8 M62 48 v8 M74 48 v8 M86 48 v8 M98 48 v8" stroke="#B45309" stroke-width="2" fill="none"/>
+                <line class="cutline" x1="62" y1="44" x2="62" y2="76" stroke="#EF4444" stroke-width="3" stroke-dasharray="6 5"/>
+                <g class="snip">
+                  <circle cx="54" cy="30" r="6" fill="none" stroke="#334155" stroke-width="3.5"/>
+                  <circle cx="70" cy="30" r="6" fill="none" stroke="#334155" stroke-width="3.5"/>
+                  <path d="M58 34 L72 16 M66 34 L52 16" stroke="#334155" stroke-width="3.5" stroke-linecap="round"/>
+                </g>
+              </g>
+              <circle class="tw d2" cx="12" cy="22" r="2" fill="#93C5FD"/>
+              <circle class="tw" cx="108" cy="76" r="2.2" fill="#FCD34D"/>
+            </svg>
+          </div>
+          <h2>Math Games</h2>
+          <p>Cut rulers and play with numbers!</p>
+          <span class="play pill-sky">Play<span class="material-symbols-rounded">arrow_forward</span></span>
+        </a>
+      </template>
     </div>
 
     <p class="foot">more games are on their way! 💛</p>
@@ -106,7 +107,20 @@
 </template>
 
 <script setup>
-// Pure listing page — every card is a plain link, no logic to test.
+// The listing page, open to everyone. Explore (paid live AI) and Phonics (a
+// family's data and voices) still need an account: a visitor is told so on the
+// card, and the link brings them back to the game after signing in.
+import { computed } from "vue";
+import { RouterLink } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
+
+const auth = useAuthStore();
+
+// visitors see the two games they can play first
+const order = computed(() =>
+  auth.user ? ["explore", "wikido", "phonics", "math"] : ["wikido", "math", "explore", "phonics"]
+);
+const memberLink = (path) => (auth.user ? path : { path: "/login", query: { redirect: path } });
 </script>
 
 <style scoped>
@@ -206,6 +220,12 @@
 
 .card h2 { margin: .4rem 0 0; font-size: 1.25rem; font-weight: 700; color: #3a2e39; }
 .card p { margin: 0 0 .5rem; font-size: .87rem; color: #6B7280; text-align: center; line-height: 1.3; min-height: 2.2em; }
+
+/* the same "Sign in" label as on the painted homepage */
+.lock {
+  position: absolute; top: 10px; right: 10px; padding: 1px 8px; border-radius: 999px;
+  background: #EFE4FF; color: #4B2478; font: 800 12px/1.4 "Nunito Variable", system-ui, sans-serif;
+}
 
 .art { width: 118px; height: 88px; }
 .art svg { width: 100%; height: 100%; overflow: visible; }
