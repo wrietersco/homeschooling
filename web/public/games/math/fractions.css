@@ -143,6 +143,7 @@ body.wide .guess{max-width:190px;max-height:140px}
 #introPals img{width:clamp(44px,min(13vw,9vh),96px);height:auto}
 #intro .ititle{font-size:clamp(44px,min(9vw,12vh),140px)}
 #intro .isub{font-size:clamp(22px,min(5vw,5.5vh),64px)}
+#intro .isub svg{vertical-align:-.3em}
 #intro .inote{font-size:clamp(16px,min(4vw,2.8vh),30px);margin-top:10px}
 .lvlBig{flex:none;display:flex;flex-direction:column;align-items:center;width:min(80vw,clamp(280px,48vh,520px));border:0;border-radius:28px;padding:max(12px,1.6vh) 20px;color:#fff;font:600 clamp(26px,4.4vh,52px) 'Fredoka',sans-serif;cursor:pointer}
 .lvlBig small{font-size:.62em;font-weight:500}

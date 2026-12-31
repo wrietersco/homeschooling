@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"/>
-<link rel="stylesheet" href="games.css?v=20261225"/>
+<link rel="stylesheet" href="games.css?v=20261231"/>
 </head>
 <body class="hub">
 
@@ -29,36 +29,36 @@
 </header>
 
 <main class="grid">
-  <a class="gameCard division" href="division.html" style="animation-delay:.05s">
+  <a class="gameCard add" href="add.html" style="animation-delay:.05s">
+    <div class="icon">➕</div>
+    <div class="gname">Addition</div>
+    <div class="gdesc">Join little rulers to make long ones!</div>
+    <div class="play">▶ Play</div>
+  </a>
+  <a class="gameCard multiply" href="multiply.html" style="animation-delay:.1s">
+    <div class="icon">✖️</div>
+    <div class="gname">Multiplication</div>
+    <div class="gdesc">Snap rulers together to grow numbers!</div>
+    <div class="play">▶ Play</div>
+  </a>
+  <a class="gameCard division" href="division.html" style="animation-delay:.15s">
     <div class="icon">✂️</div>
     <div class="gname">Division Playland</div>
     <div class="gdesc">Cut rulers into equal pieces and watch the math appear!</div>
     <div class="play">▶ Play</div>
   </a>
-  <a class="gameCard share" href="share.html" style="animation-delay:.1s">
+  <a class="gameCard share" href="share.html" style="animation-delay:.2s">
     <div class="icon">🧺</div>
     <div class="gname">Break &amp; Share</div>
     <div class="gdesc">Break big numbers apart and share them with friends!</div>
     <div class="play">▶ Play</div>
   </a>
-  <div class="gameCard soon" style="animation-delay:.15s">
-    <div class="icon">✖️</div>
-    <div class="gname">Multiplication</div>
-    <div class="gdesc">Snap rulers together to grow numbers!</div>
-    <div class="soonTag">Coming soon</div>
-  </div>
-  <div class="gameCard soon" style="animation-delay:.25s">
-    <div class="icon">➕</div>
-    <div class="gname">Addition</div>
-    <div class="gdesc">Join little rulers to make long ones!</div>
-    <div class="soonTag">Coming soon</div>
-  </div>
-  <div class="gameCard soon" style="animation-delay:.35s">
-    <div class="icon">🍕</div>
+  <a class="gameCard fractions" href="fractions.html" style="animation-delay:.25s">
+    <div class="icon"><svg class="slice-icon" viewBox="0 0 48 48" width="46" height="46" aria-hidden="true" focusable="false"><path d="M24 46 6 13Q24 3 42 13Z" fill="#FFD45E" stroke="#E9813B" stroke-width="2" stroke-linejoin="round"/><path d="M6 13Q24 3 42 13" fill="none" stroke="#C9772E" stroke-width="7" stroke-linecap="round"/><circle cx="17" cy="19" r="4.2" fill="#4a3b52"/><circle cx="17" cy="19" r="1.6" fill="#FFD45E"/><path d="M26 22q6-6 10 1" fill="none" stroke="#2F9E5B" stroke-width="3.4" stroke-linecap="round"/><path d="M18 31a6 5.5 0 0 1 12 0z" fill="#E8D2B4" stroke="#A9825C"/><rect x="21.8" y="30.6" width="4.4" height="5.4" rx="1.6" fill="#F4E6CF" stroke="#A9825C"/></svg></div>
     <div class="gname">Fractions</div>
     <div class="gdesc">Slice and share pizza pieces fairly!</div>
-    <div class="soonTag">Coming soon</div>
-  </div>
+    <div class="play">▶ Play</div>
+  </a>
 </main>
 
 <footer class="hubFoot">made for little mathematicians 💛</footer>
@@ -79,7 +79,7 @@
       }
     }
     // carry the context into the games too, so their home buttons return here correctly
-    if (q) for (const game of ["division", "share"]) { const c = document.querySelector("a.gameCard." + game); if (c) c.href += q; }
+    if (q) for (const game of ["add", "multiply", "division", "share", "fractions"]) { const c = document.querySelector("a.gameCard." + game); if (c) c.href += q; }
   }
 </script>
 

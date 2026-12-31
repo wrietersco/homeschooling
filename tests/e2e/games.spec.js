@@ -36,8 +36,11 @@ for (const [size, viewport] of Object.entries(WIDTHS)) {
 for (const [name, path, ready] of [
   ["Wikido", "/wikido", ".wd-shelf-title"],
   ["Math Games", "/games/math/index.html?from=/games", "a.gameCard.division"],
+  ["Addition", "/games/math/add.html?from=/games", "#backBtn"],
+  ["Multiplication", "/games/math/multiply.html?from=/games", "#backBtn"],
   ["Division Playland", "/games/math/division.html?from=/games", "#backBtn"],
   ["Break & Share", "/games/math/share.html?from=/games", "#backBtn"],
+  ["Fractions", "/games/math/fractions.html?from=/games", "#backBtn"],
 ]) {
   test(`${name} opens signed out`, async ({ page }) => {
     const problems = watch(page);
@@ -45,6 +48,63 @@ for (const [name, path, ready] of [
     await expect(page.locator(ready).first()).toBeVisible();
     expect(new URL(page.url()).pathname).not.toContain("/login");
     expect(problems.filter((p) => !p.startsWith("console:"))).toEqual([]);
+  });
+}
+
+const HUB = "/games/math/index.html?from=/games";
+const CARDS = [
+  ["add", "Addition"],
+  ["multiply", "Multiplication"],
+  ["division", "Division Playland"],
+  ["share", "Break & Share"],
+  ["fractions", "Fractions"],
+];
+for (const [size, viewport] of Object.entries(WIDTHS)) {
+  test.describe(() => {
+    test.use({ viewport, hasTouch: size === "phone", isMobile: size === "phone" });
+
+    test(`the hub has five games to play, in order, at ${size} width`, async ({ page }) => {
+      const problems = watch(page);
+      await page.goto(HUB);
+      await expect(page.locator("a.gameCard .gname")).toHaveText(CARDS.map(([, name]) => name));
+      await expect(page.locator("a.gameCard .play")).toHaveCount(5);
+      await expect(page.getByText("Coming soon")).toHaveCount(0);
+      // the pizza slice is drawn here: the emoji one carries pepperoni
+      await expect(page.locator("a.gameCard.fractions .icon svg")).toBeVisible();
+      expect(await page.content()).not.toContain("🍕");
+      const colours = await page.locator("a.gameCard .icon").evaluateAll((icons) => icons.map((e) => getComputedStyle(e).backgroundImage));
+      expect(new Set(colours).size).toBe(5);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(1);
+      await page.waitForTimeout(900); // the cards pop in
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${size}-hub.png`, fullPage: true });
+      expect(problems.filter((p) => !p.startsWith("console:"))).toEqual([]);
+    });
+
+    for (const [id, name] of CARDS) {
+      test(`${name}: its card opens it signed out, and home and Back return, at ${size} width`, async ({ page }) => {
+        const problems = watch(page);
+        const hub = /\/games\/math\/index\.html\?from=\/games$/;
+        const game = new RegExp(`/games/math/${id === "division" ? "division" : id}\\.html\\?from=/games`);
+        // the home button is the game's own; its intro lies over it, with "All Games" instead
+        const home = async () => {
+          const intro = page.locator(".introBack");
+          await (await intro.isVisible() ? intro : page.locator("#backBtn")).click();
+        };
+        await page.goto(HUB);
+        await page.locator(`a.gameCard.${id}`).click();
+        await expect(page).toHaveURL(game);
+        await expect(page.locator("#backBtn")).toHaveAttribute("href", /index\.html\?from=\/games$/);
+        await home();
+        await expect(page).toHaveURL(hub);
+        await expect(page.locator("#returnPill")).toHaveAttribute("href", "/games");
+        await page.locator(`a.gameCard.${id}`).click();
+        await expect(page).toHaveURL(game);
+        await page.goBack();
+        await expect(page).toHaveURL(hub);
+        expect(problems.filter((p) => !p.startsWith("console:"))).toEqual([]);
+      });
+    }
   });
 }
 

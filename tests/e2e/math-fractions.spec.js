@@ -592,3 +592,10 @@ for (const size of SIZES) {
     });
   });
 }
+
+test("the intro's pizza slice is drawn, with no pepperoni emoji", async ({ page }) => {
+  await page.goto("/games/math/fractions.html");
+  await expect(page.locator("#intro .isub svg")).toBeVisible();
+  await expect(page.locator("#intro .isub")).toHaveText("Fractions");
+  expect(await page.content()).not.toContain("🍕");
+});
