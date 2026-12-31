@@ -19,6 +19,7 @@ describe("HomeView links", () => {
     expect(links()).toEqual({
       "Start the adventure": "/login",
       "Try Wikido": "/wikido",
+      Pricing: "/pricing",
       Privacy: "/privacy",
       Wikido: "/wikido",
       "LearningSign in": signIn("/curriculum"),

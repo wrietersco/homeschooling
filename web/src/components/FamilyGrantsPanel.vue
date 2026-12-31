@@ -1,9 +1,10 @@
 <script setup>
 // Superadmin quota grants for one family: extra allowance on top of its plan,
-// per day and per package, or unlimited. The plan and its price are untouched.
+// per day and per package (or month), or unlimited. The plan and its price are untouched.
 import { ref, computed, onMounted } from "vue";
 import { getFamilyGrants, setFamilyGrants } from "@/services/admin";
 import { learningAllowances } from "@/lib/packageCopy";
+import { describeTerm, refillsMonthly } from "@/lib/billingTerm";
 
 const props = defineProps({ familyId: { type: String, required: true } });
 const emit = defineEmits(["saved"]);
@@ -20,7 +21,14 @@ const SCOPES = ["daily", "package"];
 const data = ref(null), form = ref({}), note = ref(""), busy = ref(false), error = ref(""), message = ref("");
 const featured = computed(() => Object.keys(KINDS).filter((k) => KINDS[k].featured));
 const others = computed(() => Object.keys(KINDS).filter((k) => !KINDS[k].featured));
-const packageLabel = computed(() => { const d = data.value?.plan.durationDays; return d === 1 ? "Per package (1 day)" : `Per package (${d} days)`; });
+// with monthly refill the "package" grant and limit are per month of the package
+const monthly = computed(() => refillsMonthly(data.value?.plan));
+const unit = computed(() => (monthly.value ? "month" : "package"));
+const packageLabel = computed(() => {
+  if (monthly.value) return "Per month (refills monthly)";
+  const length = describeTerm(data.value?.plan);
+  return length ? `Per package (${length})` : "Per package";
+});
 
 function toForm(grants = {}) {
   return Object.fromEntries(Object.keys(KINDS).map((k) => [k, Object.fromEntries(SCOPES.map((s) => {
@@ -51,7 +59,7 @@ function setMode(k, s, mode) { const g = form.value[k][s]; g.mode = mode; if (mo
 function addChip(k, s, n) { const g = form.value[k][s]; if (g.mode !== "extra") { g.mode = "extra"; g.amount = 0; } g.amount = (Number(g.amount) || 0) + n; }
 function describe(grants) {
   const parts = [];
-  for (const [k, g] of Object.entries(grants || {})) for (const s of SCOPES) if (g[s] != null) parts.push(`${KINDS[k]?.title || k}: ${g[s] === "unlimited" ? "unlimited" : `+${g[s]}`} ${s === "daily" ? "per day" : "per package"}`);
+  for (const [k, g] of Object.entries(grants || {})) for (const s of SCOPES) if (g[s] != null) parts.push(`${KINDS[k]?.title || k}: ${g[s] === "unlimited" ? "unlimited" : `+${g[s]}`} ${s === "daily" ? "per day" : `per ${unit.value}`}`);
   return parts.length ? parts.join(" · ") : "All grants removed";
 }
 
@@ -92,7 +100,7 @@ onMounted(load);
           <div class="scopes">
             <div v-for="s in SCOPES" :key="s" class="scope">
               <div class="scope-label">{{ s === 'daily' ? 'Per day' : packageLabel }}</div>
-              <div class="facts"><span>Plan <b>{{ planLimit(k, s).toLocaleString() }}</b></span><span>Used {{ s === 'daily' ? 'today' : 'this package' }} <b>{{ used(k, s).toLocaleString() }}</b></span></div>
+              <div class="facts"><span>Plan <b>{{ planLimit(k, s).toLocaleString() }}</b></span><span>Used {{ s === 'daily' ? 'today' : `this ${unit}` }} <b>{{ used(k, s).toLocaleString() }}</b></span></div>
               <div class="seg" role="radiogroup" :aria-label="`${KINDS[k].title} ${s} grant`">
                 <button v-for="m in [['none', 'No grant'], ['extra', 'Add extra'], ['unlimited', 'Unlimited']]" :key="m[0]" type="button" role="radio" :aria-checked="form[k][s].mode === m[0]" :class="{ on: form[k][s].mode === m[0] }" @click="setMode(k, s, m[0])">{{ m[1] }}</button>
               </div>
@@ -100,7 +108,7 @@ onMounted(load);
                 <label v-if="form[k][s].mode === 'extra'">+ <input v-model.number="form[k][s].amount" type="number" min="1" step="1" :aria-label="`Extra ${KINDS[k].unit} ${s}`" /> {{ KINDS[k].unit }}</label>
                 <span class="chips"><button v-for="n in KINDS[k].chips" :key="n" type="button" class="chip" @click="addChip(k, s, n)">+{{ n }}</button></span>
               </div>
-              <div class="result" :class="{ boosted: form[k][s].mode !== 'none' }">New limit: <b>{{ effective(k, s) }}</b> {{ form[k][s].mode === 'unlimited' ? '' : KINDS[k].unit }}{{ s === 'daily' ? ' / day' : ' / package' }}</div>
+              <div class="result" :class="{ boosted: form[k][s].mode !== 'none' }">New limit: <b>{{ effective(k, s) }}</b> {{ form[k][s].mode === 'unlimited' ? '' : KINDS[k].unit }}{{ s === 'daily' ? ' / day' : ` / ${unit}` }}</div>
             </div>
           </div>
         </article>

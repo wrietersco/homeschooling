@@ -19,7 +19,7 @@ import AppNav from "./AppNav.vue";
 
 const PATHS = [
   "/", "/dashboard", "/planner", "/session", "/games", "/explore", "/wikido", "/phonics", "/curriculum",
-  "/syllabus", "/skills", "/guide", "/children", "/guardians", "/profile", "/subscription", "/platform", "/login",
+  "/syllabus", "/skills", "/guide", "/children", "/guardians", "/profile", "/pricing", "/platform", "/login",
 ];
 
 let wrapper = null;
@@ -59,10 +59,10 @@ afterEach(() => {
 });
 
 describe("AppNav structure", () => {
-  it("signed out: only Home, Games and Sign in", async () => {
+  it("signed out: only Home, Games, Pricing and Sign in", async () => {
     await mountNav();
-    expect(labels(".links a")).toEqual(["Home", "Games", "Sign in"]);
-    expect(hrefs(".links a")).toEqual(["/", "/games", "/login"]);
+    expect(labels(".links a")).toEqual(["Home", "Games", "Pricing", "Sign in"]);
+    expect(hrefs(".links a")).toEqual(["/", "/games", "/pricing", "/login"]);
     expect(wrapper.find(".menu").exists()).toBe(false);
     expect(wrapper.find(".brand").attributes("href")).toBe("/");
   });
@@ -81,7 +81,7 @@ describe("AppNav structure", () => {
     [".games-toggle", "games-submenu",
       ["/games", "/explore", "/wikido", "/phonics", "/games/math/index.html?from=/games", "/games/math/division.html?from=/games"]],
     [".learning-toggle", "learning-submenu", ["/curriculum", "/syllabus", "/skills"]],
-    [".account-toggle", "account-submenu", ["/children", "/guardians", "/profile", "/subscription"]],
+    [".account-toggle", "account-submenu", ["/children", "/guardians", "/profile", "/pricing"]],
   ])("%s discloses plain links", async (sel, id, targets) => {
     signIn();
     await mountNav();
@@ -167,7 +167,7 @@ describe("AppNav pictures", () => {
       ['.panel a[href="/children"]', "children"],
       ['.panel a[href="/guardians"]', "guardians"],
       ['.panel a[href="/profile"]', "family"],
-      ['.panel a[href="/subscription"]', "package"],
+      ['.panel a[href="/pricing"]', "package"],
     ]) expectPicture(wrapper.find(sel), file);
 
     for (const sel of ['a[href="/games/math/division.html?from=/games"]', 'a[href="/platform"]', ".nav-signout"]) {

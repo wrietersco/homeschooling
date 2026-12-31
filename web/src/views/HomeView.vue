@@ -49,6 +49,7 @@ const places = computed(() => [
         <a v-if="DEMO_ENABLED && !auth.user" class="secondary" :href="DEMO_BASE">See a live example</a>
         <RouterLink class="secondary" to="/wikido">Try Wikido</RouterLink>
         <p class="free">Wikido, our picture encyclopedia, needs no account.</p>
+        <RouterLink class="privacy" to="/pricing">Pricing</RouterLink>
         <!-- a static page, not an app route: a full page load -->
         <a class="privacy" href="/free-encyclopedia-for-kids">What Wikido gives your child, free</a>
         <RouterLink class="privacy" to="/privacy">Privacy</RouterLink>

@@ -20,11 +20,13 @@ export const demoRoutes = [
   { path: "/planner", name: "planner", component: () => import("@/views/PlannerView.vue"), meta: { wide: true } },
   { path: "/session", name: "session", component: () => import("@/views/ActivityPlayerView.vue"), meta: { wide: true } },
   { path: "/activity/:activityId", name: "activity", component: () => import("@/views/ActivityView.vue") },
-  // Guide chat, the live voice buddy, phonics, billing and admin.
-  { path: "/:page(guide|explore|phonics|subscription|platform|onboarding|invite|play)/:rest(.*)*", name: "demo-locked", component: locked },
+  // Guide chat, the live voice buddy, phonics and admin.
+  { path: "/:page(guide|explore|phonics|platform|onboarding|invite|play)/:rest(.*)*", name: "demo-locked", component: locked },
   { path: "/login", name: "login", component: locked, beforeEnter: leave },
   { path: "/privacy", name: "privacy", component: () => import("@/views/PrivacyView.vue"), beforeEnter: leave },
   { path: "/wikido/:rest(.*)*", name: "wikido", component: locked, beforeEnter: leave },
   { path: "/games", name: "games", component: locked, beforeEnter: leave },
+  { path: "/pricing", name: "pricing", component: locked, beforeEnter: leave },
+  { path: "/subscription", redirect: "/pricing" },
   { path: "/:pathMatch(.*)*", name: "not-found", component: () => import("@/views/NotFoundView.vue") },
 ];

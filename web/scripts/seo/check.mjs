@@ -7,7 +7,7 @@ import { LEARN_SCRIPT_URL, learnScript } from "./analytics.mjs";
 import { LANDING_PATH } from "../../src/lib/wikido/showcase.js";
 
 // addresses the app answers itself, so there is no file to look for
-const APP_ROUTES = new Set(["/subscription"]);
+const APP_ROUTES = new Set(["/pricing"]);
 
 const walk = (dir) => (existsSync(dir)
   ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]))

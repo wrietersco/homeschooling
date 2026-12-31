@@ -11,7 +11,7 @@ const EXCLUDED_NAMES = new Set(["child-player", "invite", "platform", "session"]
 
 // fixed titles: a document title could carry a family's or child's name
 const TITLES = {
-  home: "Home", login: "Sign in", subscription: "Subscription", onboarding: "Onboarding",
+  home: "Home", login: "Sign in", pricing: "Pricing", onboarding: "Onboarding",
   dashboard: "Dashboard", wikido: "Wikido", privacy: "Privacy", "not-found": "Page not found",
 };
 

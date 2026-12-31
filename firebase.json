@@ -25,7 +25,7 @@
       { "source": "/wikido/pakistans-wonders/**", "destination": "/wikido/our-earth/pakistan-land-of-mountains-and-flavor", "type": 302 }
     ],
     "rewrites": [
-      { "source": "/@(login|subscription|onboarding|dashboard|profile|guardians|children|skills|guide|phonics|explore|games|curriculum|syllabus|planner|session|privacy)", "destination": "/index.html" },
+      { "source": "/@(login|pricing|subscription|onboarding|dashboard|profile|guardians|children|skills|guide|phonics|explore|games|curriculum|syllabus|planner|session|privacy)", "destination": "/index.html" },
       { "source": "/@(wikido|platform|activity|invite|play)", "destination": "/index.html" },
       { "source": "/@(wikido|platform|activity|invite|play)/**", "destination": "/index.html" },
       { "source": "/demo", "destination": "/index.html" },

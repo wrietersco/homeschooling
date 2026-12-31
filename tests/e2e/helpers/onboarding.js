@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 export const COLD_START_MS = 60_000;
 
 // Submit the filled-in onboarding form and return the new family's id. A new
-// family has a pending package, so the app sends it to the package page.
+// family has a pending package, so the app sends it to the pricing page.
 export async function submitNewFamily(page) {
   test.setTimeout(test.info().timeout + COLD_START_MS);
   const created = page.waitForResponse(
@@ -14,7 +14,7 @@ export async function submitNewFamily(page) {
   );
   await page.getByRole("button", { name: "Create family" }).click();
   const { familyId } = (await (await created).json()).result;
-  await expect(page).toHaveURL(/\/subscription$/, { timeout: COLD_START_MS });
+  await expect(page).toHaveURL(/\/pricing$/, { timeout: COLD_START_MS });
   return familyId;
 }
 

@@ -12,7 +12,8 @@ import { setPricingPlans, setFamilySubscription } from "../../functions/platform
 import { DEFAULT_PLANS, savePreparedActivity, consumePlanUsage, subscriptionRef, allowancePeriod, usageRef } from "../../functions/lib/subscriptions.js";
 import { assertUserAccess } from "../../functions/lib/caller.js";
 import { requestPlanChange, reviewPlanRequest, ADMIN_EMAIL } from "../../functions/platform/planRequests.js";
-import { getMySubscription, getSubscriptionAdmin } from "../../functions/platform/subscriptions.js";
+import { getMySubscription, getSubscriptionAdmin, getPublicPlans } from "../../functions/platform/subscriptions.js";
+import { addMonths } from "../../functions/lib/billingTerm.js";
 
 const enabled = Boolean(process.env.FIRESTORE_EMULATOR_HOST && process.env.FIREBASE_AUTH_EMULATOR_HOST);
 let adminRequest;
@@ -111,4 +112,46 @@ test("ready activity quota atomically persists only allowed content in Firestore
   assert.equal((await collection.get()).size, 2);
   const subscription = (await subscriptionRef(db, user.familyId).get()).data();
   assert.equal((await usageRef(db, user.familyId, allowancePeriod(subscription)).get()).data().activities, 2);
+});
+
+test("a month package keeps the length it was requested with through approval, edits and refills", { skip: !enabled }, async () => {
+  const db = getFirestore();
+  const admin = (data) => ({ ...adminRequest, data });
+  const user = (await createPlatformUser.run(admin({ email: `months-${Date.now()}@example.test`, displayName: "Six month parent", password: "Initial-pass-123", familyName: "Six month family" }))).user;
+  const caller = (data) => ({ auth: { uid: user.uid, token: { email: user.email, auth_time: Math.ceil(Date.now() / 1000) + 10 } }, data });
+  const sixMonths = structuredClone(DEFAULT_PLANS);
+  delete sixMonths.basic.durationDays;
+  Object.assign(sixMonths.basic, { price: 7300, durationMonths: 6, allowanceRefresh: "month" });
+  await setPricingPlans.run(admin({ plans: sixMonths }));
+  const { request } = await requestPlanChange.run(caller({ planId: "basic" }));
+  assert.deepEqual([request.durationMonths, request.allowanceRefresh, "durationDays" in request], [6, "month", false]);
+  // the plan changes while the request waits: the quote stands
+  const yearly = structuredClone(sixMonths); Object.assign(yearly.basic, { price: 9999, durationMonths: 12, allowanceRefresh: "period" });
+  await setPricingPlans.run(admin({ plans: yearly }));
+  await reviewPlanRequest.run(admin({ requestId: request.id, decision: "approve", paymentConfirmed: true }));
+  const read = async () => (await subscriptionRef(db, user.familyId).get()).data();
+  const sub = await read();
+  assert.deepEqual([sub.durationMonths, sub.allowanceRefresh, sub.agreedPrice, "durationDays" in sub], [6, "month", 7300, false]);
+  assert.equal(sub.endsAt.toMillis(), addMonths(sub.startsAt.toMillis(), 6));
+  await setFamilySubscription.run(admin({ familyId: user.familyId, planId: "basic", status: "suspended", startsAt: sub.startsAt.toMillis(), endsAt: sub.endsAt.toMillis() + 86400000, agreedPrice: 7300, currency: "PKR" }));
+  const edited = await read();
+  assert.deepEqual([edited.durationMonths, edited.allowanceRefresh], [6, "month"]);
+  // two months in: a different ledger, and the refill date is told to the family
+  const start = addMonths(Date.now(), -2) - 3600000;
+  await setFamilySubscription.run(admin({ familyId: user.familyId, planId: "basic", status: "active", startsAt: start, endsAt: addMonths(start, 12) }));
+  const renewed = await read();
+  assert.deepEqual([renewed.durationMonths, renewed.allowanceRefresh], [12, "period"]);
+  await setPricingPlans.run(admin({ plans: sixMonths }));
+  await setFamilySubscription.run(admin({ familyId: user.familyId, planId: "basic", status: "active", startsAt: start - 1000, endsAt: addMonths(start, 6) }));
+  await consumePlanUsage(db, user.familyId, "text", { uid: user.uid });
+  const key = allowancePeriod(await read());
+  assert.equal(key, `${start - 1000}_m2`);
+  assert.equal((await usageRef(db, user.familyId, key).get()).data().text, 1);
+  const mine = await getMySubscription.run(caller({}));
+  assert.equal(mine.usage.text, 1);
+  assert.equal(mine.refillsAt, addMonths(start - 1000, 3));
+  const seen = await getPublicPlans.run({ data: {} });
+  assert.equal(JSON.stringify(seen).includes("thinkingBudget"), false);
+  // leave the defaults behind for whatever runs next
+  await setPricingPlans.run(admin({ plans: DEFAULT_PLANS }));
 });

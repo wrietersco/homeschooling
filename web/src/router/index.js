@@ -12,7 +12,10 @@ const routes = [
   // `stage`: a full-bleed painted scene (App.vue).
   { path: "/", name: "home", component: () => import("@/views/HomeView.vue"), meta: { stage: true } },
   { path: "/login", name: "login", component: () => import("@/views/LoginView.vue"), meta: { public: true } },
-  { path: "/subscription", name: "subscription", component: () => import("@/views/SubscriptionView.vue"), meta: { requiresAuth: true } },
+  // Packages and prices, the one place they are shown: open to visitors, and the
+  // page works out who is looking.
+  { path: "/pricing", name: "pricing", component: () => import("@/views/PricingView.vue"), meta: { public: true } },
+  { path: "/subscription", redirect: "/pricing" }, // keeps query and hash
   {
     path: "/onboarding",
     name: "onboarding",
@@ -192,8 +195,8 @@ router.beforeEach(async (to) => {
   if (to.meta.role === "superadmin" && !authStore.isSuperAdmin) {
     return { name: "home" };
   }
-  if (authStore.user && authStore.hasFamily && !authStore.isSuperAdmin && to.meta.requiresAuth && !["onboarding", "subscription"].includes(to.name)) {
-    if (!(await hasActiveSubscription(authStore.user.uid, authStore.familyId))) return { name: "subscription" };
+  if (authStore.user && authStore.hasFamily && !authStore.isSuperAdmin && to.meta.requiresAuth && to.name !== "onboarding") {
+    if (!(await hasActiveSubscription(authStore.user.uid, authStore.familyId))) return { name: "pricing" };
   }
   return true;
 });

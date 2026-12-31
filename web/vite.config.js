@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 5173,
     strictPort: false,
+    // one file is shared with the Cloud Functions (src/lib/billingTerm.js)
+    fs: { allow: [".", "../functions/lib/billingTerm.js"].map((p) => fileURLToPath(new URL(p, import.meta.url))) },
   },
   test: {
     environment: "jsdom",

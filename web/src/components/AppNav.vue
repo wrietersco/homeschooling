@@ -71,7 +71,7 @@ const navEl = ref(null);
 const under = (...prefixes) => computed(() => prefixes.some((p) => route.path === p || route.path.startsWith(`${p}/`)));
 const gamesActive = under("/games", "/explore", "/phonics", "/wikido");
 const learningActive = under("/curriculum", "/syllabus", "/skills");
-const accountActive = under("/children", "/guardians", "/profile", "/subscription", "/platform");
+const accountActive = under("/children", "/guardians", "/profile", "/platform");
 
 const toggle = (name) => { openMenu.value = openMenu.value === name ? null : name; };
 const shown = (name) => sheetOpen.value || openMenu.value === name;
@@ -139,6 +139,9 @@ onBeforeUnmount(() => {
 
       <!-- open to visitors; families have the Games menu below -->
       <RouterLink v-if="!showAccount" to="/games" class="nav-link item-games"><img class="pic lead" :src="PICS.games" alt="" width="28" height="28" draggable="false" />Games</RouterLink>
+
+      <!-- families reach it as "Learning package" in the account menu -->
+      <RouterLink v-if="!inFamily" to="/pricing" class="nav-link item-pricing"><img class="pic lead" :src="PICS.package" alt="" width="28" height="28" draggable="false" />Pricing</RouterLink>
 
       <template v-if="inFamily">
         <RouterLink to="/planner" class="nav-link item-planner"><img class="pic lead" :src="PICS.planner" alt="" width="28" height="28" draggable="false" />Planner</RouterLink>
@@ -210,7 +213,7 @@ onBeforeUnmount(() => {
             <RouterLink to="/children" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.children" alt="" width="28" height="28" draggable="false" />Children</RouterLink>
             <RouterLink to="/guardians" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.guardians" alt="" width="28" height="28" draggable="false" />Guardians</RouterLink>
             <RouterLink to="/profile" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.family" alt="" width="28" height="28" draggable="false" />Family profile</RouterLink>
-            <RouterLink v-if="!isDemo" to="/subscription" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.package" alt="" width="28" height="28" draggable="false" />Learning package</RouterLink>
+            <RouterLink v-if="!isDemo" to="/pricing" class="nav-link" @click="closeAll"><img class="pic" :src="PICS.package" alt="" width="28" height="28" draggable="false" />Learning package</RouterLink>
           </template>
           <RouterLink v-if="auth.isSuperAdmin" to="/platform" class="nav-link" :class="{ 'no-pic': inFamily }" @click="closeAll">Platform</RouterLink>
           <a v-if="isDemo" href="/" class="nav-link no-pic">Leave the example</a>
@@ -394,6 +397,7 @@ onBeforeUnmount(() => {
   .item-play { order: 3; }
   .item-guide { order: 4; }
   .item-games { order: 5; }
+  .item-pricing { order: 5; }
   .item-learning { order: 6; }
   .item-account { order: 7; }
   .item-signin { order: 8; }

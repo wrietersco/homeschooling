@@ -128,7 +128,7 @@ ${figures.length ? html`<section class="numbers" aria-labelledby="numbers-h"><h2
 </table>
 <div class="benefits">${benefits("For parents", familyBenefits.parents)}${benefits("For children", familyBenefits.children)}</div>
 <p>${packageNote}</p>
-<p class="actions"><a class="quiet" href="/subscription">Sign in to see packages and prices</a></p>
+<p class="actions"><a class="quiet" href="/pricing">See packages and prices</a></p>
 </section>
 <section class="faq" aria-labelledby="faq-h">
 <h2 id="faq-h">Questions parents ask</h2>
@@ -137,7 +137,7 @@ ${LANDING_FAQ.map(([q, a]) => html`<div><h3>${q}</h3><p>${a}</p></div>`)}
 <section class="closing" aria-labelledby="closing-h">
 <h2 id="closing-h">Open a picture together tonight</h2>
 <p>Pick a world, tap something that catches your child's eye and talk about what you find.</p>
-${buttons("/subscription", "See family packages")}
+${buttons("/pricing", "See packages and prices")}
 </section>
 </div>
 </article>`;

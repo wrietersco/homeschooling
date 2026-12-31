@@ -40,7 +40,6 @@ const PAGES = [
   ["guide", /when you start your own family/i],
   ["explore", /when you start your own family/i],
   ["phonics", /when you start your own family/i],
-  ["subscription", /when you start your own family/i],
   ["platform/users", /when you start your own family/i],
   ["onboarding", /when you start your own family/i],
 ];
@@ -110,6 +109,15 @@ test("playing an activity in the demo is kept in memory only", async ({ page }) 
   if (await done.isEnabled()) await done.click();
   await page.waitForTimeout(1500);
   expect(problems).toEqual([]);
+});
+
+test("pricing, under its old or new address, leaves the demo", async ({ page }) => {
+  for (const path of ["pricing", "subscription"]) {
+    await page.goto(`/demo/${path}`);
+    await expect(page).toHaveURL(/:\d+\/pricing$/);
+    await expect(page.getByRole("heading", { name: "Packages and prices" })).toBeVisible();
+    await expect(page.getByText("This is an example family")).toHaveCount(0);
+  }
 });
 
 test("the homepage offers the example to a signed-out visitor", async ({ page }) => {

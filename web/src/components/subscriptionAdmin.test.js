@@ -70,3 +70,59 @@ describe("account controls", () => {
     expect(w.find('[role="alert"]').text()).toContain("cannot be suspended");
   });
 });
+
+describe("billing every N months", () => {
+  const sentence = (w) => w.findAll(".plan-price").map((p) => p.text());
+  const monthly = () => ({ ...plan("Basic", 7300, undefined), durationDays: undefined, durationMonths: 6, allowanceRefresh: "month" });
+
+  it("switches a plan from days to months and saves only the month length", async () => {
+    const w = mount(SubscriptionAdmin); await flushPromises();
+    await w.find('select[aria-label="Basic unit"]').setValue("months");
+    await w.find('input[aria-label="Basic paid every"]').setValue("6");
+    await w.find('select[aria-label="Basic allowances"]').setValue("month");
+    await w.findAll('.plan-grid article')[1].find('input[type="number"]').setValue("7300");
+    expect(sentence(w)[1]).toBe("PKR 7,300 every 6 months");
+    expect(w.text()).toContain("10 prepared activities a month");
+    await w.find("form").trigger("submit"); await flushPromises();
+    const saved = admin.setPricingPlans.mock.calls[0][0].basic;
+    expect(saved).toMatchObject({ price: 7300, durationMonths: 6, allowanceRefresh: "month" });
+    expect("durationDays" in saved).toBe(false);
+    await w.find('select[aria-label="Basic unit"]').setValue("days");
+    await w.find("form").trigger("submit"); await flushPromises();
+    const back = admin.setPricingPlans.mock.calls[1][0].basic;
+    expect(back.durationDays).toBe(180);
+    expect("durationMonths" in back || "allowanceRefresh" in back).toBe(false);
+  });
+
+  it("words requests, the families table and the assignment editor the same way", async () => {
+    const start = Date.UTC(2027, 7, 31, 10);
+    admin.getSubscriptionAdmin.mockResolvedValue({
+      plans: { trial: plan("Trial", 1500, 1), basic: monthly(), premium: plan("Premium", 15000, 30) },
+      families: [{ familyId: "f", name: "Family", subscription: { planId: "basic", status: "active", effectiveStatus: "active", startsAt: start, endsAt: start + 86400000, agreedPrice: 7000, currency: "PKR", durationMonths: 3, allowanceRefresh: "period" }, usage: {} }],
+      requests: [{ id: "r", familyName: "Family", planName: "Basic", currency: "PKR", price: 7300, durationMonths: 6, allowanceRefresh: "month", emailStatus: "QUEUED" }],
+    });
+    const w = mount(SubscriptionAdmin); await flushPromises();
+    expect(w.text()).toContain("PKR 7,300 every 6 months · Email");
+    expect(w.find(".families").text()).toContain("PKR 7,000 every 3 months");
+    await click(w, "Review request");
+    expect(w.find(".request-review").text()).toContain("PKR 7,300 every 6 months, allowances refill every month");
+    await click(w, "Manage");
+    // the agreed length, not the plan's current one
+    expect(w.find(".editor .term").text()).toBe("PKR 7,000 every 3 months · one allowance for the whole period");
+    // renewing takes the current plan's, ending six calendar months on
+    await click(w, "Start renewal now");
+    expect(w.find(".editor .term").text()).toContain("every 6 months · allowances refill every month");
+  });
+
+  it("ends a new month assignment on the calendar date, clamped", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2027, 7, 31, 10));
+    admin.getSubscriptionAdmin.mockResolvedValue({ plans: { trial: plan("Trial", 1500, 1), basic: monthly(), premium: plan("Premium", 15000, 30) }, families: [{ familyId: "f", name: "Family", subscription: { planId: "basic", status: "pending", effectiveStatus: "pending" }, usage: {} }] });
+    const w = mount(SubscriptionAdmin); await flushPromises();
+    await click(w, "Manage"); await w.find(".editor").trigger("submit"); await flushPromises();
+    const sent = admin.setFamilySubscription.mock.calls[0][0];
+    expect(new Date(sent.endsAt).toISOString()).toBe("2028-02-29T10:00:00.000Z");
+    expect("stored" in sent).toBe(false);
+    vi.useRealTimers();
+  });
+});

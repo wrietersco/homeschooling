@@ -209,6 +209,7 @@ export async function generate({
   }
 
   await write("404.html", notFoundPage({ assets }));
+  map.push({ path: "/pricing" }); // an app page, listed so search finds the prices
   await write("sitemap.xml", sitemap(map));
   await write("robots.txt", robots());
   await write("llms.txt", llmsTxt(worlds, resolved));

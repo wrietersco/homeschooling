@@ -8,7 +8,9 @@ vi.mock("@/lib/subscriptionGate", () => ({ hasActiveSubscription }));
 // Lazy views would drag Firebase in; only the guard is under test.
 vi.mock("@/views/HomeView.vue", () => ({ default: {} }));
 vi.mock("@/views/DashboardView.vue", () => ({ default: {} }));
-vi.mock("@/views/SubscriptionView.vue", () => ({ default: {} }));
+vi.mock("@/views/PricingView.vue", () => ({ default: {} }));
+vi.mock("@/views/PlannerView.vue", () => ({ default: {} }));
+vi.mock("@/views/ProfileView.vue", () => ({ default: {} }));
 vi.mock("@/views/LoginView.vue", () => ({ default: {} }));
 vi.mock("@/views/GamesView.vue", () => ({ default: {} }));
 vi.mock("@/views/ExploreView.vue", () => ({ default: {} }));
@@ -56,7 +58,24 @@ describe("the home route", () => {
   it("sends an inactive family on to the package page", async () => {
     signIn();
     hasActiveSubscription.mockResolvedValue(false);
-    expect(await visit("/")).toBe("/subscription");
+    expect(await visit("/")).toBe("/pricing");
+  });
+});
+
+describe("the pricing page", () => {
+  it("is open to visitors", async () => {
+    expect(await visit("/pricing")).toBe("/pricing");
+  });
+
+  it("takes the old package address, with its query and hash", async () => {
+    await visit("/subscription?from=email#basic");
+    expect(router.currentRoute.value.fullPath).toBe("/pricing?from=email#basic");
+  });
+
+  it("is where an inactive family lands from any family page, without looping", async () => {
+    signIn();
+    hasActiveSubscription.mockResolvedValue(false);
+    for (const path of ["/planner", "/profile", "/subscription"]) expect(await visit(path)).toBe("/pricing");
   });
 });
 

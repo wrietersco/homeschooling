@@ -59,6 +59,8 @@ export const getSubscriptionAdmin = () => call("getSubscriptionAdmin")({});
 export const setPricingPlans = (plans) => call("setPricingPlans")({ plans });
 export const setFamilySubscription = (data) => call("setFamilySubscription")(data);
 export const getMySubscription = () => call("getMySubscription")({});
+// No sign-in needed: names, prices and allowances only.
+export const getPublicPlans = () => call("getPublicPlans")({});
 export const getFamilyGrants = (familyId) => call("getFamilyGrants")({ familyId });
 export const setFamilyGrants = (familyId, grants, note) => call("setFamilyGrants")({ familyId, grants, note });
 export const requestPlanChange = (planId) => call("requestPlanChange")({ planId });

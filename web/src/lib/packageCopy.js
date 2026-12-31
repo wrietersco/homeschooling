@@ -6,21 +6,27 @@ export const learningAllowances = {
   tts: { label: "Read-aloud recordings", description: "New audio for learning materials. Requests count; replaying saved audio does not." },
   liveMinutes: { label: "Learning companion minutes", description: "Optional Explore conversations with the interactive companion. These are not teacher-led classes. Starting a session reserves its allowed minutes." },
 };
-export const learningFeatures = [
-  { title: "Learning planned for your child", description: "Build a curriculum around age, interests and developing skills, across the subjects you choose." },
-  { title: "Activities ready to use", description: "Reading, stories, maths problems, language practice and more, with learning content and clear parent guidance." },
-  { title: "A practical family routine", description: "Put activities in your planner, record progress and return to saved activities for more practice." },
-  { title: "Help teaching at home", description: "Worked examples and learning guidance help you lead each activity. Ask Guide when you need support." },
-];
+// What the pricing page says about each package: only what sets it apart.
 export const packageDescriptions = {
-  trial: { eyebrow: "A first day of learning", description: "Try a small collection of prepared activities and see how learning at home works for your child." },
-  basic: { eyebrow: "Your monthly learning routine", description: "Build a balanced collection of activities across your child's subjects, ready for regular learning at home." },
-  premium: { eyebrow: "A larger learning collection", description: "Prepare more activities for wider subject coverage, extra practice or learning together as a family." },
+  trial: { description: "A paid first look: a small set of activities to try at home." },
+  basic: { description: "Regular learning at home across your child's subjects." },
+  premium: { description: "More activities, for wider coverage or several children." },
 };
+// Said once on the pricing page, because every package has all of it.
+export const packageIncludes = [
+  "A curriculum built around each child",
+  "Prepared activities with worked examples and parent guidance",
+  "Illustrations where they help",
+  "A family planner with progress records",
+  "Guide, for your questions about teaching",
+  "Explore, a learning companion your child talks with",
+  "Phonics playground",
+  "Saved activities to use again as often as you like",
+];
 export const packageStates = { pending: "Not activated", active: "Ready to learn", scheduled: "Starts soon", expired: "Ready for renewal", suspended: "Access paused", cancelled: "Cancelled", invalid: "Contact the administrator" };
 
-// Free Wikido vs a family package: one wording for the public landing page
-// (scripts/seo/landing.mjs) and the packages page. No prices or allowance
+// Free Wikido vs a family package: the wording of the public landing page
+// (scripts/seo/landing.mjs). No prices or allowance
 // numbers here: the superadmin changes those in Firestore.
 export const wikidoComparison = [
   { label: "Wikido pictures, audio and story mode", free: true, pack: true },
@@ -46,4 +52,4 @@ export const familyBenefits = {
     { title: "Games", text: "A Games area gathers playful practice in one place, including maths games." },
   ],
 };
-export const packageNote = "Every package includes the same learning tools; how long it lasts and how much it can prepare differ. Packages and prices are shown after you sign in, and a package starts after the administrator approves it.";
+export const packageNote = "Every package includes the same learning tools; how long it lasts and how much it can prepare differ. A package starts after the administrator approves it.";

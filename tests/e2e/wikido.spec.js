@@ -106,7 +106,7 @@ test("a family without an active subscription still plays wikido", async ({ page
   await expect(page).toHaveURL(/\/onboarding$/);
   await page.getByLabel("Family name").fill("No Billing Family");
   await submitNewFamily(page);
-  // other pages would bounce to /subscription — wikido must not
+  // other pages would bounce to /pricing — wikido must not
   await page.goto("/wikido");
   await expect(page).toHaveURL(/\/wikido$/);
   await page.locator(".wd-topic", { hasText: "Living Things" }).click();
