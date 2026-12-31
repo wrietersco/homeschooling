@@ -268,16 +268,89 @@ for (const [a, b, choice, op] of [["1-3", "1-4", "#pizza-a", ">"], ["3-4", "5-8"
   });
 }
 
-test("make the same: add slices until 1/2 = 2/4", async ({ page }) => {
-  await compare(page, "&kind=same&a=1-2&b=4");
-  await expect(page.locator("#pizza-b .slice")).toHaveCount(0);
-  await page.click("#btnAdd");
-  await expect(say(page)).toHaveText("Not the same yet. Add another slice!");
-  await expect(page.locator('[data-side="b"] .label .fr')).toHaveAccessibleName("1 out of 4");
-  await page.click("#btnAdd");
+const add = async (page, n) => { for (let i = 0; i < n; i++) await page.click("#btnAdd"); };
+const bSlices = page => page.locator("#pizza-b > svg .slice");
+
+test("make the same: matching is not enough, the child has to say so", async ({ page }) => {
+  await compare(page, "&kind=same&a=1-2&b=8");
+  await expect(say(page)).toHaveText("Give Panda as much pizza as Fox. Then tap “Same now!”");
+  await expect(page.locator("#btnLess")).toBeDisabled();
+  await add(page, 4);
+  await page.waitForTimeout(1200);
+  await phase(page, "make");                            // nothing ends by itself
+  await expect(page.locator(".ghost, #btnNext")).toHaveCount(0);
+  await page.click("#btnCheck");
   await phase(page, "done");
-  await expect(page.locator(".sum")).toContainText("=");
-  await expect(page.locator(".sum .fr").last()).toHaveAccessibleName("2 out of 4");
+  await expect(say(page)).toHaveText("Same amount of pizza, in smaller slices!");
+  await expect(page.locator(".sum .op")).toHaveText("=");
+  await expect(page.locator(".sum .fr").first()).toHaveAccessibleName("1 out of 2");
+  await expect(page.locator(".sum .fr").last()).toHaveAccessibleName("4 out of 8");
+});
+
+test("too few, too many and take back: shown kindly, then carry on", async ({ page }) => {
+  await compare(page, "&kind=same&a=1-2&b=8");
+  await page.click("#btnCheck");                        // with no slices at all
+  await expect(say(page)).toHaveText("Panda has no pizza yet. Add some!");
+  await expect(page.locator(".ghost")).toHaveCount(0);
+  await phase(page, "make");
+
+  for (const [to, words, under] of [[2, "Panda has less. Add some more.", "a"], [3, "Panda has a bit less. Add one more.", "a"],
+    [5, "Panda has a bit more. Take one back.", "b"], [8, "Panda has more. Take some back.", "b"]]) {
+    const have = await bSlices(page).count();
+    for (let i = have; i < to; i++) await page.click("#btnAdd");
+    await expect(page.locator(".ghost")).toHaveCount(0);  // a change clears the last check
+    await page.click("#btnCheck");
+    await expect(say(page)).toHaveText(words);
+    await phase(page, "make");
+    // the smaller share slides onto the bigger one, so the extra sticks out
+    await expect(page.locator(`#pizza-${under === "a" ? "a" : "b"} .ghost`)).toHaveCount(1);
+    await expect(page.locator("#btnNext")).toHaveCount(0);
+  }
+  await expect(page.locator("#btnAdd")).toBeDisabled();   // the pizza is full
+  for (let i = 0; i < 4; i++) await page.click("#btnLess");
+  await expect(bSlices(page)).toHaveCount(4);
+  await page.click("#btnCheck");
+  await phase(page, "done");
+});
+
+test("slices can be added and taken back on the pizza itself", async ({ page }) => {
+  await compare(page, "&kind=same&a=1-2&b=4");
+  const at = async (turn) => {
+    const r = await page.locator("#pizza-b > svg").boundingBox();
+    await page.mouse.click(r.x + r.width * (0.5 + 0.28 * Math.sin(turn * 2 * Math.PI)), r.y + r.height * (0.5 - 0.28 * Math.cos(turn * 2 * Math.PI)));
+  };
+  await at(0.6);                       // an empty place
+  await expect(bSlices(page)).toHaveCount(1);
+  await at(0.6);
+  await expect(bSlices(page)).toHaveCount(2);
+  await at(0.12);                      // a slice
+  await expect(bSlices(page)).toHaveCount(1);
+});
+
+test("double taps during a check, and a new pizza while it slides", async ({ page }) => {
+  await compare(page, "&kind=same&a=1-2&b=4");
+  await add(page, 1);
+  await page.locator("#btnCheck").dblclick();
+  await phase(page, "proving");
+  await expect(page.locator("#btnCheck")).toBeDisabled();
+  await page.click("#btnAdd", { force: true });          // ignored while it slides
+  await expect(page.locator(".ghost")).toHaveCount(1);
+  await phase(page, "make");
+  await expect(bSlices(page)).toHaveCount(1);
+
+  await add(page, 1);
+  await page.locator("#btnCheck").evaluate(b => { b.click(); b.click(); });
+  await phase(page, "done");
+  await expect(page.locator(".sum, #btnNext")).toHaveCount(2);
+
+  await compare(page, "&kind=same&a=1-2&b=4");
+  await add(page, 2);
+  await page.click("#btnCheck");
+  await page.click("#btnSkip");                          // while the share is on its way
+  await page.waitForTimeout(1500);
+  await phase(page, "make");                             // the next pizza, untouched
+  await expect(bSlices(page)).toHaveCount(0);
+  await expect(page.locator(".ghost, #btnNext, .conf")).toHaveCount(0);
 });
 
 test("make the same works for every pair there is", async ({ page }) => {
@@ -287,11 +360,46 @@ test("make the same works for every pair there is", async ({ page }) => {
   const all = await page.evaluate(() => SAMES.map(s => ({ n: s.a.n, d: s.a.d, b: s.b })));
   expect(all.length).toBeGreaterThan(10);
   for (const s of all) {
+    const want = s.n * s.b / s.d;
     await compare(page, `&kind=same&a=${s.n}-${s.d}&b=${s.b}`);
-    for (let i = 0; i < s.n * s.b / s.d; i++) await page.click("#btnAdd");
+    await add(page, want);
+    await page.click("#btnCheck");
     await phase(page, "done");
-    await expect(page.locator(".sum .fr").last()).toHaveAccessibleName(`${s.n * s.b / s.d} out of ${s.b}`);
+    await expect(page.locator(".sum .fr").last()).toHaveAccessibleName(`${want} out of ${s.b}`);
   }
+});
+
+/* ---------- the friends' plates ---------- */
+// how big what lies on each plate is: all its slices together
+const plates = page => page.locator(".plate").evaluateAll(els => els.map(e => {
+  const r = [...e.querySelectorAll(".slice .edge")].map(s => s.getBoundingClientRect());
+  const span = (lo, hi) => Math.max(...r.map(b => b[hi])) - Math.min(...r.map(b => b[lo]));
+  return { view: e.querySelector("svg")?.getAttribute("viewBox") ?? null, size: e.getBoundingClientRect().width,
+    slice: r.length ? Math.max(span("left", "right"), span("top", "bottom")) : 0 };
+}));
+for (const [friends, each] of PAIRS) {
+  test(`plates for ${friends} friends with ${each} each: big slices, one zoom`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await share(page, `&friends=${friends}&slices=${friends * each}`);
+    await upToName(page, friends, each);
+    const seen = await plates(page);
+    expect(new Set(seen.map(p => p.view)).size).toBe(1);
+    for (const p of seen) {
+      expect(p.slice / p.size, "the share fills most of the plate").toBeGreaterThan(0.6);
+      expect(p.slice / p.size).toBeLessThanOrEqual(1);
+    }
+  });
+}
+
+test("unfair plates look unequal", async ({ page }) => {
+  await share(page, "&friends=3&slices=6");
+  await cut(page, 4);
+  const to = async i => { const p = await slicePoint(page); await drag(page, p, await centre(page.locator(".friend").nth(i))); };
+  await to(0); await to(0); await to(1);
+  await expect.poll(() => given(page)).toEqual([2, 1, 0]);
+  const seen = await plates(page);
+  expect(seen[0].view).toBe(seen[1].view);
+  expect(seen[0].slice).toBeGreaterThan(seen[1].slice * 1.2);
 });
 
 /* ---------- links, drag, touch, keys ---------- */
@@ -470,7 +578,15 @@ for (const size of SIZES) {
       await expectFits(page);
       await compare(page, "&kind=same&a=3-4&b=8");
       await expectFits(page);
-      for (let i = 0; i < 6; i++) await page.click("#btnAdd");
+      await page.click("#btnCheck");
+      await expect(say(page)).toContainText("no pizza yet");
+      await add(page, 8);
+      await page.click("#btnCheck");
+      await expect(say(page)).toContainText("Take some back");
+      await expectFits(page);
+      await page.click("#btnLess");
+      await page.click("#btnLess");
+      await page.click("#btnCheck");
       await phase(page, "done");
       await expectFits(page);
     });

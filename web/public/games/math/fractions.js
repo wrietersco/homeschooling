@@ -302,11 +302,25 @@ function wholePizza() {
   $('#pizza').innerHTML = pizzaSVG(1);
   game.cast.forEach((_, i) => drawPlate(i));
 }
+// Every plate in a round is zoomed the same: onto the biggest share anyone may hold, so fair
+// plates look equal and unfair ones unequal. It is the smallest circle round that many slices.
+function plateView() {
+  const turn = Math.min(1, each() / game.cut), R = 92;
+  const half = turn * Math.PI;                       // half the angle of the share
+  const r = turn >= .5 ? R : turn >= .25 ? R * Math.sin(half) : R / (2 * Math.cos(half));
+  const out = turn >= .5 ? 0 : turn >= .25 ? R * Math.cos(half) : r;
+  const [x, y] = xy(out, turn / 2), side = 2 * r * 1.08;
+  return { x: x - side / 2, y: y - side / 2, side };
+}
 function drawPlate(i) {
   const plate = friendBox(i).querySelector('.plate');
   const slices = game.has[i];
-  plate.innerHTML = pizzaSVG(game.cut || 1, { present: new Set(range(slices.length)), holes: false, gap: 1 });
-  if (!game.cut) plate.firstChild.querySelectorAll('use').forEach(u => u.remove());
+  plate.textContent = '';
+  if (slices.length) {
+    plate.innerHTML = pizzaSVG(game.cut, { present: new Set(range(slices.length)), holes: false, plate: false, gap: 1 });
+    const v = plateView();
+    plate.firstChild.setAttribute('viewBox', `${v.x} ${v.y} ${v.side} ${v.side}`);
+  }
   plate.setAttribute('aria-label', `${NAMES[game.cast[i]]} has ${plural(slices.length, 'slice')}`);
   friendBox(i).dataset.count = slices.length;
 }
@@ -439,9 +453,10 @@ async function give(i, to, flyer) {
 async function flyTo(fly, plate, i, j) {
   if (!calm()) {
     const from = fly.getBoundingClientRect(), to = plate.getBoundingClientRect();
-    const [x, y] = xy(55, (i + .5) / game.cut), [u, v] = xy(55, (j + .5) / game.cut), k = to.width / from.width;
+    const [x, y] = xy(55, (i + .5) / game.cut), [u, v] = xy(55, (j + .5) / game.cut), view = plateView();
+    const k = (to.width / view.side) / (from.width / 202);
     const sx = from.left + from.width * (.5 + x / 202), sy = from.top + from.height * (.5 + y / 202);
-    const tx = to.left + to.width * (.5 + u / 202), ty = to.top + to.height * (.5 + v / 202);
+    const tx = to.left + to.width * (u - view.x) / view.side, ty = to.top + to.height * (v - view.y) / view.side;
     const turn = (((j - i) / game.cut * 360) % 360 + 540) % 360 - 180;   // the short way round
     await fly.animate([{ transform: 'none' }, { transform: `translate(${tx - sx}px,${ty - sy}px) rotate(${turn}deg) scale(${k})` }],
       { duration: 380, easing: 'cubic-bezier(.3,.8,.3,1)', fill: 'forwards' }).finished.catch(() => {});
@@ -635,7 +650,6 @@ function compareCard(a, b) {
 }
 // slide one share on top of the other: the bigger one sticks out from under the smaller
 async function prove(my) {
-  if (game.proved) return;
   game.proved = true;
   const bShown = game.kind === 'same' ? { n: game.have, d: game.b } : game.b;
   const fromSide = compare(game.a, bShown) > 0 ? 'b' : 'a', toSide = fromSide === 'a' ? 'b' : 'a';
@@ -703,7 +717,7 @@ async function choose(choice) {
   finish(compareCard(a, b));
 }
 
-/* make the same */
+/* make the same: the child adds and takes back slices, and says when it is the same */
 function startSame() {
   game.have = 0;
   station('a', game.cast[0]);
@@ -712,17 +726,27 @@ function startSame() {
   drawShare('b', 0, game.b);
   $('#pizza-a').disabled = true;
   $('#pizza-a').setAttribute('aria-label', `${NAMES[game.cast[0]]}'s share, ${game.a.n} out of ${game.a.d}`);
+  // on the pizza itself: an empty place takes a slice, a slice goes back (the buttons do the same)
+  $('#pizza-b').addEventListener('click', e => {
+    if (e.target.closest('.hole')) change(1);
+    else if (e.target.closest('.slice')) change(-1);
+  });
   const dock = $('#dock');
-  dock.className = 'same';
+  dock.className = 'make';
+  const less = make('button', 'action less', dock, '−');
+  less.type = 'button'; less.id = 'btnLess';
+  less.setAttribute('aria-label', 'Take one slice back');
+  less.addEventListener('click', () => change(-1));
   const add = make('button', 'action add', dock);
   add.type = 'button'; add.id = 'btnAdd';
+  add.setAttribute('aria-label', 'Add a slice');
   add.innerHTML = pizzaSVG(game.b, { present: new Set([0]), holes: false, plate: false, gap: 0, cls: 'mini' });
   const [x1, y1] = xy(92, 1 / game.b), wide = game.b === 2 ? 92 : x1;       // close up on the one slice
   add.querySelector('svg').setAttribute('viewBox', `-3 -95 ${wide + 6} ${95 + Math.max(3, y1 + 3)}`);
-  make('span', '', add, 'Add a slice');
+  make('span', '', add, 'Add');
   draggable(add, {
-    can: () => game.phase === 'make',
-    tap: addSlice,
+    can: () => game.phase === 'make' && game.have < game.b,
+    tap: () => change(1),
     ghost: () => {
       const r = add.getBoundingClientRect(), f = make('div', 'flyer', $('#fx'));
       f.innerHTML = add.querySelector('svg').outerHTML;
@@ -733,35 +757,72 @@ function startSame() {
       const r = $('#pizza-b').getBoundingClientRect();
       ghost.remove();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return false;
-      addSlice();
+      change(1);
       return true;
     },
   });
+  const ok = make('button', 'action check', dock, 'Same now!');
+  ok.type = 'button'; ok.id = 'btnCheck';
+  ok.addEventListener('click', check);
   setPhase('make');
+  makeButtons();
   layout();
-  say(`Add slices to ${NAMES[game.cast[1]]}'s pizza until both have the same.`);
+  say(`Give ${NAMES[game.cast[1]]} as much pizza as ${NAMES[game.cast[0]]}. Then tap “Same now!”`);
+}
+function makeButtons() {
+  const busy = game.phase !== 'make';
+  $('#btnLess').disabled = busy || game.have === 0;
+  $('#btnAdd').disabled = busy || game.have === game.b;
+  $('#btnCheck').disabled = busy;
 }
 
-async function addSlice() {
+function change(by) {
   if (game.phase !== 'make') return;
-  game.have++;
-  popS();
-  drawShare('b', game.have, game.b);
-  const sign = compare({ n: game.have, d: game.b }, game.a);
-  if (sign < 0) {
-    say(`Not the same yet. Add another slice!`);
+  const have = game.have + by;
+  if (have < 0 || have > game.b) return;
+  game.have = have;
+  by > 0 ? popS() : blip();
+  document.querySelectorAll('.ghost').forEach(g => g.remove());   // the last check is over
+  drawShare('b', have, game.b);
+  bothMood('neutral');
+  makeButtons();
+  say(`${NAMES[game.cast[1]]} has ${plural(have, 'slice')}. Is it the same now?`);
+}
+
+async function check() {
+  if (game.phase !== 'make') return;
+  const name = NAMES[game.cast[1]];
+  const shown = { n: game.have, d: game.b };
+  const sign = compare(shown, game.a);
+  if (!game.have) {
+    soft();
+    say(`${name} has no pizza yet. Add some!`);
     return;
   }
   setPhase('proving');
+  makeButtons();
   const my = token;
-  say('They look the same! Let’s check.');
+  blip();
+  document.querySelectorAll('.ghost').forEach(g => g.remove());
+  bothMood('thinking');
+  say("Let's put one on top of the other.");
   await prove(my);
   if (my !== token) return;
+  if (sign) {
+    setPhase('make');
+    makeButtons();
+    soft();
+    // one slice away from the match is only "a bit" out
+    const near = Math.abs(game.have - game.a.n * game.b / game.a.d) === 1;
+    say(sign > 0 ? `${name} has ${near ? 'a bit ' : ''}more. Take ${near ? 'one' : 'some'} back.`
+      : `${name} has ${near ? 'a bit ' : ''}less. Add ${near ? 'one' : 'some'} more.`);
+    return;
+  }
   setPhase('done');
   bothMood('happy');
   speak(game.cast[1], 'match');
   say(`Same amount of pizza, in ${game.b > game.a.d ? 'smaller' : 'bigger'} slices!`);
-  finish(compareCard(game.a, { n: game.have, d: game.b }));
+  finish(compareCard(game.a, shown));
 }
 
 /* ---------- tap or drag ---------- */

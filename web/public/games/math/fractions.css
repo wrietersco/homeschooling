@@ -46,7 +46,7 @@ body.pz #logo{display:none}
 .tall .friend{flex-direction:row;gap:6px}
 .face{flex:none;width:var(--face);height:var(--face);font-size:calc(var(--face) * .8);line-height:1;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .face img{display:block;width:100%;height:100%}
-.plate{flex:none;width:var(--face);height:var(--face);position:relative}
+.plate{flex:none;width:var(--face);height:var(--face);position:relative;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 2px #E4D6C8}
 .plate.eaten svg{opacity:.35}
 .friend.look{background:#FFF0C7;box-shadow:0 0 0 3px #FFC94D}
 [data-mood="happy"] .face img{animation:hop .5s ease-out 2}
@@ -85,8 +85,15 @@ body.pz #logo{display:none}
 .cutBtn:active:enabled,.guess:active:enabled{transform:translateY(3px)}
 .action{border:0;border-radius:999px;background:#2FA86B;color:#fff;font:600 max(22px,calc(var(--f) * 1.15)) 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 6px 0 #1d7a4e;min-height:60px;padding:0 24px}
 .action:active{transform:translateY(4px);box-shadow:0 2px 0 #1d7a4e}
-.add{display:flex;align-items:center;gap:10px;height:76%;touch-action:none}
-.add .mini{width:56px;height:56px;pointer-events:none}
+.add{display:flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;touch-action:none}
+.add .mini{width:44px;height:44px;pointer-events:none}
+.less{width:60px;padding:0;font-size:38px;line-height:1;background:#E58A2B;box-shadow:0 6px 0 #a75f14}
+.less:active{box-shadow:0 2px 0 #a75f14}
+.check{padding:0 18px;background:#7B4FC9;box-shadow:0 6px 0 #54338f;white-space:nowrap}
+.check:active{box-shadow:0 2px 0 #54338f}
+#dock.make .action{height:64px}
+.action:disabled{opacity:.4;box-shadow:none;cursor:default}
+.station div.pizza .hole,.station div.pizza .slice{cursor:pointer}
 .sameBtn{background:#7B4FC9;box-shadow:0 6px 0 #54338f}
 .sameBtn:active{box-shadow:0 2px 0 #54338f}
 .meaning,.sum{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;border-radius:20px;padding:4px 14px;box-shadow:0 5px 0 #e4dae6;font-size:max(28px,calc(var(--f) * 1.55));min-width:0;animation:grow .4s cubic-bezier(.2,1.6,.4,1)}
@@ -113,8 +120,9 @@ body.pz #logo{display:none}
 .land .cutBtn{font-size:20px}
 .land .guess{flex:none;width:100%;height:76px}
 .land .action{width:100%;padding:0 8px;font-size:20px;line-height:1.1}
-.land .add{height:auto;min-height:72px;justify-content:center}
-.land .add .mini{width:40px;height:40px}
+.land #dock.make .action{height:60px;width:100%}
+.land .add .mini{width:36px;height:36px}
+.land #dock.make .less{font-size:38px}
 .land .meaning{flex-direction:column;gap:4px;padding:6px 8px;text-align:center}
 .land .words2{flex-direction:column;gap:2px}
 
