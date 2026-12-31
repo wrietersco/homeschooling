@@ -1,11 +1,30 @@
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
-import { DEFAULT_PLANS, PLAN_IDS, resolvePlan, plansRef, subscriptionRef, usageRef, validatePlans, subscriptionState, allowancePeriod, grantsRef, normalizeGrants, applyGrants, publicLimits } from "../lib/subscriptions.js";
+import { DEFAULT_PLANS, PLAN_IDS, resolvePlan, plansRef, subscriptionRef, usageRef, validatePlans, subscriptionState, allowancePeriod, grantsRef, normalizeGrants, applyGrants, publicLimits, nextRefill, USAGE_KINDS } from "../lib/subscriptions.js";
+import { isMonthTerm, termOf, termSnapshot } from "../lib/billingTerm.js";
 import { requirePlatformAdmin } from "./userAdmin.js";
 import { resolveCaller } from "../lib/caller.js";
 import { publicRequest } from "./planRequests.js";
 
 const publicPlans = (config) => Object.fromEntries(PLAN_IDS.map(id => { const { id: ignored, ...plan } = resolvePlan(config, { planId: id }); return [id, plan]; }));
+
+// What anyone may see of a package, signed in or not. Listed field by field:
+// token budgets and whatever else is stored beside them never leave the server.
+const pickKinds = (values) => Object.fromEntries(USAGE_KINDS.map(k => [k, values[k]]));
+export const visitorPlans = (config) => Object.fromEntries(PLAN_IDS.map(id => {
+  const p = resolvePlan(config, { planId: id });
+  return [id, { name: p.name, price: p.price, currency: p.currency, ...termOf(p), allowanceRefresh: p.allowanceRefresh === "month" && isMonthTerm(p) ? "month" : "period", limits: pickKinds(p.limits), daily: pickKinds(p.daily), sessionMinutes: p.sessionMinutes }];
+}));
+
+// No sign-in, so keep it cheap: one read a minute per instance, few instances.
+export const PUBLIC_PLANS_TTL_MS = 60000;
+let cachedPlans = null; // { at, plans }
+export const getPublicPlans = onCall({ maxInstances: 3 }, async () => {
+  if (!cachedPlans || Date.now() - cachedPlans.at >= PUBLIC_PLANS_TTL_MS) {
+    cachedPlans = { at: Date.now(), plans: visitorPlans((await plansRef(getFirestore()).get()).data()) };
+  }
+  return { plans: cachedPlans.plans };
+});
 
 const plain = (sub) => sub ? { ...sub, startsAt: sub.startsAt?.toMillis?.() ?? sub.startsAt?.getTime?.() ?? sub.startsAt, endsAt: sub.endsAt?.toMillis?.() ?? sub.endsAt?.getTime?.() ?? sub.endsAt, updatedAt: sub.updatedAt?.toMillis?.() ?? null, effectiveStatus: subscriptionState(sub) } : { planId: "trial", status: "pending", effectiveStatus: "pending" };
 
@@ -39,7 +58,10 @@ export const setPricingPlans = onCall(async (request) => {
   return { ok: true };
 });
 
-export function validateSubscription(data, plans = DEFAULT_PLANS) {
+// The agreed length travels with the subscription: the same plan from the same
+// start keeps what was stored (nothing, for one made before lengths were
+// stored); a new plan or a new start takes the plan's current length.
+export function validateSubscription(data, plans = DEFAULT_PLANS, existing = null) {
   const { planId, status } = data;
   if (!PLAN_IDS.includes(planId) || !["pending", "active", "suspended", "cancelled"].includes(status)) throw new HttpsError("invalid-argument", "Choose a valid plan and status.");
   const startsAt = new Date(Number(data.startsAt)), endsAt = new Date(Number(data.endsAt));
@@ -49,7 +71,10 @@ export function validateSubscription(data, plans = DEFAULT_PLANS) {
   if (!Number.isFinite(amount) || amount < 1 || amount > 1e9) throw new HttpsError("invalid-argument", "Agreed price must be positive.");
   const currency = String(data.currency || p.currency).toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw new HttpsError("invalid-argument", "Use a three-letter currency.");
-  return { planId, status, startsAt, endsAt, agreedPrice: amount, currency, paymentStatus: data.paymentStatus === "paid" ? "paid" : "unpaid", paymentReference: String(data.paymentReference || "").trim().slice(0, 200), notes: String(data.notes || "").trim().slice(0, 2000) };
+  const startedMs = existing?.startsAt?.toMillis?.() ?? existing?.startsAt?.getTime?.() ?? existing?.startsAt;
+  const same = existing?.planId === planId && startedMs === startsAt.getTime();
+  const term = !same ? termSnapshot(p) : { ...termOf(existing), ...(existing.allowanceRefresh ? { allowanceRefresh: existing.allowanceRefresh } : {}) };
+  return { planId, status, startsAt, endsAt, ...term, agreedPrice: amount, currency, paymentStatus: data.paymentStatus === "paid" ? "paid" : "unpaid", paymentReference: String(data.paymentReference || "").trim().slice(0, 200), notes: String(data.notes || "").trim().slice(0, 2000) };
 }
 
 export const setFamilySubscription = onCall(async (request) => {
@@ -57,9 +82,9 @@ export const setFamilySubscription = onCall(async (request) => {
   const db = getFirestore();
   const familyId = String(request.data?.familyId || "");
   if (!familyId || familyId.includes("/")) throw new HttpsError("invalid-argument", "Choose a family.");
-  const [family, config] = await Promise.all([db.collection("families").doc(familyId).get(), plansRef(db).get()]);
+  const [family, config, existing] = await Promise.all([db.collection("families").doc(familyId).get(), plansRef(db).get(), subscriptionRef(db, familyId).get()]);
   if (!family.exists) throw new HttpsError("not-found", "Family not found.");
-  const sub = validateSubscription(request.data, publicPlans(config.data()));
+  const sub = validateSubscription(request.data, publicPlans(config.data()), existing.data());
   const batch = db.batch();
   const update = { ...sub, updatedAt: new Date(), updatedBy: uid };
   batch.set(subscriptionRef(db, familyId), update);
@@ -78,7 +103,7 @@ export const getMySubscription = onCall(async (request) => {
   const planRequest = (await db.collection("families").doc(familyId).collection("billing").doc("planRequest").get()).data();
   const grants = (await grantsRef(db, familyId).get()).data()?.grants || {};
   const effective = applyGrants(resolvePlan(config.data(), sub.data()), grants);
-  return { plans: publicPlans(config.data()), subscription: publicSub, usage: usage.data() || {}, planRequest: publicRequest(planRequest), effective: { limits: publicLimits(effective.limits), daily: publicLimits(effective.daily) }, grants };
+  return { plans: publicPlans(config.data()), subscription: publicSub, refillsAt: nextRefill(sub.data()), usage: usage.data() || {}, planRequest: publicRequest(planRequest), effective: { limits: publicLimits(effective.limits), daily: publicLimits(effective.daily) }, grants };
 });
 
 // ── Quota grants (superadmin) ─────────────────────────────────────────────────
@@ -100,10 +125,13 @@ export const getFamilyGrants = onCall(async (request) => {
   const today = new Date().toISOString().slice(0, 10);
   const g = grantSnap.data() || {};
   const history = (g.history || []).map((h) => ({ ...h, at: h.at?.toMillis?.() ?? h.at }));
+  // the agreed length; a day-based plan's for subscriptions stored before lengths were
+  const stored = sub.data() || {};
+  const term = Object.keys(termOf(stored)).length ? termOf(stored) : stored.startsAt && isMonthTerm(plan) ? {} : termOf(plan);
   return {
     familyId, name: family.data().name || familyId,
     subscription: plain(sub.exists ? sub.data() : null),
-    plan: { id: plan.id, name: plan.name, durationDays: plan.durationDays, limits: plan.limits, daily: plan.daily },
+    plan: { id: plan.id, name: plan.name, ...term, allowanceRefresh: stored.startsAt ? stored.allowanceRefresh || "period" : plan.allowanceRefresh || "period", limits: plan.limits, daily: plan.daily },
     used: { package: Object.fromEntries(["activities", "text", "image", "tts", "liveMinutes"].map((k) => [k, usage[k] || 0])), today: usage.daily?.[today] || {} },
     grants: g.grants || {}, note: g.note || "", history,
   };

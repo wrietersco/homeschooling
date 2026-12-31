@@ -1,4 +1,5 @@
 import { HttpsError } from "firebase-functions/v2/https";
+import { addMonths, monthsElapsed, refillsMonthly, isMonthTerm } from "./billingTerm.js";
 
 export const PLAN_IDS = ["trial", "basic", "premium"];
 export const DEFAULT_PLANS = {
@@ -26,7 +27,12 @@ export function subscriptionState(sub, nowMs = Date.now()) {
 export function resolvePlan(config = {}, sub = null) {
   const id = sub?.planId || "trial";
   if (!PLAN_IDS.includes(id)) throw new HttpsError("failed-precondition", "The assigned plan is invalid. Contact the administrator.");
-  return { id, ...DEFAULT_PLANS[id], ...(config.plans?.[id] || {}), limits: { ...DEFAULT_PLANS[id].limits, ...config.plans?.[id]?.limits }, daily: { ...DEFAULT_PLANS[id].daily, ...config.plans?.[id]?.daily } };
+  const stored = config.plans?.[id] || {};
+  const plan = { id, ...DEFAULT_PLANS[id], ...stored, limits: { ...DEFAULT_PLANS[id].limits, ...stored.limits }, daily: { ...DEFAULT_PLANS[id].daily, ...stored.daily } };
+  // a length is days or months, never both: the stored one beats the default's
+  if (isMonthTerm(stored)) delete plan.durationDays;
+  else delete plan.durationMonths;
+  return plan;
 }
 
 export function validatePlans(raw) {
@@ -43,7 +49,15 @@ export function validatePlans(raw) {
       if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) throw new HttpsError("invalid-argument", `${label} is invalid.`);
       return n;
     };
-    out[id] = { name, currency, price: number(p.price, "Price", 1e9, false, 1), durationDays: number(p.durationDays, "Plan duration", 366, true, 1), limits: {}, daily: {}, sessionMinutes: number(p.sessionMinutes, "Session minutes", 30, true, 1), maxOutputTokens: number(p.maxOutputTokens, "Output tokens", 65536, true, 256), thinkingBudget: number(p.thinkingBudget, "Thinking tokens", 24576, true) };
+    const given = (v) => v != null && v !== "";
+    if (given(p.durationDays) === given(p.durationMonths)) throw new HttpsError("invalid-argument", "A plan's length is either days or months.");
+    let term;
+    if (given(p.durationMonths)) {
+      const allowanceRefresh = p.allowanceRefresh ?? "period";
+      if (!["month", "period"].includes(allowanceRefresh)) throw new HttpsError("invalid-argument", "Choose how allowances refill.");
+      term = { durationMonths: number(p.durationMonths, "Plan months", 24, true, 1), allowanceRefresh };
+    } else term = { durationDays: number(p.durationDays, "Plan duration", 366, true, 1) };
+    out[id] = { name, currency, price: number(p.price, "Price", 1e9, false, 1), ...term, limits: {}, daily: {}, sessionMinutes: number(p.sessionMinutes, "Session minutes", 30, true, 1), maxOutputTokens: number(p.maxOutputTokens, "Output tokens", 65536, true, 256), thinkingBudget: number(p.thinkingBudget, "Thinking tokens", 24576, true) };
     for (const kind of ["activities", "text", "image", "tts", "liveMinutes"]) {
       out[id].limits[kind] = number(p.limits?.[kind], `${kind} period limit`, 1e6, true);
       out[id].daily[kind] = number(p.daily?.[kind], `${kind} daily limit`, 1e6, true);
@@ -115,7 +129,7 @@ export async function consumePlanUsage(db, familyId, kind, { units = 1, uid, now
       const sub = snaps[1].exists ? snaps[1].data() : null;
       const state = subscriptionState(sub, now.getTime());
       if (state !== "active") throw new HttpsError("failed-precondition", `Subscription ${state}. Contact the administrator to activate or renew it.`);
-      const ledger = usageRef(db, familyId, allowancePeriod(sub));
+      const ledger = usageRef(db, familyId, allowancePeriod(sub, now.getTime()));
       const [ledgerSnap, grantSnap] = await Promise.all([tx.get(ledger), tx.get(grantsRef(db, familyId))]);
       const plan = applyGrants(resolvePlan(snaps[0].data(), sub), grantSnap.data()?.grants);
       const used = ledgerSnap.data() || {};
@@ -126,7 +140,9 @@ export async function consumePlanUsage(db, familyId, kind, { units = 1, uid, now
       if (count < 1 || (used[kind] || 0) + count > plan.limits[kind] || (today[kind] || 0) + count > plan.daily[kind]) {
         const label = { activities: "prepared activity", text: "learning preparation", image: "illustration", tts: "read-aloud", liveMinutes: "conversation" }[kind];
         const packageFull = (used[kind] || 0) + count > plan.limits[kind];
-        throw new HttpsError("resource-exhausted", packageFull ? `${plan.name} ${label} allowance used. Your saved activities remain available; contact the administrator to renew or change your package.` : `Today's ${label} allowance is used. It resets at midnight UTC; your saved activities remain available.`);
+        const refill = nextRefill(sub, now.getTime());
+        const next = refill ? `it refills on ${new Date(refill).toISOString().slice(0, 10)}` : "contact the administrator to renew or change your package";
+        throw new HttpsError("resource-exhausted", packageFull ? `${plan.name} ${label} allowance used. Your saved activities remain available; ${next}.` : `Today's ${label} allowance is used. It resets at midnight UTC; your saved activities remain available.`);
       }
       if (activityWrite) {
         if (kind !== "activities" || !activityWrite.ref.path?.startsWith(`families/${familyId}/activities/`)) throw new HttpsError("invalid-argument", "Invalid activity destination.");
@@ -152,7 +168,8 @@ export async function refundPlanUsage(db, familyId, kind, { units = 1, now = new
     await db.runTransaction(async (tx) => {
       const sub = (await tx.get(subscriptionRef(db, familyId))).data();
       if (!sub) return;
-      const ledger = usageRef(db, familyId, allowancePeriod(sub));
+      // `now` is when the units were reserved, so the same month is credited
+      const ledger = usageRef(db, familyId, allowancePeriod(sub, now.getTime()));
       const used = (await tx.get(ledger)).data();
       if (!used) return;
       const back = (n) => Math.max(0, (n || 0) - units);
@@ -167,7 +184,22 @@ export async function refundPlanUsage(db, familyId, kind, { units = 1, now = new
 // Anchored to activation, so a one-day trial cannot receive a second allowance
 // when it crosses midnight or a month boundary. Renewals deliberately start a
 // new allowance; editing price/status/end date leaves existing usage intact.
-export function allowancePeriod(sub) { return String(stamp(sub?.startsAt) || "pending"); }
+// A package that refills monthly moves to a new ledger at each monthly
+// anniversary; its first month keeps the plain key.
+export function allowancePeriod(sub, nowMs = Date.now()) {
+  const start = stamp(sub?.startsAt);
+  if (!start) return "pending";
+  const month = refillsMonthly(sub) ? monthsElapsed(start, nowMs) : 0;
+  return month ? `${start}_m${month}` : String(start);
+}
+
+// When the current allowance refills, or null if it lasts the whole period.
+export function nextRefill(sub, nowMs = Date.now()) {
+  const start = stamp(sub?.startsAt);
+  if (!start || !refillsMonthly(sub)) return null;
+  const next = addMonths(start, monthsElapsed(start, nowMs) + 1);
+  return next < stamp(sub.endsAt) ? next : null;
+}
 
 // Count only successfully persisted learning content. The activity and its
 // allowance counter commit together, including under concurrent generation.
