@@ -15,6 +15,17 @@ const signIn = (path) => ({ path: "/login", query: { redirect: path } });
 beforeEach(() => Object.assign(authState, { user: null, isSuperAdmin: false }));
 
 describe("HomeView links", () => {
+  it("says Wikido is free in one caption, with a full page load to what's inside", () => {
+    const caption = render().get(".welcome .free");
+    expect(caption.text()).toBe("Free, no account needed. What's inside");
+    expect(caption.get("a").attributes("href")).toBe("/free-encyclopedia-for-kids");
+  });
+
+  it("keeps Pricing and Privacy together in one row", () => {
+    const row = render().get(".welcome .foot");
+    expect(row.findAllComponents(RouterLinkStub).map((l) => l.text())).toEqual(["Pricing", "Privacy"]);
+  });
+
   it("says on the place itself when a visitor has to sign in first", () => {
     expect(links()).toEqual({
       "Start the adventure": "/login",

@@ -48,22 +48,34 @@ const places = computed(() => [
         <!-- a full page load: the demo starts its own copy of the app -->
         <a v-if="DEMO_ENABLED && !auth.user" class="secondary" :href="DEMO_BASE">See a live example</a>
         <RouterLink class="secondary" to="/wikido">Try Wikido</RouterLink>
-        <p class="free">Wikido, our picture encyclopedia, needs no account.</p>
-        <RouterLink class="privacy" to="/pricing">Pricing</RouterLink>
-        <!-- a static page, not an app route: a full page load -->
-        <a class="privacy" href="/free-encyclopedia-for-kids">What Wikido gives your child, free</a>
-        <RouterLink class="privacy" to="/privacy">Privacy</RouterLink>
+        <!-- /free-encyclopedia-for-kids is a static page, not an app route: a full page load -->
+        <p class="free">Free, no account needed. <a class="tap" href="/free-encyclopedia-for-kids">What's inside</a></p>
+        <div class="foot">
+          <RouterLink class="tap" to="/pricing">Pricing</RouterLink>
+          <RouterLink class="tap" to="/privacy">Privacy</RouterLink>
+        </div>
       </section>
     </template>
   </WorldScene>
 </template>
 
 <style scoped>
+/* one even edge all round, and one even step between the buttons */
+.welcome.plan { padding: 14px; }
+.welcome .start { margin: 10px 0 0; }
 .welcome h1 { font: 700 clamp(26px, 2.1vw, 34px)/1.15 "Baloo 2", system-ui, sans-serif; text-wrap: balance; padding: 2px 4px 4px; }
 .welcome .secondary {
-  display: flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 8px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center; min-height: 52px; margin-top: 10px; border-radius: 999px;
   background: #FFD98A; box-shadow: 0 4px 10px rgba(150, 95, 20, .25); font: 700 20px "Baloo 2", system-ui, sans-serif;
 }
-.free { font-size: 14px; color: var(--soft); padding: 8px 4px 0; text-align: center; }
-.privacy { display: block; padding: 8px 4px 2px; text-align: center; font-size: 13px; color: var(--soft); }
+.free { font-size: 13px; line-height: 20px; color: var(--soft); padding-top: 12px; text-align: center; white-space: nowrap; }
+.foot {
+  display: flex; justify-content: center; gap: 40px; margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid color-mix(in srgb, var(--soft) 28%, transparent); font-size: 14px; line-height: 20px;
+}
+/* text-sized to look at and to focus, 44px to tap */
+.welcome .tap { position: relative; color: #5E3391; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; border-radius: 4px; }
+.welcome .tap::after { content: ""; position: absolute; left: -8px; right: -8px; top: 50%; height: 44px; translate: 0 -50%; }
+/* a slimmer ring than the scene's, so it doesn't cover the words beside it */
+.welcome .tap:focus-visible { outline-width: 2px; outline-offset: 1px; box-shadow: none; }
 </style>
