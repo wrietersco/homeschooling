@@ -1,0 +1,41 @@
+/* ====== Math Games · Addition (loads after rulers.css) ====== */
+
+/* level 1: the ruler waiting above, the track below */
+.tray{flex:none;display:flex;align-items:center;justify-content:center}
+.tray .piece .ruler{pointer-events:none}
+.track{position:relative;flex:none}
+.ten{position:absolute;top:-6px;bottom:-3px;margin-left:-2px;border-left:4px dotted #8a7a8d;pointer-events:none}
+.ten.on{border-left:4px solid #E67E22;z-index:6}
+.under{margin-top:4px;display:flex}
+.under .ruler{animation:grow .3s cubic-bezier(.2,1.6,.4,1)}
+/* where the joined rulers really end */
+.track .scale span{z-index:2;background:#FFF9EC;border-radius:4px;padding:0 1px}
+.track .end{position:absolute;z-index:1;top:-6px;bottom:0;margin-left:-1.5px;border-left:3px dashed #3a2e39;pointer-events:none}
+
+/* level 2: tens and ones */
+#stage .info{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-width:0}
+.slot{display:flex;flex-direction:column;justify-content:center;width:100%;max-width:560px}
+.board{flex:none;display:flex;gap:14px;align-items:flex-start;justify-content:center}
+#stage.side{flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+#stage.side .info{flex:1}
+.col{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+.colName{height:18px;line-height:18px;font-size:15px;font-weight:600;color:#6b5a70}
+.bars{display:flex;flex-direction:column;align-items:center}
+.group{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:6px}
+.bars .group:first-child{margin-top:0}
+.bars.joined .group{margin-top:3px}
+.bars.joined .group:first-child{margin-top:0}
+.bars .piece{padding:2px 0;border-width:2px;border-radius:10px;justify-content:flex-start;gap:3px;min-height:48px;min-width:100%;box-sizing:content-box}
+.bars .piece:disabled{color:inherit;cursor:default}
+.newten{display:flex}
+.newten .cube{border-radius:0;border-width:2px 1px;box-sizing:border-box}
+.newten .cube:first-child{border-left-width:2px;border-radius:6px 0 0 6px}
+.newten .cube:last-child{border-right-width:2px;border-radius:0 6px 6px 0}
+.frame{display:grid;justify-content:center;padding:2px;border:2px solid #d8cbda;border-radius:10px;background:#ffffffb0}
+.frame.full{border-color:#E0A52E;box-shadow:0 0 0 5px #FFC94D99}
+.spot{display:flex;align-items:center;justify-content:center;border:1px dashed #d8cbda}
+.cube{display:block;flex:none;box-sizing:border-box;border-radius:4px;border:2px solid}
+.cube.ra{background:#FF9C9C;border-color:#B8403F}
+.cube.rb{background:#8CC9F5;border-color:#1F6394}
+.ones .piece{padding:0;border-width:2px;pointer-events:auto}
+.ones .piece .frame{pointer-events:none}
