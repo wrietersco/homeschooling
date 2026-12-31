@@ -125,6 +125,18 @@ describe("pricing for a signed-in family", () => {
     expect(card(w, "premium").find("button").element.disabled).toBe(true);
   });
 
+  it("drops the request notes once it has been approved", async () => {
+    getMySubscription.mockResolvedValueOnce(pendingFamily()).mockResolvedValue({ ...activeFamily(), planRequest: { planName: "Basic", price: 7300, currency: "PKR", durationMonths: 6, status: "approved" } });
+    requestPlanChange.mockResolvedValue({ request: { planName: "Basic", price: 7300, currency: "PKR", durationMonths: 6, status: "pending" } });
+    const w = await page(parent);
+    await card(w, "basic").find("button").trigger("click");
+    await flushPromises();
+    await w.find(".mine-head button").trigger("click");
+    await flushPromises();
+    expect(w.find(".notice").exists()).toBe(false);
+    expect(w.find(".request").exists()).toBe(false);
+  });
+
   it("shows submission failures without a pending request", async () => {
     getMySubscription.mockResolvedValue(pendingFamily());
     requestPlanChange.mockRejectedValue(new Error("Try tomorrow"));

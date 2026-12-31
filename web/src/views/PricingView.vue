@@ -29,7 +29,7 @@ async function loadPrices() {
 const mine = ref(null), mineError = ref(""), mineLoading = ref(false), submitting = ref(false), message = ref(""), error = ref("");
 async function loadMine() {
   if (viewer.value !== "family") { mine.value = null; return; }
-  mineLoading.value = true; mineError.value = "";
+  mineLoading.value = true; mineError.value = ""; message.value = "";
   try { mine.value = await getMySubscription(); }
   catch (e) { mineError.value = e.message; } finally { mineLoading.value = false; }
 }
@@ -117,7 +117,8 @@ onUnmounted(() => {
             </table>
           </details>
         </template>
-        <div v-if="mine.planRequest" class="request">
+        <!-- an approved request is the package above: nothing more to say -->
+        <div v-if="mine.planRequest && mine.planRequest.status !== 'approved'" class="request">
           <p><strong>Package request · {{ mine.planRequest.status }}</strong> {{ mine.planRequest.planName }}, {{ priceSentence(mine.planRequest.price, mine.planRequest.currency, mine.planRequest) }}</p>
           <p v-if="pending" class="soft">Awaiting superadmin review. Your current package stays as it is until then.</p>
           <p v-if="mine.planRequest.rejectionReason" class="soft">{{ mine.planRequest.rejectionReason }}</p>
