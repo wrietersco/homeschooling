@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"/>
+<meta name="theme-color" content="#FFF9EC"/>
+<title>Math Games · Fractions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"/>
+<link rel="stylesheet" href="fractions.css?v=20261231"/>
+</head>
+<body class="pz">
+
+<header>
+  <a id="backBtn" href="index.html" title="Back to games" aria-label="Back to games">🏠</a>
+  <div id="logo">Fractions</div>
+</header>
+<div id="tools">
+  <button id="btnSkip" type="button" title="New number" aria-label="New number">🔄</button>
+  <button id="btnSound" type="button" title="Sound on/off" aria-label="Sound on/off" aria-pressed="true">🔊</button>
+</div>
+
+<main id="play">
+  <div id="levels" role="group" aria-label="Level">
+    <button type="button" class="lvl" data-level="1"><b>1</b> Fair slices</button>
+    <button type="button" class="lvl" data-level="2"><b>2</b> Same or more?</button>
+  </div>
+  <p id="say" aria-live="polite"></p>
+  <div id="area">
+    <section id="table" aria-label="Pizza table"></section>
+    <div id="dock"></div>
+  </div>
+</main>
+
+<div id="fx"></div>
+
+<!-- Intro screen -->
+<div id="intro">
+  <a class="introBack" href="index.html">🏠 All Games</a>
+  <div class="ititle">Math Games</div>
+  <div class="isub">🍕 Fractions</div>
+  <div id="introPals" aria-hidden="true"></div>
+  <button type="button" class="lvlBig one" data-level="1">▶ Level 1<small>Fair slices</small></button>
+  <button type="button" class="lvlBig two" data-level="2">▶ Level 2<small>Same or more?</small></button>
+  <div class="inote">Cut pizza, share it fairly and name the pieces!</div>
+</div>
+
+<script src="fractions.js?v=20261231"></script>
+</body>
+</html>

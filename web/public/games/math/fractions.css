@@ -1,0 +1,157 @@
+/* ============ Math Games · Fractions (loads after style.css) ============
+   Phone upright first; body.land is a phone on its side, body.wide tablets and
+   computers. The page never scrolls: the table takes what is left, and
+   fractions.js places the pizza and friends inside it.                      */
+body.pz{background:linear-gradient(160deg,#FFE9C7 0%,#FFF9EC 45%,#DFF3FF 100%) fixed;color:#3a2e39}
+
+/* ---------- top bar: home, levels, new number, sound ---------- */
+body.pz header{left:6px;top:4px}
+body.pz #backBtn{width:44px;height:44px}
+body.pz #logo{display:none}
+#tools{position:fixed;top:4px;right:6px;z-index:20;display:flex;gap:4px}
+#tools button{width:44px;height:44px;border:0;border-radius:14px;background:#ffffffe6;font-size:20px;cursor:pointer;box-shadow:0 3px 10px #00000018}
+#tools button:active{transform:scale(.9)}
+#levels{position:absolute;top:4px;left:54px;right:102px;display:flex;gap:4px;justify-content:center}
+.lvl{flex:1;min-width:0;min-height:44px;padding:0 3px;border:0;border-radius:16px;background:#ffffffcc;color:#6b5a70;font:600 13px/1.1 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 3px 0 #00000012}
+.lvl b{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;background:#EEE3F7;margin-right:2px}
+.lvl[aria-pressed="true"]{background:#FFC94D;color:#3a2e39}
+.lvl[aria-pressed="true"] b{background:#fff}
+
+#play{position:fixed;inset:0;display:flex;flex-direction:column;gap:6px;
+  padding:52px 6px calc(8px + env(safe-area-inset-bottom))}
+#say{margin:0;flex:none;height:calc(var(--f,18px) * 2.5 + 12px);display:flex;align-items:center;justify-content:center;text-align:center;background:#fff;border:3px solid #FFC94D;border-radius:22px;padding:2px 10px;font-size:var(--f,18px);font-weight:600;line-height:1.25;color:#5b4a5e;text-wrap:balance}
+#area{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
+#table{flex:1;min-height:0;position:relative}
+
+/* ---------- pizza ---------- */
+.pizza svg,.plate svg,.ghost svg,.flyer svg,.mini{display:block;width:100%;height:100%;overflow:visible}
+.edge{fill:none;stroke:#9E5620;stroke-width:1.6;stroke-linejoin:round;pointer-events:none}
+.hole{fill:#FBF4EA;stroke:#B9A898;stroke-width:1.8;stroke-dasharray:6 5}
+.knife{stroke:#5b4a5e;stroke-width:3.5;stroke-linecap:round}
+#pizza{position:absolute;touch-action:none}
+#pizza .slice[role="button"]{cursor:grab}
+#pizza .slice:focus{outline:none}
+#pizza .slice:focus-visible .edge{stroke:#2E5FD0;stroke-width:6}
+.slice.gone,.slice.lifted{opacity:0}
+.slice.gone{pointer-events:none}
+.slice.dim{opacity:.3}
+.slice.mark .edge,.hole.mark{stroke:#7B4FC9;stroke-width:4.5}
+.hole.mark{fill:#EFE6FB;stroke-dasharray:8 5}
+.tally circle{fill:#7B4FC9;stroke:#fff;stroke-width:3}
+.tally text{fill:#fff;font:700 18px 'Fredoka',sans-serif;text-anchor:middle}
+.pizza.look svg{filter:drop-shadow(0 0 8px #FF9F1C) drop-shadow(0 0 3px #FF9F1C)}
+
+/* ---------- friends round the pizza ---------- */
+.friend{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:20px}
+.tall .friend{flex-direction:row;gap:6px}
+.face{flex:none;width:var(--face);height:var(--face);font-size:calc(var(--face) * .8);line-height:1;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.face img{display:block;width:100%;height:100%}
+.plate{flex:none;width:var(--face);height:var(--face);position:relative}
+.plate.eaten svg{opacity:.35}
+.friend.look{background:#FFF0C7;box-shadow:0 0 0 3px #FFC94D}
+[data-mood="happy"] .face img{animation:hop .5s ease-out 2}
+[data-mood="sad"] .face img{animation:droop .9s ease-in forwards;transform-origin:50% 90%}
+@keyframes hop{40%{transform:translateY(-10%) scale(1.04)}}
+@keyframes droop{to{transform:translateY(5%) rotate(-5deg)}}
+
+/* ---------- level 2: two shares ---------- */
+.station{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px}
+.station .pizza{position:relative;flex:none;width:var(--s);height:var(--s);padding:0;border:0;border-radius:50%;background:none;cursor:pointer;color:inherit}
+.station .pizza:disabled,.station div.pizza{cursor:default}
+.station .pizza:focus-visible{outline:4px solid #2E5FD0;outline-offset:2px}
+.station .label{font-size:calc(var(--f) * 1.45);line-height:1}
+.stack .station{display:grid;grid-template-columns:var(--sw) var(--s);grid-template-rows:1fr 1fr;column-gap:8px;justify-items:center;align-items:center}
+.stack .station .face{grid-area:1 / 1;align-self:end}
+.stack .station .label{grid-area:2 / 1;align-self:start}
+.stack .station .pizza{grid-area:1 / 2 / 3 / 3}
+.station.winner .label{background:#BFEBD3;border-radius:14px;padding:2px 10px;box-shadow:0 0 0 3px #2FA86B}
+/* the share that slid across: see-through blue, so the bigger one shows round it */
+.ghost{position:absolute;inset:0;pointer-events:none}
+.ghost svg{opacity:.88}
+.ghost .slice>g{filter:hue-rotate(175deg) saturate(.8)}
+.ghost .edge{stroke:#1d4fb8;stroke-width:4}
+
+/* ---------- fractions ---------- */
+.fr{display:inline-flex;flex-direction:column;align-items:center;font-weight:700;line-height:1;min-width:1.1em;vertical-align:middle}
+.fr .bar{align-self:stretch;height:.11em;min-height:3px;border-radius:3px;background:#3a2e39;margin:.08em 0}
+
+/* ---------- dock: cuts, answers, next — at the bottom, under the thumbs ---------- */
+#dock{flex:none;height:var(--dh);display:flex;gap:8px;justify-content:center;align-items:center;min-width:0}
+.cutBtn{flex:1;min-width:0;max-width:110px;height:100%;max-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:18px;background:#fff;color:#3a2e39;font:700 26px/1 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 5px 0 #e4dae6;padding:2px}
+.cutBtn svg{width:min(44px,90%);height:auto}
+.cutBtn:disabled{opacity:.35;box-shadow:none;cursor:default}
+.guess{flex:1;max-width:150px;height:100%;max-height:110px;border:0;border-radius:24px;background:#fff;color:#3a2e39;font:700 max(28px,calc(var(--f) * 1.6)) 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 5px 0 #e4dae6}
+.guess.tried{opacity:.4;background:#f1ecf2;box-shadow:none;cursor:default}
+.cutBtn:active:enabled,.guess:active:enabled{transform:translateY(3px)}
+.action{border:0;border-radius:999px;background:#2FA86B;color:#fff;font:600 max(22px,calc(var(--f) * 1.15)) 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 6px 0 #1d7a4e;min-height:60px;padding:0 24px}
+.action:active{transform:translateY(4px);box-shadow:0 2px 0 #1d7a4e}
+.add{display:flex;align-items:center;gap:10px;height:76%;touch-action:none}
+.add .mini{width:56px;height:56px;pointer-events:none}
+.sameBtn{background:#7B4FC9;box-shadow:0 6px 0 #54338f}
+.sameBtn:active{box-shadow:0 2px 0 #54338f}
+.meaning,.sum{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;border-radius:20px;padding:4px 14px;box-shadow:0 5px 0 #e4dae6;font-size:max(28px,calc(var(--f) * 1.55));min-width:0;animation:grow .4s cubic-bezier(.2,1.6,.4,1)}
+.words2{display:flex;flex-direction:column;justify-content:space-between;gap:max(10px,calc(var(--f) * .7));font-size:max(14px,calc(var(--f) * .8));font-weight:600;line-height:1.15;color:#6b5a70}
+.meaning .top,.wTop{color:#6a3fb8}
+.meaning .bot,.wBot{color:#B65C12}
+.sum .op{font-size:1.2em;color:#2FA86B}
+@keyframes grow{from{transform:scale(.4);opacity:0}}
+
+.flyer{position:absolute;pointer-events:none}
+.flyer .edge{stroke-width:2.4}
+.held{filter:drop-shadow(0 12px 10px #00000040)}
+
+/* ============ phone on its side: table left, buttons right ============ */
+.land #levels{right:auto;width:clamp(200px,32vw,260px)}
+.land #play{gap:4px;padding-top:4px}
+.land #say{margin:0 102px 0 calc(clamp(200px,32vw,260px) + 54px);height:48px;font-size:15px;line-height:1.15;border-radius:18px;padding:0 8px}
+.land #area{flex-direction:row}
+.land #dock{width:var(--dw);height:auto;flex-direction:column;flex-wrap:nowrap}
+.land #dock.cuts{display:grid;grid-template-columns:1fr 1fr;align-content:center;gap:8px}
+.land .cutBtn{height:64px;max-width:none}
+.land .cutBtn:last-child{grid-column:1 / -1;justify-self:center;width:calc(50% - 4px)}
+.land .cutBtn svg{width:30px}
+.land .cutBtn{font-size:20px}
+.land .guess{flex:none;width:100%;height:76px}
+.land .action{width:100%;padding:0 8px;font-size:20px;line-height:1.1}
+.land .add{height:auto;min-height:72px;justify-content:center}
+.land .add .mini{width:40px;height:40px}
+.land .meaning{flex-direction:column;gap:4px;padding:6px 8px;text-align:center}
+.land .words2{flex-direction:column;gap:2px}
+
+/* ============ tablets and computers ============ */
+body.wide header{left:20px;top:14px}
+body.wide.pz #logo{display:block}
+body.wide #tools{top:12px;right:14px;gap:8px}
+body.wide #levels{top:12px;left:50%;right:auto;transform:translateX(-50%);width:min(420px,calc(100vw - 420px));gap:8px}
+body.wide .lvl{border-radius:999px;font-size:16px}
+body.wide #play{padding-top:68px;gap:10px}
+body.wide #say{align-self:center;width:min(100%,36em);border-radius:999px}
+body.wide .cutBtn{max-height:120px;max-width:130px}
+body.wide .guess{max-width:190px;max-height:140px}
+
+/* ---------- intro ---------- */
+#intro{overflow-y:auto;justify-content:safe center}
+#introPals{display:flex;justify-content:center;gap:4px}
+#introPals img{width:clamp(44px,min(13vw,9vh),96px);height:auto}
+#intro .ititle{font-size:clamp(44px,min(9vw,12vh),140px)}
+#intro .isub{font-size:clamp(22px,min(5vw,5.5vh),64px)}
+#intro .inote{font-size:clamp(16px,min(4vw,2.8vh),30px);margin-top:10px}
+.lvlBig{flex:none;display:flex;flex-direction:column;align-items:center;width:min(80vw,clamp(280px,48vh,520px));border:0;border-radius:28px;padding:max(12px,1.6vh) 20px;color:#fff;font:600 clamp(26px,4.4vh,52px) 'Fredoka',sans-serif;cursor:pointer}
+.lvlBig small{font-size:.62em;font-weight:500}
+.lvlBig.one{background:#1F8555;box-shadow:0 7px 0 #146040;margin-top:10px}
+.lvlBig.two{background:#B65C12;box-shadow:0 7px 0 #86420a;margin-top:6px}
+.lvlBig:active{transform:translateY(4px)}
+@media (max-height:640px){
+  #intro{gap:6px;padding:56px 12px 8px}
+  #intro .ititle{font-size:36px}
+  #intro .isub{font-size:20px}
+  #intro .lvlBig{padding:8px 16px;font-size:24px;margin-top:2px}
+}
+@media (max-height:460px){
+  #intro{padding:6px 12px;gap:4px}
+  #intro .ititle,#intro .inote{display:none}
+}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
