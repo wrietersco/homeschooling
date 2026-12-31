@@ -9,7 +9,9 @@ body.rulers{display:grid;height:100%;height:100dvh;column-gap:4px;row-gap:6px;
   --dh:64px;--f:18px;color:#3a2e39;
   background:linear-gradient(160deg,#FFE9C7 0%,#FFF9EC 45%,#DFF3FF 100%)}
 
-#backBtn{grid-area:home;width:44px;height:44px}
+body.rulers header{grid-area:home;position:static;display:flex;align-items:center;gap:10px}
+#backBtn{width:44px;height:44px;flex:none}
+#logo{display:none;white-space:nowrap}
 #levels{grid-area:levels;display:flex;gap:4px;justify-content:center;min-width:0}
 .lvl{flex:1;min-width:0;max-width:220px;min-height:44px;padding:0 4px;border:0;border-radius:16px;background:#ffffffcc;color:#6b5a70;font:600 14px/1.1 'Fredoka',sans-serif;cursor:pointer;box-shadow:0 3px 0 #00000012}
 .lvl b{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;background:#EEE3F7;margin-right:2px}
@@ -29,11 +31,12 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:4px solid 
 .eq>span{white-space:nowrap}
 .na{color:#C64545}.nb{color:#2673AE}
 .eq .sum{background:#2FA86B;color:#fff;border-radius:12px;padding:0 .3em}
+.eq .grp{display:flex;align-items:center;column-gap:.3em}
 .hint{font-weight:600;color:#6b5a70;text-align:center;line-height:1.3}
 
 /* ---------- rulers ---------- */
 .ruler{display:flex;flex:none;align-items:flex-end;justify-content:center;position:relative;box-sizing:border-box;border:2px solid var(--edge,#A9791B);border-radius:6px;
-  background:linear-gradient(90deg,#3a2e3970 1.5px,transparent 1.5px) 0 0/calc(100% / var(--len)) 40% repeat-x border-box,var(--fill,#FFD66B)}
+  background:linear-gradient(90deg,#3a2e3970 1.5px,transparent 1.5px) 0 0/calc(100% / var(--len)) min(40%,14px) repeat-x border-box,var(--fill,#FFD66B)}
 .ruler b{font-size:clamp(14px,2.6vmin,24px);line-height:1.15;color:#3a2e39;pointer-events:none}
 .ruler.ra{--fill:#FF9C9C;--edge:#B8403F;color:inherit}
 .ruler.rb{--fill:#8CC9F5;--edge:#1F6394;color:inherit}
@@ -48,7 +51,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:4px solid 
 
 .scale{position:relative;height:22px;flex:none;border-top:3px solid #8a7a8d;
   background:linear-gradient(90deg,#8a7a8d 1px,transparent 1px) 0 0/calc(100% / var(--len)) 6px repeat-x}
-.scale span{position:absolute;top:5px;transform:translateX(-50%);font-size:clamp(11px,2vmin,18px);line-height:1;color:#5b4a5e}
+.scale span{position:absolute;top:5px;transform:translateX(-50%);font-size:clamp(12px,2vmin,18px);line-height:1;color:#5b4a5e}
 .lane{position:relative;flex:none;display:flex;align-items:flex-start}
 
 /* ---------- a wrong answer, held up against the real one ---------- */
@@ -58,7 +61,6 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:4px solid 
 .cmpName{width:52px;flex:none;font-size:clamp(14px,1.9vmin,18px);font-weight:600;color:#6b5a70}
 .cmpEnd{flex:none;position:relative;z-index:1;background:#FFF9EC;border-radius:6px;padding:0 3px;margin-left:8px;font-size:18px;min-width:26px}
 .ruler.real{--fill:#6FD6A8;--edge:#17623F}
-.ruler.broken{border-left-style:dotted;border-radius:0 6px 6px 0}
 .cmpLine{position:absolute;top:-4px;bottom:-4px;width:0;border-left:3px dashed #3a2e39}
 
 /* ---------- the buttons, under the thumbs ---------- */
@@ -99,6 +101,8 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:4px solid 
 /* ---------- tablets and computers ---------- */
 @media (min-width:700px) and (min-height:501px){
   body.rulers{--dh:clamp(72px,9vh,110px);--f:clamp(20px,2.6vmin,32px);row-gap:12px;padding:12px 16px 16px}
+  body.rulers{grid-template-columns:auto minmax(0,1fr) auto}
+  #logo{display:block}
   .lvl{font-size:18px;border-radius:999px}
   #stage{gap:16px}
 }

@@ -78,28 +78,33 @@ function scale(parent, count, u) {
   const s = make('div', 'scale', parent);
   s.style.width = count * u + 'px';
   s.style.setProperty('--len', count);
-  const label = cl(11, Math.min(innerWidth, innerHeight) * .02, 18);   // the font size set in rulers.css
-  const step = [1, 2, 5, 10].find(v => v * u >= label * 1.35) || 10;
+  // every number on a short track where it fits; a long one stays uncrowded with fives or tens
+  const label = cl(12, Math.min(innerWidth, innerHeight) * .02, 18);   // the font size set in rulers.css
+  const need = label * (count > 20 ? 2.2 : 1.3);
+  const step = [1, 5, 10].find(v => v * u >= need) || 10;
   for (let i = 0; i <= count; i += step) make('span', '', s, String(i)).style.left = i * u + 'px';
   return s;
 }
 
-// Two rulers, the real one and one as long as the child's answer, zoomed in on where they end
-// (so being one out can be seen). The real length is never written.
-function compare(parent, real, guess, width) {
-  const lo = Math.max(0, Math.min(real, guess) - 5), hi = Math.max(real, guess) + 2;
-  const room = width - 100, u = Math.min(room / (hi - lo), 28);
+// words for a wrong answer: [when it is under, when it is over]
+const LENGTH = ['short', 'long'], COUNT = ['few', 'many'], SIZE = ['small', 'big'];
+const tooWhat = (v, answer, words) => words[v < answer ? 0 : 1];
+
+// Two rulers, the real one and one as long as the child's answer. Both start at nought and share
+// one scale, so a length is always in proportion to its number. The real number is never written.
+function compare(parent, real, guess, width, words = LENGTH) {
+  const u = Math.min((width - 100) / Math.max(real, guess), 28);
+  const every = u < 5 ? 10 : 1;                       // a mark at every unit, or at every ten
   const box = make('div', 'compare', parent);
   box.setAttribute('role', 'img');
-  box.setAttribute('aria-label', `Your ${guess} is too ${guess < real ? 'short' : 'long'}`);
+  box.setAttribute('aria-label', `Your ${guess} is too ${tooWhat(guess, real, words)}`);
   [['Ours', real, '?', 'real'], ['Yours', guess, guess, 'yours']].forEach(([name, len, end, cls]) => {
     const row = make('div', 'cmpRow ' + cls, box);
     make('span', 'cmpName', row, name);
-    ruler(row, len - lo, u, 20, `${cls}${lo ? ' broken' : ''}`);
+    ruler(row, len, u, 20, cls).style.setProperty('--len', len / every);
     make('b', 'cmpEnd', row, String(end));
   });
-  const line = make('i', 'cmpLine', box);
-  line.style.left = 52 + (real - lo) * u + 'px';
+  make('i', 'cmpLine', box).style.left = 52 + real * u + 'px';
 }
 
 /* ---------- moving things: draw the new state, then slide each piece from where it was ---------- */
@@ -193,7 +198,7 @@ function choices(values, answer, onPick) {
   });
   focusNext();
 }
-const tryAgain = (v, answer) => `${v} is too ${v < answer ? 'short' : 'long'}. Look, and try again!`;
+const tryAgain = (v, answer, words = LENGTH) => `${v} is too ${tooWhat(v, answer, words)}. Look, and try again!`;
 function action(text, id, onClick, cls = 'action') {
   const dock = $('#dock'); dock.textContent = '';
   const b = make('button', cls, dock, text);

@@ -161,7 +161,7 @@ async function joinTens() {
   redraw();
   say('How many altogether?');
   choices(S.opts, S.sum, async (v, right) => {
-    if (!right) { S.guess = v; redraw(); say(tryAgain(v, S.sum)); return; }
+    if (!right) { S.guess = v; redraw(); say(tryAgain(v, S.sum, COUNT)); return; }
     S.guess = null;
     S.done = true;
     setPhase('moving');
@@ -191,12 +191,19 @@ function render2(stage, W, H) {
   const term = (cls, v) => make('span', cls, eq, String(v));
   const op = s => make('span', '', eq, s);
   term('na', S.a); op('+'); term('nb', S.b); op('=');
-  if (S.done) { term('', (S.at + S.bt) * 10); op('+'); term('', S.ao + S.bo); op('='); term('sum', S.sum); }
-  else op('?');
+  if (S.done) {                                       // too long for one line? it breaks before "="
+    const left = make('span', 'grp');
+    left.append(...eq.childNodes);
+    left.lastChild.remove();
+    const right = make('span', 'grp', eq);
+    eq.prepend(left);
+    const add = (cls, v) => make('span', cls, right, String(v));
+    add('', '='); add('', (S.at + S.bt) * 10); add('', '+'); add('', S.ao + S.bo); add('', '='); add('sum', S.sum);
+  } else op('?');
 
   const notes = make('div', 'slot', info);
   notes.style.minHeight = slot + 'px';
-  if (S.guess !== null) compare(notes, S.sum, S.guess, side ? W - boardW - 8 : Math.min(W, 560));
+  if (S.guess !== null) compare(notes, S.sum, S.guess, side ? W - boardW - 8 : Math.min(W, 560), COUNT);
   else if (!S.done) {
     const hint = make('div', 'hint', notes);
     const onesDone = S.moved === Math.min(S.bo, 10 - S.ao) && phase() !== 'ones';

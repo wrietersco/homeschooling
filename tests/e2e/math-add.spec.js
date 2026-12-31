@@ -47,6 +47,12 @@ async function answer(page) {
   await right(page).click();
   await phase(page, "done");
 }
+// the drawn lengths are in proportion to the numbers: both bars start at nought on one scale
+async function expectToScale(page, real, guess) {
+  const bars = await page.evaluate(() => [...document.querySelectorAll(".compare .ruler")].map(r => ({ left: r.getBoundingClientRect().left, width: r.offsetWidth })));
+  expect(Math.abs(bars[0].left - bars[1].left)).toBeLessThan(1);
+  expect(bars[1].width / bars[0].width).toBeCloseTo(guess / real, 1);
+}
 // no page scroll, nothing off screen or on top of something else, big enough to touch
 async function expectFits(page) {
   const problems = await page.evaluate(() => {
@@ -54,7 +60,7 @@ async function expectFits(page) {
     if (d.scrollWidth > innerWidth || d.scrollHeight > innerHeight) out.push(`page scrolls: ${d.scrollWidth}x${d.scrollHeight}`);
     const hit = (a, b) => a.width && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     const rect = e => e.getBoundingClientRect();
-    const parts = ["#backBtn", "#levels", "#tools", "#say", "#stage", "#dock"];
+    const parts = ["#backBtn", "#logo", "#levels", "#tools", "#say", "#stage", "#dock"];
     parts.forEach((p, i) => parts.slice(i + 1).forEach(q => {
       if (hit(rect(document.querySelector(p)), rect(document.querySelector(q)))) out.push(`${p} overlaps ${q}`);
     }));
@@ -143,7 +149,10 @@ test("level 2: 47 + 35 snaps ten ones into a new ten, then 70 + 12", async ({ pa
   const values = (await page.locator(".guess").allTextContents()).map(Number);
   expect(values).toContain(72); // the forgotten new ten
   await page.click('.guess:text-is("72")');
-  await expect(page.locator(".compare")).toHaveAttribute("aria-label", "Your 72 is too short");
+  await expect(page.locator(".compare")).toHaveAttribute("aria-label", "Your 72 is too few");
+  await expect(say(page)).toHaveText("72 is too few. Look, and try again!");
+  await page.waitForTimeout(400); // it has popped in
+  await expectToScale(page, 82, 72);
   await answer(page);
   await expect(page.locator(".eq")).toHaveText("47+35=70+12=82");
 });
@@ -168,6 +177,49 @@ for (const [a, b, shown] of [[3, 4, "3+4=7"], [6, 4, "6+4=10"], [12, 5, "12+5=17
     await expect(page.locator(".eq")).toHaveText(shown);
   });
 }
+
+for (const [a, b, offset] of [[18, 14, 8], [47, 45, -10], [16, 16, 10]]) {
+  test(`comparison bars are true to scale: ${a + b + offset} against ${a + b}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, 2, a, b);
+    await joinAll(page, 2);
+    // whichever wrong answers were dealt, each is drawn in proportion
+    for (let i = 0; i < 2; i++) {
+      const button = wrong(page);
+      const v = Number(await button.textContent());
+      await button.click();
+      await expectToScale(page, a + b, v);
+      await expect(say(page)).toContainText(v < a + b ? "too few" : "too many");
+    }
+  });
+}
+
+for (const [width, height] of [[1280, 720], [1024, 768], [1920, 940]]) {
+  test(`desktop ${width}x${height}: the name sits by home and the long sum breaks only before "="`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, 2, 47, 35);
+    await expect(page.locator("#logo")).toBeVisible();
+    await expect(page.locator("#logo")).toHaveText("Addition");
+    await joinAll(page, 2);
+    await answer(page);
+    await expect(page.locator(".eq")).toHaveText("47+35=70+12=82");
+    const starts = await page.evaluate(() => {
+      const spans = [...document.querySelectorAll(".eq .grp > span")], out = [];
+      spans.forEach((s, i) => { if (i && s.getBoundingClientRect().top > spans[i - 1].getBoundingClientRect().bottom - 2) out.push(s.textContent); });
+      return out;
+    });
+    expect(starts.filter(t => t !== "=")).toEqual([]);
+  });
+}
+
+test("the 0-20 track keeps every number where it fits", async ({ page }) => {
+  for (const size of [{ width: 360, height: 640 }, { width: 667, height: 375 }, { width: 1366, height: 650 }, { width: 2560, height: 1300 }]) {
+    await page.setViewportSize(size);
+    await open(page, 1, 8, 5);
+    await expect(page.locator(".scale span"), `${size.width}x${size.height}`).toHaveCount(21);
+  }
+});
 
 test("bad numbers and levels in the link are ignored quietly", async ({ page }) => {
   for (const [query, level, a, b] of [["level=1&a=99&b=1", 1, "8", "5"], ["level=1&a=-3&b=2.5", 1, "8", "5"],

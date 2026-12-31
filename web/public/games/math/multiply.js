@@ -9,26 +9,32 @@
 
 let S = null;                                        // this round
 const counts = (L, n) => Array.from({ length: n }, (_, i) => (i + 1) * L);
+const skipped = () => counts(S.L, S.placed).map((v, i) => i === S.n - 1 && !S.told ? '?' : v);
 const rulers = n => `${n} ruler${n > 1 ? 's' : ''}`;
 const chips = (parent, list) => list.forEach(v => make('span', 'chip', parent, String(v)));
 
-// the sum at the top: strings, and [class, value] pairs
+// the sum at the top: strings, and [class, value] pairs. It only ever breaks before an "=".
 function sumLine(parent, size, terms) {
   const eq = make('div', 'eq', parent);
   eq.style.fontSize = size + 'px';
-  terms.forEach(t => Array.isArray(t) ? make('span', t[0], eq, String(t[1])) : make('span', '', eq, String(t)));
+  let group;
+  terms.forEach((t, i) => {
+    if (!i || t === '=') group = make('span', 'grp', eq);
+    const [cls, text] = Array.isArray(t) ? t : ['', t];
+    make('span', cls, group, String(text));
+  });
   return eq;
 }
 
 // one question of a round: show three answers, hold wrong ones against the rulers
-function ask(name, answer, opts, question, then) {
+function ask(name, answer, opts, question, then, words = LENGTH) {
   setPhase(name);
   S.real = answer;
   S.guess = null;
   redraw();
   say(question);
   choices(opts, answer, (v, right) => {
-    if (!right) { S.guess = v; redraw(); say(tryAgain(v, answer)); return; }
+    if (!right) { S.guess = v; redraw(); say(tryAgain(v, answer, words)); return; }
     S.guess = null;
     then();
   });
@@ -51,7 +57,7 @@ async function snap() {
   morph(() => { S.placed++; }, 340);
   await wait(380);
   if (my !== token) return;
-  const list = counts(S.L, S.placed).join(', ');
+  const list = skipped().join(', ');
   if (S.placed < S.n) {
     setPhase('snap');
     redraw();
@@ -59,7 +65,7 @@ async function snap() {
     focusNext();
     return;
   }
-  ask('pick', S.total, S.opts, `${list}. How long altogether?`, async () => {
+  ask('pick', S.total, S.opts, `${list} How long altogether?`, async () => {
     setPhase('moving');
     S.told = true;
     redraw();
@@ -91,27 +97,39 @@ async function turn() {
   celebrate();
 }
 
+// Every part has its own slot of a fixed height, whatever is in it at this step,
+// so the track stays where it is from the first ruler to the last.
 function render1(stage, W, H) {
   const { n, L, total } = S;
   // room for one ruler too many, so a guess that long can be shown, and so the end gives nothing away
   const units = Math.max(20, Math.ceil((n + 1) * L / 10) * 10);
-  const u = Math.min((W - 28) / units, 48), h = Math.round(cl(34, H * .12, 84));
-  const size = cl(24, Math.min(H * .085, W * .072), 60);
+  const short = H < 340;                              // a phone on its side
+  const u = Math.min((W - 20) / units, 48);
+  const size = cl(22, Math.min(H * (short ? .09 : .065), W * .072), 56);
+  const sumsH = size * (short ? 1.2 : 2.3), skipH = short ? 28 : cl(34, H * .065, 52), afterH = short ? 0 : size * 1.3;
+  // what the words leave over goes to the rulers: the track takes a third, the waiting pile the rest
+  const room = H - sumsH - skipH - afterH - 30 - (short ? 4 : 6) * parseFloat(getComputedStyle(stage).rowGap);
+  const h = Math.floor(cl(34, room * .33, 120));
+  const th = Math.floor(cl(8, (room - h * 1.7 - 8) / n - 2, 40));
+  const slot = (cls, height) => {
+    const e = make('div', 'slot1 ' + cls, stage);
+    e.style.height = Math.ceil(height) + 'px';
+    return e;
+  };
 
-  const short = H < 340;                               // a phone on its side: fewer, wider lines
+  const top = slot('sums', sumsH);
   const terms = [];
   counts(L, n).forEach((_, i) => { if (i) terms.push('+'); terms.push(['nb', L]); });
   const product = ['=', ['na', n], '×', ['nb', L], '=', ['sum', total]];
-  if (!S.told) sumLine(stage, size, [['na', n], 'rulers of', ['nb', L]]);
-  else if (short) sumLine(stage, size * .9, [...terms, ...product]);
-  else { sumLine(stage, size * .8, terms); sumLine(stage, size, product); }
+  if (!S.told) sumLine(top, size, [['na', n], 'rulers of', ['nb', L]]);
+  else if (short) sumLine(top, Math.min(size * .9, W / (n + 7)), [...terms, ...product]);
+  else { sumLine(top, size * .8, terms); sumLine(top, size, product); }
 
-  // while snapping: the skip count, and the rulers still to snap on (their room stays, so nothing jumps)
-  const th = Math.floor(cl(9, H * .035, 26));
-  if (!S.told) chips(make('div', 'skip', stage), counts(L, S.placed));
-  if (phase() === 'snap' || S.placed < n) {
-    const tray = make('div', 'tray', stage);
-    tray.style.height = Math.max(48, n * (th + 2)) + 10 + 'px';
+  chips(slot('skip', skipH), skipped());
+
+  // the rulers still to snap on
+  const tray = slot('tray', Math.max(48, n * (th + 2) + 8));
+  if (S.placed < n) {
     const b = make('button', 'piece stack', tray);
     b.type = 'button';
     b.id = 'mover';
@@ -135,7 +153,9 @@ function render1(stage, W, H) {
     for (let i = 0; i < S.turned; i++) ruler(under, n, u, Math.round(h * .7), i % 2 ? 'rb alt' : 'rb', n * u >= 20 ? n : undefined).dataset.key = 't' + i;
   }
 
-  if (phase() === 'done') sumLine(stage, size * (short ? .9 : 1), [['na', L], '×', ['nb', n], '=', ['sum', total]]);
+  // the turned sum: under the rulers, or on a sideways phone where the waiting rulers were
+  const after = short ? tray : slot('after', afterH);
+  if (phase() === 'done') sumLine(after, size * (short ? .9 : 1), [['na', L], '×', ['nb', n], '=', ['sum', total]]);
 }
 
 /* ---------- level 2: break it up ---------- */
@@ -194,7 +214,7 @@ function solve(i) {
     await wait(900);
     if (my !== token) return;
     i ? addUp() : solve(1);
-  });
+  }, SIZE);
 }
 
 function addUp() {
@@ -208,7 +228,7 @@ function addUp() {
     await wait(700);
     if (my !== token) return;
     celebrate();
-  });
+  }, SIZE);
 }
 
 function render2(stage, W, H) {
@@ -232,7 +252,7 @@ function render2(stage, W, H) {
 
   const notes = make('div', 'slot', info);
   notes.style.minHeight = slot + 'px';
-  if (S.guess !== null) compare(notes, S.real, S.guess, side ? W * .42 - 8 : Math.min(W, 560));
+  if (S.guess !== null) compare(notes, S.real, S.guess, side ? W * .42 - 8 : Math.min(W, 560), SIZE);
   else if (!S.cut) make('div', 'hint', notes, `Cut after ${k}: ${rulers(k)} and ${rulers(n - k)}`);
 
   const board = make('div', 'board', stage);

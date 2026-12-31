@@ -45,6 +45,12 @@ async function pickRight(page, next) {
   await right(page).click();
   await phase(page, next);
 }
+// the drawn lengths are in proportion to the numbers: both bars start at nought on one scale
+async function expectToScale(page, real, guess) {
+  const bars = await page.evaluate(() => [...document.querySelectorAll(".compare .ruler")].map(r => ({ left: r.getBoundingClientRect().left, width: r.offsetWidth })));
+  expect(Math.abs(bars[0].left - bars[1].left)).toBeLessThan(1);
+  expect(bars[1].width / bars[0].width).toBeCloseTo(guess / real, 1);
+}
 // no page scroll, nothing off screen or on top of something else, big enough to touch
 async function expectFits(page) {
   const problems = await page.evaluate(() => {
@@ -52,7 +58,7 @@ async function expectFits(page) {
     if (d.scrollWidth > innerWidth || d.scrollHeight > innerHeight) out.push(`page scrolls: ${d.scrollWidth}x${d.scrollHeight}`);
     const hit = (a, b) => a.width && b.width && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     const rect = e => e.getBoundingClientRect();
-    const parts = ["#backBtn", "#levels", "#tools", "#say", "#stage", "#dock"];
+    const parts = ["#backBtn", "#logo", "#levels", "#tools", "#say", "#stage", "#dock"];
     parts.forEach((p, i) => parts.slice(i + 1).forEach(q => {
       if (hit(rect(document.querySelector(p)), rect(document.querySelector(q)))) out.push(`${p} overlaps ${q}`);
     }));
@@ -62,7 +68,7 @@ async function expectFits(page) {
       if (!r.width || e.matches(".cutLine")) continue;
       if (r.left < -1 || r.right > innerWidth + 1 || r.top < s.top - 2 || r.bottom > s.bottom + 2) out.push(`${e.className || e.tagName} leaves the stage`);
     }
-    const blocks = [...stage.querySelectorAll(":scope > *, .info > *, .blockRow, .track > *")];
+    const blocks = [...stage.querySelectorAll(":scope > *, .info > *, .blockRow, .track > *, .slot1 > *")];
     blocks.forEach((a, i) => blocks.slice(i + 1).forEach(b => {
       if (!a.contains(b) && !b.contains(a) && !a.matches(".end") && !b.matches(".end") && hit(rect(a), rect(b))) out.push(`${a.className} overlaps ${b.className}`);
     }));
@@ -101,8 +107,13 @@ test("level 1 from the intro: 3 rulers of 4, skip count, 3 × 4, turned round", 
   await phase(page, "snap");
   await page.click("#mover");
   await phase(page, "pick");
-  await expect(page.locator(".chip")).toHaveText(["4", "8", "12"]);
+  // the last count is what they are asked for, so it is not written yet
+  await expect(page.locator(".chip")).toHaveText(["4", "8", "?"]);
+  await expect(say(page)).toHaveText("4, 8, ? How long altogether?");
+  await wrong(page).click();
+  await expect(page.locator(".chip")).toHaveText(["4", "8", "?"]);
   await pickRight(page, "equation");
+  await expect(page.locator(".chip")).toHaveText(["4", "8", "12"]);
   await expect(page.locator(".eq")).toHaveText(["4+4+4", "=3×4=12"]);
   await page.click("#btnTurn");
   await phase(page, "done");
@@ -134,6 +145,61 @@ test("level 1: a wrong pick is laid along the track, and they try again", async 
   await pickRight(page, "equation");
 });
 
+for (const size of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 667, height: 375 }, { width: 1280, height: 720 }]) {
+  test(`the track stays put all round at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const tops = [];
+    const note = async () => tops.push(await page.evaluate(() => Math.round(document.querySelector(".lane").getBoundingClientRect().top)));
+    await open(page, 1, 5, 9);
+    await page.evaluate(() => document.fonts.ready);
+    for (let i = 0; i < 5; i++) {
+      await phase(page, "snap");
+      await page.waitForTimeout(50);
+      await note();
+      await page.click("#mover");
+    }
+    await phase(page, "pick");
+    await note();
+    await wrong(page).click();
+    await note();
+    await pickRight(page, "equation");
+    await note();
+    await page.click("#btnTurn");
+    await phase(page, "done");
+    await note();
+    expect(Math.max(...tops) - Math.min(...tops), `${tops}`).toBeLessThanOrEqual(1);
+  });
+}
+
+test("upright phone: big rulers; long desktop track: only fives or tens numbered", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, 1, 3, 4);
+  expect((await page.locator(".stack .ruler").first().boundingBox()).height).toBeGreaterThanOrEqual(30);
+  await page.click("#mover");
+  await page.waitForTimeout(600); // it has landed
+  expect((await page.locator(".lane .ruler").boundingBox()).height).toBeGreaterThanOrEqual(90);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page, 1, 5, 10);
+  await expect(page.locator("#logo")).toHaveText("Multiplication");
+  await expect(page.locator("#logo")).toBeVisible();
+  const labels = (await page.locator(".scale span").allTextContents()).map(Number);
+  expect(labels.every(v => v % 5 === 0)).toBe(true);
+});
+
+for (const size of [{ width: 1366, height: 650 }, { width: 1920, height: 940 }, { width: 2560, height: 1300 }, { width: 390, height: 844 }]) {
+  test(`a long track is numbered in fives or tens, readably, at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await open(page, 1, 5, 9);
+    const labels = await page.locator(".scale span").evaluateAll(all => all.map(e => ({ v: +e.textContent, size: parseFloat(getComputedStyle(e).fontSize), left: e.getBoundingClientRect().left, right: e.getBoundingClientRect().right })));
+    labels.forEach((l, i) => {
+      expect(l.v % 5).toBe(0);
+      expect(l.size).toBeGreaterThanOrEqual(12);
+      if (i) expect(l.left - labels[i - 1].right).toBeGreaterThanOrEqual(4);
+    });
+  });
+}
+
 test("level 2: 7 × 8 is cut into 5 × 8 and 2 × 8", async ({ page }) => {
   await open(page, 2);
   await expect(page.locator(".rows .ruler")).toHaveCount(7);
@@ -142,7 +208,10 @@ test("level 2: 7 × 8 is cut into 5 × 8 and 2 × 8", async ({ page }) => {
   await phase(page, "part1");
   await expect(page.locator(".eq").first()).toHaveText("7×8=5 × 8+2 × 8");
   await wrong(page).click();
-  await expect(page.locator(".compare")).toHaveAttribute("aria-label", /is too (short|long)/);
+  await expect(page.locator(".compare")).toHaveAttribute("aria-label", /is too (small|big)/);
+  await expect(say(page)).toContainText(/is too (small|big)\./);
+  await page.waitForTimeout(400);
+  await expectToScale(page, 40, Number((await say(page).textContent()).split(" ")[0]));
   await expect(right(page)).toHaveText("40");
   await pickRight(page, "part2");
   await expect(right(page)).toHaveText("16");
