@@ -123,6 +123,7 @@ test("month 0 keeps the old ledger key; later months get their own", () => {
   assert.equal(allowancePeriod(refilling, at("2027-02-01T00:00:00Z")), String(start));
   assert.equal(allowancePeriod(refilling, at("2027-02-28T10:00:00Z")), `${start}_m1`);
   assert.equal(allowancePeriod(refilling, at("2027-04-01T00:00:00Z")), `${start}_m2`);
+  assert.equal(allowancePeriod(refilling, at("2028-04-01T00:00:00Z")), `${start}_m5`); // expired: the last paid month
   for (const sub of [{ ...refilling, allowanceRefresh: "period" }, { ...refilling, allowanceRefresh: undefined }, { startsAt: new Date(start), durationDays: 40, allowanceRefresh: "month" }]) {
     assert.equal(allowancePeriod(sub, at("2027-05-01T00:00:00Z")), String(start));
   }

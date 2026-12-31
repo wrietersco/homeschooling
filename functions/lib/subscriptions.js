@@ -189,7 +189,8 @@ export async function refundPlanUsage(db, familyId, kind, { units = 1, now = new
 export function allowancePeriod(sub, nowMs = Date.now()) {
   const start = stamp(sub?.startsAt);
   if (!start) return "pending";
-  const month = refillsMonthly(sub) ? monthsElapsed(start, nowMs) : 0;
+  // after the end date, stay on the last paid month rather than an empty new one
+  const month = refillsMonthly(sub) ? monthsElapsed(start, Math.min(nowMs, stamp(sub.endsAt) - 1 || nowMs)) : 0;
   return month ? `${start}_m${month}` : String(start);
 }
 
