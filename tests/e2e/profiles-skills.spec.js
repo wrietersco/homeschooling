@@ -79,7 +79,16 @@ test("create a skill, then bind it to a child", async ({ page }) => {
   const skillName = `Arabic Handwriting ${Date.now()}`;
   await page.getByLabel("Skill name").fill(skillName);
   await page.getByLabel("Skill category").fill("Language");
+  // The first call of a function starts its emulator worker, which alone takes
+  // about 8 s on an idle machine, so wait for the call itself (and check it
+  // succeeded) before giving the page its usual time to show the result.
+  test.setTimeout(test.info().timeout + COLD_START_MS);
+  const added = page.waitForResponse(
+    (r) => r.url().endsWith("/createGlobalSkill") && r.request().method() === "POST",
+    { timeout: COLD_START_MS },
+  );
   await page.getByRole("button", { name: "Add", exact: true }).click();
+  expect((await added).status()).toBe(200);
 
   // It appears in the family's skills matrix (the name cell carries the
   // "· category" suffix, distinguishing it from the bind-checkbox cell).

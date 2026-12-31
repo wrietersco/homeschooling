@@ -70,6 +70,43 @@ test("pick a child and a mode; learning offers focuses; declining the microphone
   await expect(page.getByRole("button", { name: "Start talking" })).toBeVisible();
 });
 
+// The platform's Learning model, set the way the superadmin's screen stores it.
+// Emulator only, through its owner REST access.
+async function setPlatformLearnModel(request, model) {
+  const res = await request.patch(
+    "http://127.0.0.1:8080/v1/projects/homeschooling-b3e57/databases/(default)/documents/platform/llm_config?updateMask.fieldPaths=agents.explore.learnModel",
+    {
+      headers: { Authorization: "Bearer owner" },
+      data: { fields: { agents: { mapValue: { fields: { explore: { mapValue: { fields: { learnModel: { stringValue: model } } } } } } } } },
+    },
+  );
+  expect(res.ok()).toBe(true);
+}
+
+// The default Live model can't reason (the one that can is flagged unreliable),
+// so the panel must not offer a switch the platform can't honour.
+test("with the default models the panel offers no 'thinks harder' choice", async ({ page }) => {
+  test.setTimeout(90_000);
+  await registerAndOnboard(page);
+  await clickNav(page, "Children");
+  await page.getByRole("button", { name: "Add child" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Hadi");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Hadi")).toBeVisible();
+
+  await openExplore(page);
+  await page.getByRole("button", { name: "Buddy settings" }).click();
+  const panel = page.getByRole("region", { name: "Buddy settings" });
+  // Controls unlock once the server has said what the models support.
+  await expect(panel.locator("select").first()).toBeEnabled({ timeout: 30_000 });
+  await expect(panel.getByRole("radiogroup", { name: "How the buddy teaches" })).toHaveCount(0);
+  await expect(panel.getByLabel(/How hard should it think/)).toHaveCount(0);
+});
+
+test.describe("when the platform's Learning model can think", () => {
+  test.beforeEach(async ({ request }) => setPlatformLearnModel(request, "gemini-3.1-flash-live-preview"));
+  test.afterEach(async ({ request }) => setPlatformLearnModel(request, "gemini-3.8-live"));
+
 test("parents can tune the buddy (voice, learning style, length, notes) and it persists", async ({ page }) => {
   test.setTimeout(90_000);
   await registerAndOnboard(page);
@@ -86,6 +123,8 @@ test("parents can tune the buddy (voice, learning style, length, notes) and it p
 
   // Defaults: Puck, "thinks harder" at Balanced, 20 minutes; 30 voices offered.
   const voice = panel.locator("select").first();
+  // Controls unlock once the server has answered: check its values, not placeholders.
+  await expect(voice).toBeEnabled({ timeout: 30_000 });
   await expect(voice.locator("option")).toHaveCount(30);
   await expect(voice).toHaveValue("Puck");
   await expect(panel.getByLabel(/Thinks harder/)).toBeChecked();
@@ -119,6 +158,7 @@ test("parents can tune the buddy (voice, learning style, length, notes) and it p
   await expect(panel2.getByLabel("How much it says")).toHaveValue("tiny");
   await expect(panel2.getByLabel("Language")).toHaveValue("english");
   await expect(panel2.getByLabel(/Things to be careful about/)).toHaveValue("Never mention his stammer.");
+});
 });
 
 test("parents choose each child's celebration sound; 'Try it' plays the saved file with confetti + balloons", async ({ page }) => {
