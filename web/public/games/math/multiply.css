@@ -1,0 +1,36 @@
+/* ====== Math Games · Multiplication (loads after rulers.css) ====== */
+.ruler.rg.alt{--fill:#FFD66B;--edge:#A9791B}
+.ruler.rb.alt{--fill:#B9DEF9}
+
+/* level 1: the skip count, the rulers waiting, the track */
+.skip{flex:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;min-height:30px}
+.chip{background:#fff;border-radius:999px;padding:2px 10px;font-size:clamp(16px,2.6vmin,28px);font-weight:600;line-height:1.5;box-shadow:0 3px 0 #00000012}
+.chip:last-child{background:#FFC94D;animation:grow .3s cubic-bezier(.2,1.6,.4,1)}
+.tray{flex:none;display:flex;align-items:center;justify-content:center}
+.piece.stack{flex-direction:column;gap:2px;padding:2px 8px;border-width:2px}
+.stack .ruler{pointer-events:none;border-radius:4px}
+.track{position:relative;flex:none}
+.track .lane .ruler{border-radius:4px}
+.under{margin-top:4px;display:flex}
+.under .yours{animation:grow .3s cubic-bezier(.2,1.6,.4,1)}
+.track .scale span{position:absolute;z-index:2;background:#FFF9EC;border-radius:4px;padding:0 1px}
+.track .end{position:absolute;z-index:1;top:-6px;bottom:0;margin-left:-1.5px;border-left:3px dashed #3a2e39;pointer-events:none}
+
+/* level 2: the rectangle of unit squares */
+#stage .info{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;min-width:0}
+.slot{display:flex;flex-direction:column;justify-content:center;width:100%;max-width:560px}
+#stage.side{flex-direction:row;align-items:center;justify-content:space-between;gap:8px}
+#stage.side .info{flex:1}
+.board{flex:none;display:flex;flex-direction:column;align-items:center;gap:14px}
+.board.joined{gap:0}
+.cutter{cursor:pointer;touch-action:none;border-radius:8px}
+.blockRow{display:flex;align-items:center;gap:8px}
+.rows{position:relative;display:flex;flex-direction:column}
+/* unit squares: the lines between rulers as well as between the units */
+.rows .ruler{background:linear-gradient(90deg,#3a2e3955 1px,transparent 1px) 0 0/calc(100% / var(--len)) 100% repeat-x border-box,var(--fill,#FFD66B);border-width:1px;border-radius:2px}
+.ruler.rw1{--fill:#FFD66B}
+.cutLine{position:absolute;left:-8px;right:-8px;margin-top:-2px;border-top:4px dashed #3a2e39;pointer-events:none}
+.label{width:var(--label);display:flex;flex-direction:column;justify-content:center;font-size:clamp(17px,3vmin,30px);font-weight:700;white-space:nowrap}
+.label span{display:flex;align-items:center;line-height:1}
+.ra1{color:#C64545}.rb1{color:#2673AE}
+.asking .rows{outline:4px solid #FFC94D;outline-offset:2px;border-radius:4px}
